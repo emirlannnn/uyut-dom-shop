@@ -69,9 +69,6 @@ npx eas-cli build --profile preview --platform android
 OAuth client ID типа iOS для `kg.uigo.shop`, он вписывается в `GOOGLE.iosClientId`, а в `app.json` у плагина
 `@react-native-google-signin/google-signin` указывается `iosUrlScheme` (перевёрнутый iOS client ID).
 
-Профиль `development` (`npx eas-cli build --profile development --platform android`) собирает версию для разработки:
-она открывает код с компьютера по `npx expo start`, как Expo Go, но с входом через Google.
-
 ## Уведомления
 
 Уведомления в приложении локальные: телефон показывает их сам.
