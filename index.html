@@ -509,7 +509,7 @@ function ordersView(){
  const my=S.orders.filter(o=>o.phone===me().phone).sort((a,b)=>b.date-a.date);
  const act=my.filter(o=>!['done','cancel'].includes(o.status)),fin=my.filter(o=>['done','cancel'].includes(o.status));
  const a=st.myF==='active'?act:fin;
- return`<div class="bar"><h1>Мои заказы</h1></div><div class="seg"><button data-myf="active" class="${st.myF==='active'?'on':''}">Активные (${act.length})</button><button data-myf="done" class="${st.myF==='done'?'on':''}">Завершённые (${fin.length})</button></div>
+ return`<div class="bar"><h1>Мои заказы</h1></div>${notifCard(1)}<div class="seg"><button data-myf="active" class="${st.myF==='active'?'on':''}">Активные (${act.length})</button><button data-myf="done" class="${st.myF==='done'?'on':''}">Завершённые (${fin.length})</button></div>
  ${a.length?a.map(o=>ordCard(o,false)).join(''):`<div class="empty">${ic('orders')}<h3>Заказов нет</h3><p>${st.myF==='active'?'Оформите заказ, и он появится здесь.':'Здесь будут доставленные и отменённые заказы.'}</p></div>`}`;
 }
 function favsView(){
@@ -733,12 +733,19 @@ const nNew=()=>owner()?S.orders.filter(o=>o.status==='new').length:0;
 let actx=null;document.addEventListener('pointerdown',()=>{try{if(!actx){actx=new (window.AudioContext||window.webkitAudioContext)()}if(actx.state==='suspended')actx.resume()}catch(e){}},{passive:true});
 function beep(){try{if(!actx)return;const t=actx.currentTime;[0,0.18].forEach((d,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=i?1320:880;g.gain.setValueAtTime(0.0001,t+d);g.gain.exponentialRampToValueAtTime(0.3,t+d+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+d+0.16);o.connect(g).connect(actx.destination);o.start(t+d);o.stop(t+d+0.17)})}catch(e){}}
 function badge(){const n=nNew();try{n?navigator.setAppBadge&&navigator.setAppBadge(n):navigator.clearAppBadge&&navigator.clearAppBadge()}catch(e){}document.title=(n?'('+n+') ':'')+(S.settings.name||'UiGo')}
-function notifyNew(o){beep();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
- toast('Новый заказ №'+o.num+' на '+money(o.total));
- if(window.Notification&&Notification.permission==='granted'){const t='Новый заказ №'+o.num,opt={body:(o.name||'Покупатель')+' · '+money(o.total)+' · '+(o.items||[]).length+' поз.',icon:'icons/icon-192.png',badge:'icons/icon-192.png',tag:'order-'+o.num,data:{url:location.href.split('#')[0]}};
-  (navigator.serviceWorker&&navigator.serviceWorker.controller?navigator.serviceWorker.ready.then(r=>r.showNotification(t,opt)):Promise.reject()).catch(()=>{try{new Notification(t,opt)}catch(e){}})}}
-function notifCard(){if(!CLOUD)return'';const N=window.Notification,p=N?N.permission:'none';
- return`<div class="ncard"><b>Уведомления о новых заказах</b><span class="muted" style="font-size:13px">${p==='granted'?'Включены. Пока приложение открыто (даже в фоне), новый заказ придёт со звуком и уведомлением.':p==='denied'?'Запрещены в браузере. Разрешите уведомления для этого сайта в настройках браузера. Звук и счётчик работают и так.':p==='none'?'Этот браузер не умеет показывать уведомления. На iPhone установите приложение на экран «Домой». Звук и счётчик работают.':'Новый заказ придёт со звуком и счётчиком. Включите, чтобы приходило и системное уведомление.'}</span>${p==='default'?'<button class="btn" data-notif>Включить уведомления</button>':''}</div>`}
+function sysNote(t,body,tag){if(!(window.Notification&&Notification.permission==='granted'))return;const opt={body,icon:'icons/icon-192.png',badge:'icons/icon-192.png',tag,renotify:true,data:{url:location.href.split('#')[0]}};
+ (navigator.serviceWorker&&navigator.serviceWorker.controller?navigator.serviceWorker.ready.then(r=>r.showNotification(t,opt)):Promise.reject()).catch(()=>{try{new Notification(t,opt)}catch(e){}})}
+function buzz(){beep();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+function notifyNew(o){buzz();toast('Новый заказ №'+o.num+' на '+money(o.total));sysNote('Новый заказ №'+o.num,(o.name||'Покупатель')+' · '+money(o.total)+' · '+(o.items||[]).length+' поз.','order-'+o.num)}
+const SMSG={work:'Мы собираем ваш заказ',ship:'Заказ передан в доставку',done:'Заказ доставлен. Спасибо за покупку!',cancel:'Заказ отменён',new:'Заказ принят'};
+function notifyStatus(o){buzz();toast('Заказ №'+o.num+': '+STAT[o.status]);sysNote('Заказ №'+o.num+': '+STAT[o.status],SMSG[o.status]||'','order-'+o.num)}
+const actOrders=()=>S.orders.filter(o=>!['done','cancel'].includes(o.status));
+function remindOwner(){if(!owner())return;const a=actOrders();if(!a.length)return;const n=a.filter(o=>o.status==='new').length;
+ buzz();toast('Незавершённых заказов: '+a.length);sysNote('Напоминание: незавершённых заказов '+a.length,(n?'Новых: '+n+'. ':'')+'Откройте панель, чтобы обработать их.','remind')}
+setInterval(()=>{if(!owner())return;const k='uigo_remind',l=+localStorage.getItem(k)||0;if(Date.now()-l>=3600e3){localStorage.setItem(k,Date.now());if(l)remindOwner()}},60e3);
+function notifCard(cust){if(!CLOUD)return'';const N=window.Notification,p=N?N.permission:'none';
+ if(cust)return p==='granted'?'':`<div class="ncard"><b>Уведомления о заказе</b><span class="muted" style="font-size:13px">${p==='denied'?'Запрещены в браузере. Разрешите уведомления для этого сайта в настройках браузера.':p==='none'?'Этот браузер не умеет показывать уведомления. На iPhone установите приложение на экран «Домой».':'Включите, чтобы узнавать, когда заказ собирают, отправляют и доставляют.'}</span>${p==='default'?'<button class="btn" data-notif>Включить уведомления</button>':''}</div>`;
+ return`<div class="ncard"><b>Уведомления о новых заказах</b><span class="muted" style="font-size:13px">${p==='granted'?'Включены. Пока приложение открыто (даже в фоне), новый заказ придёт со звуком и уведомлением, а раз в час — напоминание о незавершённых заказах.':p==='denied'?'Запрещены в браузере. Разрешите уведомления для этого сайта в настройках браузера. Звук и счётчик работают и так.':p==='none'?'Этот браузер не умеет показывать уведомления. На iPhone установите приложение на экран «Домой». Звук и счётчик работают.':'Новый заказ придёт со звуком и счётчиком. Включите, чтобы приходило и системное уведомление.'}</span>${p==='default'?'<button class="btn" data-notif>Включить уведомления</button>':''}</div>`}
 function askNotif(){if(!window.Notification){toast('Уведомления здесь недоступны');return}Notification.requestPermission().then(p=>{render();toast(p==='granted'?'Уведомления включены':'Уведомления не разрешены')})}
 /* установка на телефон */
 let instEv=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
@@ -797,7 +804,11 @@ const em=user.email||'';
   let first=true;
   unsubO=oq.onSnapshot(q=>{S.orders=q.docs.map(d=>({...d.data(),id:d.id}));
    if(isO){if(!first)q.docChanges().forEach(c=>{if(c.type==='added'&&c.doc.data().status==='new')notifyNew(c.doc.data())});
-    else{const n=nNew();if(n)setTimeout(()=>toast('Новых заказов: '+n),1200)}badge()}
+    else{const n=nNew(),a=actOrders().length;if(a)setTimeout(()=>toast('Незавершённых заказов: '+a+(n?' (новых: '+n+')':'')),1200);if(!localStorage.getItem('uigo_remind'))localStorage.setItem('uigo_remind',Date.now())}badge()}
+   else{const sk='uigo_st_'+user.uid;let was={};try{was=JSON.parse(localStorage.getItem(sk)||'{}')}catch(e){}
+    const ch=S.orders.filter(o=>was[o.id]&&was[o.id]!==o.status);
+    if(first){if(ch.length)setTimeout(()=>{ch.length===1?notifyStatus(ch[0]):toast('Статус изменился у заказов: '+ch.length)},1200)}else ch.forEach(notifyStatus);
+    const now={};S.orders.forEach(o=>now[o.id]=o.status);localStorage.setItem(sk,JSON.stringify(now))}
    first=false;refresh()},e=>console.error(e));
   save();
   if(isO){st.adm='sum';tab('adm')}else tab('home');
