@@ -642,7 +642,7 @@ document.addEventListener('click',e=>{
  if('confirm' in d){placeOrder();return}
  if(d.myf){st.myF=d.myf;render();return}
  if(d.lm){st.lm=d.lm;render();return}
- if('logout' in d){if(CLOUD){FB&&FB.auth.signOut();return}S.session=null;save();tab('home');toast('Вы вышли');return}
+ if('logout' in d){if(CLOUD){FB&&pushOff().then(()=>FB.auth.signOut());return}S.session=null;save();tab('home');toast('Вы вышли');return}
  if('seedcloud' in d){cloudSeed();return}
  if('install' in d){installApp();return}
  if('google' in d){googleIn();return}
@@ -745,8 +745,12 @@ function remindOwner(){if(!owner())return;const a=actOrders();if(!a.length)retur
 setInterval(()=>{if(!owner())return;const k='uigo_remind',l=+localStorage.getItem(k)||0;if(Date.now()-l>=3600e3){localStorage.setItem(k,Date.now());if(l)remindOwner()}},60e3);
 function notifCard(cust){if(!CLOUD)return'';const N=window.Notification,p=N?N.permission:'none';
  if(cust)return p==='granted'?'':`<div class="ncard"><b>Уведомления о заказе</b><span class="muted" style="font-size:13px">${p==='denied'?'Запрещены в браузере. Разрешите уведомления для этого сайта в настройках браузера.':p==='none'?'Этот браузер не умеет показывать уведомления. На iPhone установите приложение на экран «Домой».':'Включите, чтобы узнавать, когда заказ собирают, отправляют и доставляют.'}</span>${p==='default'?'<button class="btn" data-notif>Включить уведомления</button>':''}</div>`;
- return`<div class="ncard"><b>Уведомления о новых заказах</b><span class="muted" style="font-size:13px">${p==='granted'?'Включены. Пока приложение открыто (даже в фоне), новый заказ придёт со звуком и уведомлением, а раз в час — напоминание о незавершённых заказах.':p==='denied'?'Запрещены в браузере. Разрешите уведомления для этого сайта в настройках браузера. Звук и счётчик работают и так.':p==='none'?'Этот браузер не умеет показывать уведомления. На iPhone установите приложение на экран «Домой». Звук и счётчик работают.':'Новый заказ придёт со звуком и счётчиком. Включите, чтобы приходило и системное уведомление.'}</span>${p==='default'?'<button class="btn" data-notif>Включить уведомления</button>':''}</div>`}
-function askNotif(){if(!window.Notification){toast('Уведомления здесь недоступны');return}Notification.requestPermission().then(p=>{render();toast(p==='granted'?'Уведомления включены':'Уведомления не разрешены')})}
+ return`<div class="ncard"><b>Уведомления о новых заказах</b><span class="muted" style="font-size:13px">${p==='granted'?'Включены. Новый заказ придёт со звуком и уведомлением, а раз в час — напоминание о незавершённых заказах.':p==='denied'?'Запрещены в браузере. Разрешите уведомления для этого сайта в настройках браузера. Звук и счётчик работают и так.':p==='none'?'Этот браузер не умеет показывать уведомления. На iPhone установите приложение на экран «Домой». Звук и счётчик работают.':'Новый заказ придёт со звуком и счётчиком. Включите, чтобы приходило и системное уведомление.'}</span>${p==='default'?'<button class="btn" data-notif>Включить уведомления</button>':''}</div>`}
+async function pushReg(){try{if(!(FB&&FB.msg&&CFG.vapidKey&&me()&&window.Notification&&Notification.permission==='granted'))return;
+ const reg=await navigator.serviceWorker.ready;const t=await FB.msg.getToken({vapidKey:CFG.vapidKey,serviceWorkerRegistration:reg});if(!t)return;
+ await FB.db.collection('users').doc(me().uid).set({fcm:firebase.firestore.FieldValue.arrayUnion(t),isOwner:owner()},{merge:true});localStorage.setItem('uigo_fcm',t)}catch(e){console.warn('push',e)}}
+async function pushOff(){try{const t=localStorage.getItem('uigo_fcm');if(t&&me())await FB.db.collection('users').doc(me().uid).update({fcm:firebase.firestore.FieldValue.arrayRemove(t)});localStorage.removeItem('uigo_fcm')}catch(e){}}
+function askNotif(){if(!window.Notification){toast('Уведомления здесь недоступны');return}Notification.requestPermission().then(p=>{render();if(p==='granted')pushReg();toast(p==='granted'?'Уведомления включены':'Уведомления не разрешены')})}
 /* установка на телефон */
 let instEv=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
 const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
@@ -779,8 +783,8 @@ function cloudPlace(k,a){
 const loadJs=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
 async function cloudInit(){
  const v='13.4.0',b='https://cdn.jsdelivr.net/npm/firebase@'+v+'/';
- try{await loadJs(b+'firebase-app-compat.js');await loadJs(b+'firebase-auth-compat.js');await loadJs(b+'firebase-firestore-compat.js')}catch(e){A.innerHTML='<div class="empty"><h3>Нет соединения</h3><p>Не удалось загрузить приложение. Проверьте интернет и обновите страницу.</p></div>';return}
- firebase.initializeApp(CFG.config);FB={auth:firebase.auth(),db:firebase.firestore()};
+ try{await loadJs(b+'firebase-app-compat.js');await loadJs(b+'firebase-auth-compat.js');await loadJs(b+'firebase-firestore-compat.js');if(CFG.vapidKey&&'PushManager' in window&&'serviceWorker' in navigator)await loadJs(b+'firebase-messaging-compat.js').catch(()=>{})}catch(e){A.innerHTML='<div class="empty"><h3>Нет соединения</h3><p>Не удалось загрузить приложение. Проверьте интернет и обновите страницу.</p></div>';return}
+ firebase.initializeApp(CFG.config);FB={auth:firebase.auth(),db:firebase.firestore()};try{if(firebase.messaging&&firebase.messaging.isSupported())FB.msg=firebase.messaging()}catch(e){}
  if(CFG.emulator){FB.auth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});FB.db.useEmulator('127.0.0.1',8080)}
  const ownerMail=CFG.ownerPhone?mailOf(CFG.ownerPhone):null;
  FB.db.collection('products').onSnapshot(q=>{S.products=q.docs.map(d=>({...d.data(),id:d.id}));refresh()},e=>console.error(e));
@@ -811,6 +815,7 @@ const em=user.email||'';
     const now={};S.orders.forEach(o=>now[o.id]=o.status);localStorage.setItem(sk,JSON.stringify(now))}
    first=false;refresh()},e=>console.error(e));
   save();
+  pushReg();
   if(isO){st.adm='sum';tab('adm')}else tab('home');
   toast(isO?'Вы вошли как владелец':'Здравствуйте'+(S.profile.name?', '+S.profile.name:'')+'!');
  });
