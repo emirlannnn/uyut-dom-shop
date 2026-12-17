@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "UiGo",
+    "slug": "uigo-shop",
+    "scheme": "uigo",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#1C2B4E",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "kg.uigo.shop"
+    },
+    "android": {
+      "package": "kg.uigo.shop",
+      "adaptiveIcon": {
+        "backgroundColor": "#1C2B4E",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-font",
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#1C2B4E"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#1C2B4E"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Нужен доступ к фото, чтобы добавить фото товара."
+        }
+      ]
+    ]
+  }
+}
