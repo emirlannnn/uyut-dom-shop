@@ -1,0 +1,14 @@
+rules_version = '2';
+// Правила Firebase Storage для UiGo (Storage → Правила).
+// Видео рилсов: смотрят все, загружает и удаляет только владелец.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /reels/{file} {
+      allow read: if true;
+      allow delete: if request.auth != null && request.auth.token.email == 'OWNER_EMAIL';
+      allow create, update: if request.auth != null && request.auth.token.email == 'OWNER_EMAIL'
+        && request.resource.size < 200 * 1024 * 1024
+        && request.resource.contentType.matches('video/.*');
+    }
+  }
+}
