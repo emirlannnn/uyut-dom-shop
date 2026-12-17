@@ -179,6 +179,9 @@ nav.tabs button.on::before{content:"";position:absolute;top:0;left:30%;right:30%
 .logo{height:46px;width:auto;border-radius:0;box-shadow:none}.lg-d{display:none}.logo.big{height:84px}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .lg-l{display:none}:root:not([data-theme=light]) .lg-d{display:block}}
 :root[data-theme=dark] .lg-l{display:none}:root[data-theme=dark] .lg-d{display:block}
+.qty input[type=number]{padding:0;height:36px;background:none;width:46px;min-width:0;border-radius:0}
+.foot .btn{white-space:nowrap;padding:0 16px}
+.toast{bottom:auto;top:calc(12px + env(safe-area-inset-top))}
 /* заставка: логотип UiGo, нарисованный кодом */
 #splash{position:fixed;inset:0;z-index:100;background:radial-gradient(120% 80% at 50% 40%,#22345e 0%,#1C2B4E 55%,#16223f 100%);display:grid;place-items:center;transition:opacity .6s ease,transform .6s ease;overflow:hidden}
 #splash svg{width:min(88vw,440px);height:auto;overflow:visible}
@@ -677,7 +680,7 @@ let sqT;
 document.addEventListener('input',e=>{
  const t=e.target;
  if(t.id==='dq'){dqSum();return}
- if(t.id==='sq'){st.q=t.value;clearTimeout(sqT);sqT=setTimeout(()=>{addRecent(st.q)},1200);const pos=t.selectionStart;render();const i=document.getElementById('sq');i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}return}
+ if(t.id==='sq'){st.q=t.value;clearTimeout(sqT);sqT=setTimeout(()=>{if(document.querySelector('#sres .card'))addRecent(st.q)},1200);const pos=t.selectionStart;render();const i=document.getElementById('sq');i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}return}
  if(t.id==='aq'){st.aq=t.value;document.getElementById('alist').innerHTML=admList();return}
 });
 document.addEventListener('change',e=>{
