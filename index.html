@@ -209,6 +209,53 @@ nav.tabs button.on::before{content:"";position:absolute;top:0;left:30%;right:30%
 @keyframes spRise{from{opacity:0;transform:translateY(60px) scale(.9);filter:blur(6px)}to{opacity:1;transform:none;filter:blur(0)}}
 @keyframes spDust{0%{opacity:0;transform:translate(0,0)}40%{opacity:.9}100%{opacity:0;transform:translate(14px,-46px)}}
 @media(prefers-reduced-motion:reduce){#splash.play *{animation:none!important}#splash.play #spLamp,#splash.play .sp-l{transform:none;opacity:1}#splash.play #spCone,#splash.play #spHalo{opacity:1}#splash.play #spBulb{fill:#FFF3CF}}
+/* рилсы */
+.rrow{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:2px 0;scroll-snap-type:x proximity}
+.rtile{flex:0 0 112px;aspect-ratio:9/16;border-radius:16px;overflow:hidden;position:relative;background:var(--navy);scroll-snap-align:start;text-align:left}
+.rtile img{width:100%;height:100%;object-fit:cover;display:block}
+.rtile::after{content:'';position:absolute;left:0;right:0;bottom:0;height:60%;background:linear-gradient(transparent,rgba(0,0,0,.72))}
+.rtile span{position:absolute;left:8px;right:8px;bottom:8px;z-index:1;font-size:12px;font-weight:700;line-height:1.25;color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rtile .pl{position:absolute;top:8px;left:8px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;display:grid;place-items:center}
+.rtile .pl svg{width:14px;height:14px;fill:#fff;stroke:none}
+.rvw{position:fixed;top:0;left:50%;transform:translateX(-50%);width:100%;max-width:520px;bottom:calc(64px + env(safe-area-inset-bottom));background:#000;z-index:5;color:#fff}
+.rv{position:absolute;inset:0;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain}
+.rv::-webkit-scrollbar{display:none}
+.rs{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;background:#000}
+.rs video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+.rs .rtap{position:absolute;inset:0;width:100%;z-index:1}
+.rs .rpi{position:absolute;top:50%;left:50%;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;background:rgba(0,0,0,.45);display:none;place-items:center;z-index:2;pointer-events:none}
+.rs .rpi svg{width:34px;height:34px;fill:#fff;stroke:none}
+.rs.paused .rpi{display:grid}
+.rs .rld{position:absolute;top:50%;left:0;right:0;text-align:center;font-size:13px;opacity:.85;z-index:2;pointer-events:none;margin-top:52px}
+.rtop{position:absolute;top:0;left:0;right:0;z-index:4;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 24px;background:linear-gradient(rgba(0,0,0,.55),transparent);pointer-events:none}
+.rtop h1{flex:1;font-size:20px;font-weight:800;color:#fff}
+.rtop button{pointer-events:auto}
+.rbtn{display:flex;align-items:center;gap:6px;background:var(--acc);color:var(--navy);border-radius:999px;min-height:40px;padding:0 14px;font-weight:800;font-size:14px}
+.rbtn svg{width:18px;height:18px}
+.rside{position:absolute;right:10px;bottom:120px;z-index:3;display:grid;gap:14px}
+.rside button{width:46px;height:46px;border-radius:50%;background:rgba(0,0,0,.42);color:#fff;display:grid;place-items:center}
+.rinfo{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:40px 70px 18px 16px;background:linear-gradient(transparent,rgba(0,0,0,.72));display:grid;gap:10px;pointer-events:none}
+.rinfo>*{pointer-events:auto}
+.rinfo h3{font-size:16px;font-weight:700;line-height:1.35;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.rinfo small{font-size:12px;opacity:.75}
+.rprod{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.95);color:#152039;border-radius:16px;padding:8px;text-align:left;max-width:340px}
+.rprod img,.rprod .g{width:48px;height:48px;border-radius:10px;object-fit:cover;flex:none;background:#f1f3f8}
+.rprod .g svg{width:48px;height:48px}
+.rprod div{flex:1;min-width:0}.rprod b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rprod em{font-style:normal;font-size:14px;font-weight:800}.rprod s{font-size:12px;color:#6e7891;margin-left:6px}
+.rprod .go{flex:none;background:var(--navy);color:#fff;border-radius:999px;padding:8px 12px;font-size:13px;font-weight:800}
+.rbar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.25);z-index:4}
+.rbar i{display:block;height:3px;width:0;background:var(--acc)}
+.rempty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;padding:30px;text-align:center}
+.rempty h3{font-size:20px;color:#fff}.rempty p{opacity:.75;font-size:14px;max-width:300px}
+.rempty .rbtn{min-height:50px;padding:0 22px;font-size:15px}
+.rempty .ghost2{background:rgba(255,255,255,.14);color:#fff}
+.rprev{display:flex;gap:12px;align-items:center}.rprev img{width:64px;aspect-ratio:9/16;object-fit:cover;border-radius:10px;background:var(--tile)}
+.prog{height:8px;border-radius:4px;background:var(--tile);overflow:hidden}.prog i{display:block;height:8px;width:0;background:var(--btn);transition:width .2s}
+.vbtn{display:flex;align-items:center;gap:8px;margin-top:12px;background:var(--tile);border-radius:14px;padding:10px 14px;font-weight:700;font-size:14px;width:100%;text-align:left}
+.vbtn img{width:36px;height:64px;object-fit:cover;border-radius:8px}
+.vbtn svg{width:18px;height:18px}
+@media(max-width:350px){nav.tabs button{font-size:10px}}
 </style>
 </head>
 <body>
@@ -379,6 +426,7 @@ function home(){
  <div class="dots" id="dots">${sale.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:''}
  <div class="sec"><h2>Категории</h2></div>
  <div class="chips"><button class="chip on" data-list="all">Все</button>${CATS.map(c=>`<button class="chip" data-list="cat:${c.id}">${c.n}</button>`).join('')}</div>
+ ${reelsHome()}
  ${neu.length?`<div class="sec"><h2>Новинки</h2><button class="more" data-list="neu">Все</button></div>${grid(neu.slice(0,4))}`:''}
  <div class="sec"><h2>Популярное</h2><button class="more" data-list="all">Все</button></div>${grid(pop.slice(0,6))}
  <p class="muted" style="margin-top:28px">Фото товаров — примеры, созданные ИИ. Владелец может заменить их своими.</p>`;
@@ -420,7 +468,7 @@ function detail(){
  <div class="hero">${src(p)?`<img src="${esc(src(p))}" alt="">`:glyph(p.cat)}</div>
  <div class="dt"><h2>${esc(p.name)}</h2><button class="heart ${f?'on':''}" data-fav="${p.id}" aria-label="В избранное">${ic('heart')}</button></div>
  <div class="meta"><span class="pill">${esc(catOf(p.cat).n)}</span>${s?`<span class="pill">продано ${s}</span>`:''}${p.disc?`<span class="pill" style="background:var(--red);color:#fff">−${p.disc}%</span>`:''}${isNew(p)?'<span class="pill">новинка</span>':''}<span>${p.stock>0?`в наличии ${p.stock} шт`:'нет в наличии'}</span></div>
- <hr><div class="lbl" style="margin-top:0">Описание</div><p class="desc">${esc(p.desc)}</p>
+ <hr><div class="lbl" style="margin-top:0">Описание</div><p class="desc">${esc(p.desc)}</p>${reelsForProduct(p)}
  <div class="lbl">Цена</div><div class="pr" style="font-size:20px">${money(r)}${p.disc?`<span class="old">${money(p.price)}</span>`:''}</div>
  ${w?`<div class="note">Оптовая цена <b>${money(w)}</b> за шт при заказе от ${S.settings.th} шт</div>`:''}
  <div class="lbl">Количество</div><div class="qty"><button data-dq="-1" aria-label="Меньше">−</button><input id="dq" type="number" inputmode="numeric" value="${inC||1}" min="1" aria-label="Количество"><button data-dq="1" aria-label="Больше">+</button></div>
@@ -559,6 +607,103 @@ function admin(){
 const admRow=p=>`<div class="adm">${img(p)}<div><div style="font-weight:700;font-size:14px">${esc(p.name)}</div><div class="stock ${p.stock===0?'zero':p.stock<10?'low':''}">Остаток: ${p.stock} шт</div><div class="muted" style="font-size:12px">${money(retail(p))}${p.whole?` · опт ${money(p.whole)}`:''}${p.disc?` · −${p.disc}%`:''}</div></div><button class="sm" data-ep="${p.id}">Изменить</button></div>`;
 function admList(){const q=(st.aq||'').toLowerCase();return S.products.filter(p=>!q||p.name.toLowerCase().includes(q)).sort((a,b)=>a.stock-b.stock).map(admRow).join('')||'<p class="muted">Ничего не найдено.</p>'}
 
+/* рилсы */
+Object.assign(I,{play:'<path d="M8 5v14l11-7z"/>',vol:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',mute:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>',film:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/>'});
+const REEL_MAX_ST=200*1048576,REEL_MAX_FS=40*1048576,PART=950000;
+const DEMO_REELS=[['lamp','Настольная LED-лампа: три режима яркости','Настольная LED-лампа'],['pan','Сковорода, на которой ничего не пригорает','Сковорода с антипригарным покрытием 26 см'],['towel','Махровое полотенце 70×140 вблизи','Полотенце махровое 70×140'],['vase','Керамическая ваза ручной работы','Ваза керамическая 25 см']];
+const demoReels=prods=>DEMO_REELS.map(([f,title,pn],i)=>({id:'demo-'+f,title,pid:(prods.find(p=>p.name===pn)||{}).id||'',url:'reels/demo-'+f+'.mp4',poster:'reels/demo-'+f+'.jpg',created:Date.now()-(i+1)*36e5}));
+const reels=()=>(S.reels||[]).slice().sort((a,b)=>b.created-a.created);
+const rsig=()=>reels().map(r=>r.id+'|'+r.title+'|'+r.pid+(P(r.pid)?'+':'')+'|'+(r.url||r.parts||r.local||'')).join(';')+(owner()?'o':'');
+const rIdx=id=>Math.max(0,reels().findIndex(r=>r.id===id));
+const idb=()=>new Promise((ok,no)=>{const q=indexedDB.open('uigo_reels',1);q.onupgradeneeded=()=>q.result.createObjectStore('v');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+const idbDo=(m,...a)=>idb().then(db=>new Promise((ok,no)=>{const t=db.transaction('v',m==='get'?'readonly':'readwrite'),q=t.objectStore('v')[m](...a);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}));
+const rc={};
+function rUrl(r){if(rc[r.id])return rc[r.id];
+ return rc[r.id]=(async()=>{
+  if(r.url)return r.url;
+  if(r.local){const b=await idbDo('get',r.id);return b?URL.createObjectURL(b):''}
+  if(r.parts&&FB){const q=await FB.db.collection('reels').doc(r.id).collection('parts').get();
+   const ds=q.docs.slice().sort((a,b)=>a.id.localeCompare(b.id));if(ds.length<r.parts)throw new Error('incomplete');
+   return URL.createObjectURL(new Blob(ds.map(d=>d.data().d.toUint8Array()),{type:r.type||'video/mp4'}))}
+  return''})().catch(e=>{delete rc[r.id];throw e})}
+const rTile=r=>`<button class="rtile" data-reel="${r.id}" aria-label="${esc(r.title||'Видео')}">${r.poster?`<img src="${esc(r.poster)}" alt="" loading="lazy">`:''}<i class="pl">${ic('play')}</i><span>${esc(r.title||'')}</span></button>`;
+function reelsHome(){const a=reels();if(!a.length)return'';
+ return`<div class="sec"><h2>Рилсы</h2><button class="more" data-tab="reels">Все</button></div><div class="rrow">${a.slice(0,12).map(rTile).join('')}</div>`}
+function reelsForProduct(p){const a=reels().filter(r=>r.pid===p.id);if(!a.length)return'';
+ return`<button class="vbtn" data-reel="${a[0].id}">${a[0].poster?`<img src="${esc(a[0].poster)}" alt="">`:''}${ic('play')}<span style="flex:1">Смотреть видео о товаре${a.length>1?' ('+a.length+')':''}</span>${ic('chev')}</button>`}
+function reelsView(){
+ const a=reels(),o=owner();st.rSig=rsig();
+ const top=`<div class="rtop"><h1>Рилсы</h1>${o?`<button class="rbtn" data-rnew>${ic('plus')}Загрузить</button>`:''}</div>`;
+ if(!a.length)return`<div class="rvw">${top}<div class="rempty">${ic('film','i')}<h3>${o?'Пока нет ни одного рилса':'Скоро здесь появятся видео'}</h3><p>${o?'Загрузите короткое вертикальное видео о товаре. Покупатели увидят его здесь и на главной.':'Здесь будут короткие видео о наших товарах.'}</p>${o?`<button class="rbtn" data-rnew>${ic('plus')}Загрузить рилс</button><button class="rbtn ghost2" data-rseed>Добавить 4 примера</button>`:''}</div></div>`;
+ return`<div class="rvw">${top}<div class="rv" id="rv">${a.map((r,i)=>{const p=r.pid&&P(r.pid),rt=p?retail(p):0;
+  return`<section class="rs" data-ri="${i}" data-rid="${r.id}"><video playsinline loop muted preload="none" ${r.poster?`poster="${esc(r.poster)}"`:''}></video>
+  <button class="rtap" data-rtap aria-label="Пауза или воспроизведение"></button><div class="rpi">${ic('play')}</div><div class="rld"></div>
+  <div class="rside"><button data-rsnd aria-label="Звук">${ic(st.snd?'vol':'mute')}</button>${o?`<button data-redit="${r.id}" aria-label="Изменить">${ic('edit')}</button>`:''}</div>
+  <div class="rinfo">${r.title?`<h3>${esc(r.title)}</h3>`:''}${p?`<button class="rprod" data-open="${p.id}">${src(p)?`<img src="${esc(src(p))}" alt="">`:`<span class="g">${glyph(p.cat)}</span>`}<div><b>${esc(p.name)}</b><em>${money(rt)}</em>${p.disc?`<s>${money(p.price)}</s>`:''}</div><span class="go">Купить</span></button>`:''}</div>
+  <div class="rbar"><i></i></div></section>`}).join('')}</div></div>`;
+}
+let rObs=null;
+function reelsMount(){
+ if(rObs){rObs.disconnect();rObs=null}
+ const box=document.getElementById('rv');if(!box)return;
+ const ss=[...box.querySelectorAll('.rs')],i0=Math.min(st.ri||0,ss.length-1);
+ box.scrollTop=i0*box.clientHeight;
+ ss.forEach(s=>{const v=s.querySelector('video'),b=s.querySelector('.rbar i');v.addEventListener('timeupdate',()=>{if(v.duration)b.style.width=(v.currentTime/v.duration*100)+'%'})});
+ rObs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&e.intersectionRatio>=.6)rAct(e.target);else{const v=e.target.querySelector('video');v.pause();e.target.classList.remove('paused')}}),{root:box,threshold:[0,.6]});
+ ss.forEach(s=>rObs.observe(s));
+}
+async function rLoad(s){const v=s.querySelector('video');if(v.dataset.ok)return v;const r=reels()[+s.dataset.ri];if(!r)return v;
+ const ld=s.querySelector('.rld');const t=setTimeout(()=>{ld.textContent='Загрузка видео…'},400);
+ try{const u=await rUrl(r);if(u){v.src=u;v.dataset.ok=1}else ld.textContent='Видео не найдено'}catch(e){console.error(e);ld.textContent='Не удалось загрузить видео'}
+ clearTimeout(t);if(v.dataset.ok)ld.textContent='';return v}
+async function rAct(s){
+ st.ri=+s.dataset.ri;const v=await rLoad(s);
+ const nx=s.nextElementSibling;if(nx)rLoad(nx).then(w=>{if(w.preload==='none')w.preload='auto'});
+ if(!document.body.contains(s)||st.ri!==+s.dataset.ri||s.classList.contains('paused')||!v.dataset.ok)return;
+ v.muted=!st.snd;v.play().catch(()=>{v.muted=true;if(st.snd){st.snd=false;rSndIcons()}v.play().catch(()=>{s.classList.add('paused')})});
+}
+function rSndIcons(){document.querySelectorAll('[data-rsnd]').forEach(b=>b.innerHTML=ic(st.snd?'vol':'mute'))}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)document.querySelectorAll('.rs video').forEach(v=>v.pause());else{const s=document.querySelector(`.rs[data-ri="${st.ri||0}"]`);if(s&&!s.classList.contains('paused'))rAct(s)}});
+function rFormSheet(r){
+ const n=!r;r=r||{title:'',pid:''};st.rup=n?{file:null,poster:'',dur:0}:null;
+ const opts=S.products.slice().sort((a,b)=>a.name.localeCompare(b.name,'ru')).map(p=>`<option value="${p.id}" ${r.pid===p.id?'selected':''}>${esc(p.name)}</option>`).join('');
+ sheet(`<form class="form" id="${n?'fRl':'fRe'}" data-id="${n?'':r.id}"><h3>${n?'Новый рилс':'Изменить рилс'}</h3>
+ ${n?`<label>Видео<input type="file" id="rlF" accept="video/*" required></label><div class="rprev" id="rlPv"><span class="muted">Лучше вертикальное видео 9:16, до 1–2 минут.</span></div>`:''}
+ <label>Подпись<input type="text" id="rlT" maxlength="120" value="${esc(r.title)}" placeholder="Например: как раскладывается сушилка"></label>
+ <label>Товар из видео<select id="rlP"><option value="">Без товара</option>${opts}</select></label>
+ ${n?'<div id="rlPg" style="display:none;gap:6px"><div class="prog"><i id="rlPb"></i></div><span class="muted" id="rlPt">Загрузка…</span></div>':''}
+ <button class="btn" id="rlGo">${n?'Опубликовать':'Сохранить'}</button>${n?'':`<button type="button" class="btn red" data-rdel="${r.id}">Удалить рилс</button>`}<button type="button" class="btn ghost" data-close id="rlCx">Отмена</button></form>`);
+}
+function rPoster(file){return new Promise(res=>{const v=document.createElement('video'),u=URL.createObjectURL(file);let done=false;
+ const fin=(p,d)=>{if(done)return;done=true;URL.revokeObjectURL(u);res({poster:p,dur:d||0})};
+ v.muted=true;v.playsInline=true;v.preload='auto';
+ v.onloadedmetadata=()=>{const d=v.duration;v.onseeked=()=>{try{const W=270,H=480,c=document.createElement('canvas');c.width=W;c.height=H;const k=Math.max(W/v.videoWidth,H/v.videoHeight),w=v.videoWidth*k,h=v.videoHeight*k;c.getContext('2d').drawImage(v,(W-w)/2,(H-h)/2,w,h);fin(c.toDataURL('image/jpeg',.72),d)}catch(e){fin('',d)}};v.currentTime=Math.min(1,(d||2)/3)};
+ v.onerror=()=>fin('',0);setTimeout(()=>fin('',v.duration),8000);v.src=u})}
+async function rUpload(file,meta,onp){
+ if(!CLOUD){const id='l'+uid();await idbDo('put',file,id);onp(1);return{id,...meta,local:1}}
+ const ref0=FB.db.collection('reels').doc(),id=ref0.id,type=file.type||'video/mp4',ext=(file.name.match(/\.\w+$/)||['.mp4'])[0].toLowerCase();
+ let data={...meta,type,size:file.size};
+ try{if(file.size>REEL_MAX_ST)throw Object.assign(new Error('big'),{big:1});
+  if(!firebase.storage)await loadJs('https://cdn.jsdelivr.net/npm/firebase@13.4.0/firebase-storage-compat.js');
+  const sto=firebase.storage();if(CFG.emulator&&!sto._emu){sto.useEmulator('127.0.0.1',9199);sto._emu=1}sto.setMaxUploadRetryTime(20000);sto.setMaxOperationRetryTime(20000);
+  const ref=sto.ref('reels/'+id+ext),task=ref.put(file,{contentType:type,cacheControl:'public,max-age=31536000'});
+  task.on('state_changed',s=>onp(s.totalBytes?s.bytesTransferred/s.totalBytes:0));
+  await task;data.url=await ref.getDownloadURL();data.path=ref.fullPath}
+ catch(e){if(e.big)throw e;console.warn('storage → firestore',e);
+  if(file.size>REEL_MAX_FS)throw Object.assign(new Error('bigfs'),{bigfs:1});
+  const n=Math.ceil(file.size/PART);onp(0);
+  for(let i=0;i<n;i++){const b=new Uint8Array(await file.slice(i*PART,(i+1)*PART).arrayBuffer());
+   await ref0.collection('parts').doc(String(i).padStart(3,'0')).set({d:firebase.firestore.Blob.fromUint8Array(b)});onp((i+1)/n)}
+  data.parts=n}
+ await ref0.set(data);return{id,...data}}
+async function rDelete(r){delete rc[r.id];
+ if(!CLOUD){if(r.local)idbDo('delete',r.id).catch(()=>{});return}
+ const d=FB.db.collection('reels').doc(r.id);
+ if(r.parts){const q=await d.collection('parts').get();const b=FB.db.batch();q.docs.forEach(x=>b.delete(x.ref));await b.commit()}
+ if(r.path){try{if(!firebase.storage)await loadJs('https://cdn.jsdelivr.net/npm/firebase@13.4.0/firebase-storage-compat.js');await firebase.storage().ref(r.path).delete()}catch(e){console.warn(e)}}
+ await d.delete()}
+
+if(!S.v5){S.reels=demoReels(S.products);S.v5=1;save()}
 /* шторки */
 const L=document.getElementById('layer');
 const sheet=h=>{L.innerHTML=`<div class="modal" id="mbg"><div class="sheet">${h}</div></div>`};
@@ -587,11 +732,11 @@ function editSheet(p){
 
 /* рендер */
 function tabs(){
- const t=owner()?[['adm','Панель','chart'],['home','Витрина','home'],['orders','Заказы','orders'],['me','Профиль','user']]:[['home','Главная','home'],['favs','Избранное','heart'],['cart','Корзина','cart'],['orders','Заказы','orders'],['me','Профиль','user']];
+ const t=owner()?[['adm','Панель','chart'],['home','Витрина','home'],['reels','Рилсы','film'],['orders','Заказы','orders'],['me','Профиль','user']]:[['home','Главная','home'],['reels','Рилсы','film'],['favs','Избранное','heart'],['cart','Корзина','cart'],['orders','Заказы','orders'],['me','Профиль','user']];
  const n=cartCount();
  document.getElementById('tabs').innerHTML=`<div class="in">${t.map(([k,l,i])=>`<button data-tab="${k}" class="${st.tab===k?'on':''}">${ic(i)}${l}${k==='cart'&&n?`<span class="cnt">${n}</span>`:''}${k==='adm'&&nNew()?`<span class="cnt">${nNew()}</span>`:''}</button>`).join('')}</div>`;
 }
-const V={home,list,search,product:detail,cart:cartView,checkout,addr:addrView,ship:shipView,promo:promoView,pay:payView,orders:()=>owner()?(st.adm='ord',admin()):ordersView(),favs:favsView,me:profile,adm:admin};
+const V={home,list,search,product:detail,cart:cartView,checkout,addr:addrView,ship:shipView,promo:promoView,pay:payView,orders:()=>owner()?(st.adm='ord',admin()):ordersView(),favs:favsView,me:profile,adm:admin,reels:reelsView};
 function render(){
  const v=cur().v;
  A.innerHTML=V[v]();
@@ -599,6 +744,7 @@ function render(){
  document.getElementById('tabs').style.display=hideTabs?'none':'';
  tabs();
  if(v==='product')dqSum();
+ if(v==='reels')reelsMount();else if(rObs){rObs.disconnect();rObs=null}
  if(v==='search'){const i=document.getElementById('sq');if(i&&!st.q)i.focus()}
  const b=document.getElementById('bans');if(b)b.addEventListener('scroll',()=>{const i=Math.round(b.scrollLeft/(b.firstElementChild.offsetWidth+12));[...document.querySelectorAll('#dots i')].forEach((d,j)=>d.classList.toggle('on',i===j))},{passive:true});
 }
@@ -613,6 +759,16 @@ function setCart(id,q){
 
 document.addEventListener('click',e=>{
  const t=e.target.closest('button');if(!t){if(e.target.id==='mbg'&&!st.lock)closeS();return}const d=t.dataset;
+ if(d.reel){closeS();st.ri=rIdx(d.reel);tab('reels');return}
+ if(d.tab==='reels')st.ri=0;
+ if('rtap' in d){const s=t.closest('.rs'),v=s.querySelector('video');if(!v.paused){v.pause();s.classList.add('paused')}else{s.classList.remove('paused');rAct(s)}return}
+ if('rsnd' in d){st.snd=!st.snd;rSndIcons();const s=t.closest('.rs'),v=s&&s.querySelector('video');if(v&&v.dataset.ok){v.muted=!st.snd;if(v.paused&&!s.classList.contains('paused'))v.play().catch(()=>{})}return}
+ if('rnew' in d){if(owner())rFormSheet(null);return}
+ if(d.redit){const r=reels().find(x=>x.id===d.redit);if(r&&owner())rFormSheet(r);return}
+ if(d.rdel){if(!t.dataset.sure){t.dataset.sure='1';t.textContent='Нажмите ещё раз, чтобы удалить';return}const r=reels().find(x=>x.id===d.rdel);if(!r)return;t.disabled=true;
+  rDelete(r).then(()=>{S.reels=(S.reels||[]).filter(x=>x.id!==r.id);save();closeS();st.ri=Math.max(0,(st.ri||0)-1);render();toast('Рилс удалён')}).catch(e=>{t.disabled=false;cErr(e)});return}
+ if('rseed' in d){if(!owner())return;const a=demoReels(S.products).filter(r=>!(S.reels||[]).some(x=>x.id===r.id));
+  if(CLOUD){const b=FB.db.batch();a.forEach(({id,...r})=>b.set(FB.db.collection('reels').doc(id),r));b.commit().then(()=>toast('Примеры добавлены')).catch(cErr)}else{S.reels=[...(S.reels||[]),...a];save();render();toast('Примеры добавлены')}return}
  if(d.tab){tab(d.tab);return}
  if(d.tabgo){closeS();tab(d.tabgo);return}
  if('back' in d){back();return}
@@ -691,6 +847,12 @@ document.addEventListener('change',e=>{
   if(was==='cancel'&&t.value!=='cancel')o.items.forEach(i=>{const p=P(i.pid);if(p)p.stock=Math.max(0,p.stock-i.qty)});
   if(CLOUD){const b=FB.db.batch();b.update(FB.db.collection('orders').doc(o.id),{status:o.status});if((t.value==='cancel')!==(was==='cancel'))o.items.forEach(i=>{const p=P(i.pid);if(p)b.update(FB.db.collection('products').doc(p.id),{stock:p.stock})});b.commit().catch(cErr)}
   save();render();toast('Статус: '+STAT[t.value]);return}
+ if(t.id==='rlF'&&t.files[0]&&st.rup){const f=t.files[0];
+  if(!/^video\//.test(f.type)&&!/\.(mp4|mov|webm|m4v|3gp)$/i.test(f.name)){toast('Выберите видеофайл');t.value='';return}
+  if(f.size>REEL_MAX_ST){toast('Видео больше 200 МБ. Обрежьте или сожмите его.');t.value='';return}
+  const pv=document.getElementById('rlPv');st.rup={file:f,poster:'',dur:0};pv.innerHTML='<span class="muted">Готовим обложку…</span>';
+  st.rup.pp=rPoster(f).then(x=>{if(!st.rup||st.rup.file!==f)return;st.rup.poster=x.poster;st.rup.dur=x.dur;const m=Math.floor(x.dur/60),s=Math.round(x.dur%60);
+   pv.innerHTML=(x.poster?`<img src="${x.poster}" alt="">`:'')+`<span class="muted">${esc(f.name)}<br>${(f.size/1048576).toFixed(1)} МБ${x.dur?` · ${m}:${String(s).padStart(2,'0')}`:''}</span>`});return}
  if(t.id==='pI'&&t.files[0]){const f=t.files[0],im=new Image(),url=URL.createObjectURL(f);im.onload=()=>{const m=600,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);st.edit.img=c.toDataURL('image/jpeg',.8);URL.revokeObjectURL(url);document.getElementById('pIprev').textContent='Новое фото загружено'};im.onerror=()=>toast('Не удалось открыть фото');im.src=url}
 });
 document.addEventListener('submit',e=>{
@@ -718,6 +880,18 @@ document.addEventListener('submit',e=>{
  if(f.id==='fAddr'){const a={id:uid(),name:v('aN'),text:v('aT')};addrs().push(a);st.ck.addr=a.id;save();render();toast('Адрес добавлен');return}
  if(f.id==='fPromo'){document.querySelector('[data-promoapply]').click();return}
  if(f.id==='fSet'){const s=S.settings;s.name=v('sN');s.cur=v('sC');s.th=Math.max(2,+v('sT')||10);s.newDays=Math.max(1,+v('sD')||14);s.promos=document.getElementById('sPr').value;if(CLOUD){FB.db.collection('meta').doc('settings').set({...s}).catch(cErr)}else{S.owner.login=v('sL');if(v('sP'))S.owner.pass=v('sP')}save();render();toast('Настройки сохранены');return}
+ if(f.id==='fRl'){const u=st.rup;if(!u||!u.file){toast('Выберите видео');return}if(u.busy)return;u.busy=true;st.lock=true;
+  const go=document.getElementById('rlGo'),pg=document.getElementById('rlPg'),cx=document.getElementById('rlCx'),pb=document.getElementById('rlPb'),pt=document.getElementById('rlPt');
+  go.disabled=true;go.textContent='Загружаем…';cx.style.display='none';pg.style.display='grid';
+  (async()=>{await u.pp;
+   const meta={title:v('rlT'),pid:document.getElementById('rlP').value,created:Date.now(),poster:u.poster||'',dur:Math.round(u.dur||0)};
+   const r=await rUpload(u.file,meta,p=>{pb.style.width=Math.round(p*100)+'%';pt.textContent='Загружено '+Math.round(p*100)+'%'});
+   if(!(S.reels||[]).some(x=>x.id===r.id))S.reels=[...(S.reels||[]),r];save();
+   st.lock=false;st.rup=null;closeS();st.ri=rIdx(r.id);tab('reels');toast('Рилс опубликован')})()
+  .catch(e=>{console.error(e);u.busy=false;st.lock=false;go.disabled=false;go.textContent='Опубликовать';cx.style.display='';pg.style.display='none';
+   toast(e.big?'Видео больше 200 МБ. Обрежьте или сожмите его.':e.bigfs?'Видео больше 40 МБ. Пока хранилище не подключено, можно до 40 МБ: обрежьте или сожмите видео.':/permission/i.test(e.message)?'Нет прав: обновите правила базы':'Не удалось загрузить видео. Проверьте интернет.')});return}
+ if(f.id==='fRe'){const r=(S.reels||[]).find(x=>x.id===f.dataset.id);if(!r)return;r.title=v('rlT');r.pid=document.getElementById('rlP').value;
+  if(CLOUD)FB.db.collection('reels').doc(r.id).update({title:r.title,pid:r.pid}).catch(cErr);save();closeS();render();toast('Сохранено');return}
  if(f.id==='fP'){const id=f.dataset.id,p=id?P(id):{id:uid(),created:Date.now()};
   Object.assign(p,{name:v('pN'),cat:v('pC'),price:+v('pPr'),whole:+v('pW')||0,stock:Math.max(0,+v('pS')||0),disc:Math.min(90,Math.max(0,+v('pD')||0)),desc:v('pDs'),img:st.edit.img||''});
   const nb=document.getElementById('pNew');if(nb){if(nb.checked&&!isNew(p))p.created=Date.now();if(!nb.checked&&isNew(p))p.created=daysAgo(S.settings.newDays+1)}
@@ -769,7 +943,7 @@ const isG=()=>!!(FB&&FB.auth.currentUser&&FB.auth.currentUser.providerData.some(
 function cErr(e){console.error(e);toast(/permission/i.test(e&&e.message)?'Нет прав на это действие':'Ошибка сети, попробуйте ещё раз')}
 function authMsg(e){const c=(e&&e.code)||'';return c.includes('email-already')?'Этот телефон уже зарегистрирован':c.includes('invalid')||c.includes('wrong-password')||c.includes('user-not-found')?'Неверный телефон или пароль':c.includes('weak-password')?'Пароль — минимум 6 символов':c.includes('too-many')?'Слишком много попыток, подождите':c.includes('unauthorized-domain')?'Вход через Google не настроен: добавьте домен сайта в Firebase':c.includes('operation-not-allowed')?'Вход через Google не включён в Firebase':c.includes('account-exists')?'Этот email уже используется другим способом входа':c.includes('network')?'Нет соединения с интернетом':'Не получилось: '+c}
 const clean=p=>{const o={...p};delete o.id;return JSON.parse(JSON.stringify(o))};
-function refresh(){const a=document.activeElement;if(a&&A.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='sq'){a.addEventListener('blur',()=>render(),{once:true});return}render()}
+function refresh(){if(cur().v==='reels'&&st.rSig===rsig())return;const a=document.activeElement;if(a&&A.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='sq'){a.addEventListener('blur',()=>render(),{once:true});return}render()}
 function cloudSeed(){const b=FB.db.batch();seed().products.forEach(p=>b.set(FB.db.collection('products').doc(),clean(p)));b.set(FB.db.collection('meta').doc('settings'),{...S.settings},{merge:true});b.commit().then(()=>toast('Демо-товары загружены')).catch(cErr)}
 function cloudPlace(k,a){
  const db=FB.db,u=prof(),ref=db.collection('orders').doc(),num=String(Date.now()).slice(-6);
@@ -791,6 +965,7 @@ async function cloudInit(){
  if(CFG.emulator){FB.auth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});FB.db.useEmulator('127.0.0.1',8080)}
  const ownerMail=CFG.ownerPhone?mailOf(CFG.ownerPhone):null;
  FB.db.collection('products').onSnapshot(q=>{S.products=q.docs.map(d=>({...d.data(),id:d.id}));refresh()},e=>console.error(e));
+ FB.db.collection('reels').onSnapshot(q=>{S.reels=q.docs.map(d=>({...d.data(),id:d.id}));refresh()},e=>console.error(e));
  FB.db.collection('meta').doc('settings').onSnapshot(d=>{if(d.exists){Object.assign(S.settings,d.data());if(S.settings.name==='Уютный дом')S.settings.name='UiGo';refresh()}},()=>{});
  let unsubO=null;
  FB.auth.onAuthStateChanged(async user=>{
@@ -824,7 +999,7 @@ const em=user.email||'';
  });
 }
 try{if('serviceWorker' in navigator&&/^https:|^http:\/\/(localhost|127\.)/.test(location.href))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
-if(CLOUD){S.products=[];S.orders=[];S.session=null;render();cloudInit()}
+if(CLOUD){S.products=[];S.orders=[];S.reels=[];S.session=null;render();cloudInit()}
 else{if(owner()){st.tab='adm';st.stack=[{v:'adm'}]}render()}
 }
 </script>
