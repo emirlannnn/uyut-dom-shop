@@ -149,11 +149,17 @@ nav.tabs button.on{color:var(--ink)}nav.tabs button.on svg.i{stroke-width:2.4}
 <div class="app" id="app"></div>
 <nav class="tabs" id="tabs"></nav>
 <div id="layer"></div>
+<script src="firebase-config.js"></script>
 <script>
 {
 const K='uyut_shop_v1';
 const ld=()=>{try{return JSON.parse(localStorage.getItem(K))||null}catch(e){return null}};
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('Не удалось сохранить данные')}};
+const CFG=window.SHOP_FIREBASE||null,CLOUD=!!(CFG&&CFG.config&&CFG.config.apiKey);
+const digits=s=>String(s||'').replace(/\D/g,'');
+const mailOf=ph=>'p'+digits(ph)+'@phone.uyut.app';
+let FB=null,profT;
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('Не удалось сохранить данные')}
+ if(CLOUD&&FB&&S.session&&S.session.uid){clearTimeout(profT);profT=setTimeout(()=>{const k=S.session.phone;FB.db.collection('users').doc(S.session.uid).set({favs:S.favs[k]||[],addrs:S.addrs[k]||[],recent:S.recent[k]||[]},{merge:true}).catch(()=>{})},600)}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CATS=[
@@ -220,6 +226,7 @@ const isNew=p=>Date.now()-p.created<S.settings.newDays*864e5;
 const P=id=>S.products.find(p=>p.id===id);
 const me=()=>S.session;
 const owner=()=>me()&&me().role==='owner';
+const prof=()=>CLOUD?(S.profile||{}):(S.users.find(x=>x.phone===(me()||{}).phone)||{});
 const key=()=>me()&&me().role==='user'?me().phone:'guest';
 const cart=()=>S.carts[key()]||(S.carts[key()]={});
 const favs=()=>S.favs[key()]||(S.favs[key()]=[]);
@@ -262,7 +269,7 @@ function card(p){
 const grid=a=>a.length?`<div class="grid">${a.map(card).join('')}</div>`:'';
 
 function home(){
- const s=me(),u=s&&s.role==='user'?S.users.find(x=>x.phone===s.phone):null;
+ const s=me(),u=s&&s.role==='user'?prof():null;
  const sale=S.products.filter(p=>p.disc>0&&p.stock>0).sort((a,b)=>b.disc-a.disc).slice(0,4);
  const neu=S.products.filter(isNew).sort((a,b)=>b.created-a.created);
  const pop=[...S.products].sort((a,b)=>sold(b.id)-sold(a.id)||(b.stock>0)-(a.stock>0));
@@ -412,30 +419,30 @@ function profile(){
  if(!s)return login();
  if(s.role==='owner')return`<div class="bar"><h1>Профиль</h1></div><div style="display:grid;justify-items:center;gap:8px;margin:12px 0 20px"><div class="av">${ic('chart')}</div><b style="font-size:20px">Владелец</b><span class="muted">${esc(S.settings.name)}</span></div>
  <div class="menu"><button data-tabgo="adm">${ic('chart')}<span>Панель владельца</span>${ic('chev','i chev')}</button><button data-logout>${ic('logout')}<span>Выйти</span></button></div>`;
- const u=S.users.find(x=>x.phone===s.phone)||{name:''};
+ const u=prof();
  return`<div class="bar"><h1>Профиль</h1></div><div style="display:grid;justify-items:center;gap:6px;margin:12px 0 20px"><div class="av">${esc((u.name||'?')[0])}</div><b style="font-size:20px">${esc(u.name)}</b><span class="muted">${esc(s.phone)}</span></div>
  <div class="menu"><button data-tabgo="orders">${ic('orders')}<span>Мои заказы</span>${ic('chev','i chev')}</button><button data-go="favs">${ic('heart')}<span>Избранное</span>${ic('chev','i chev')}</button><button data-go="addr">${ic('pin')}<span>Мои адреса</span>${ic('chev','i chev')}</button><button data-logout>${ic('logout')}<span>Выйти</span></button></div>`;
 }
 function login(){
- const seg=`<div class="seg"><button data-lm="in" class="${st.lm==='in'?'on':''}">Вход</button><button data-lm="reg" class="${st.lm==='reg'?'on':''}">Регистрация</button><button data-lm="own" class="${st.lm==='own'?'on':''}">Владелец</button></div>`;
+ const seg=`<div class="seg"><button data-lm="in" class="${st.lm==='in'?'on':''}">Вход</button><button data-lm="reg" class="${st.lm==='reg'?'on':''}">Регистрация</button>${CLOUD?'':`<button data-lm="own" class="${st.lm==='own'?'on':''}">Владелец</button>`}</div>`;
  const h=`<div class="bar"><h1>${esc(S.settings.name)}</h1></div>`;
  if(st.lm==='own')return h+seg+`<form class="form" id="fOwn"><h2 style="font-size:26px">Вход для владельца</h2><label>Логин<input type="text" id="oL" autocomplete="username" required></label><label>Пароль<input type="password" id="oP" autocomplete="current-password" required></label><button class="btn">Войти</button><p class="muted">Для демо: логин admin, пароль admin123. Смените их в панели → Настройки.</p></form>`;
- if(st.lm==='reg')return h+seg+`<form class="form" id="fReg"><h2 style="font-size:26px">Создать аккаунт</h2><label>Имя<input type="text" id="rN" required></label><label>Телефон<input type="tel" id="rP" inputmode="tel" required></label><label>Пароль<input type="password" id="rW" minlength="4" required></label><button class="btn">Зарегистрироваться</button></form>`;
- return h+seg+`<form class="form" id="fIn"><h2 style="font-size:26px">Вход в аккаунт</h2><label>Телефон<input type="tel" id="iP" inputmode="tel" autocomplete="username" required></label><label>Пароль<input type="password" id="iW" autocomplete="current-password" required></label><button class="btn">Войти</button><p class="muted">Для демо: телефон 0555000111, пароль 1234.</p></form>`;
+ if(st.lm==='reg')return h+seg+`<form class="form" id="fReg"><h2 style="font-size:26px">Создать аккаунт</h2><label>Имя<input type="text" id="rN" required></label><label>Телефон<input type="tel" id="rP" inputmode="tel" required></label><label>Пароль<input type="password" id="rW" minlength="${CLOUD?6:4}" required></label><button class="btn">Зарегистрироваться</button></form>`;
+ return h+seg+`<form class="form" id="fIn"><h2 style="font-size:26px">Вход в аккаунт</h2><label>Телефон<input type="tel" id="iP" inputmode="tel" autocomplete="username" required></label><label>Пароль<input type="password" id="iW" autocomplete="current-password" required></label><button class="btn">Войти</button>${CLOUD?'<p class="muted">Владелец входит здесь же, со своим номером телефона.</p>':'<p class="muted">Для демо: телефон 0555000111, пароль 1234.</p>'}</form>`;
 }
 
 function admin(){
  if(!owner())return login();
  const seg=`<div class="bar"><h1>Панель владельца</h1></div><div class="seg">${[['sum','Сводка'],['prod','Товары'],['ord','Заказы'],['set','Настройки']].map(([k,t])=>`<button data-adm="${k}" class="${st.adm===k?'on':''}">${t}${k==='ord'&&S.orders.some(o=>o.status==='new')?' •':''}</button>`).join('')}</div>`;
- if(st.adm==='prod')return seg+`<button class="btn" data-newp>${ic('plus')}Добавить товар</button><div class="sbox" style="margin:14px 0 4px">${ic('search')}<input id="aq" type="search" placeholder="Найти товар" value="${esc(st.aq||'')}"></div><div id="alist">${admList()}</div>`;
+ if(st.adm==='prod')return seg+(CLOUD&&!S.products.length?`<button class="btn ghost" data-seedcloud style="margin-bottom:12px">Загрузить демо-товары (${seed().products.length} шт)</button>`:'')+`<button class="btn" data-newp>${ic('plus')}Добавить товар</button><div class="sbox" style="margin:14px 0 4px">${ic('search')}<input id="aq" type="search" placeholder="Найти товар" value="${esc(st.aq||'')}"></div><div id="alist">${admList()}</div>`;
  if(st.adm==='ord'){const a=S.orders.filter(o=>st.ordF==='all'||o.status===st.ordF).sort((x,y)=>y.date-x.date);
   return seg+`<div class="chips" style="margin-bottom:14px">${[['all','Все'],...Object.entries(STAT)].map(([k,t])=>`<button class="chip ${st.ordF===k?'on':''}" data-of="${k}">${t} (${k==='all'?S.orders.length:S.orders.filter(o=>o.status===k).length})</button>`).join('')}</div>${a.length?a.map(o=>ordCard(o,true)).join(''):'<div class="empty"><h3>Заказов нет</h3></div>'}`}
  if(st.adm==='set'){const s=S.settings;
   return seg+`<form class="form" id="fSet"><label>Название магазина<input type="text" id="sN" value="${esc(s.name)}" required></label><label>Валюта<input type="text" id="sC" value="${esc(s.cur)}" required></label>
   <div class="f2"><label>Опт от (шт)<input type="number" id="sT" min="2" value="${s.th}" required></label><label>Новинка (дней)<input type="number" id="sD" min="1" value="${s.newDays}" required></label></div>
   <label>Промокоды (по одному в строке: КОД процент описание)<textarea id="sPr">${esc(s.promos||'')}</textarea></label>
-  <label>Логин владельца<input type="text" id="sL" value="${esc(S.owner.login)}" required></label><label>Новый пароль<input type="password" id="sP" placeholder="Оставьте пустым, чтобы не менять"></label>
-  <button class="btn">Сохранить</button><button type="button" class="btn ghost" data-reset>Вернуть демо-данные</button></form>`}
+  ${CLOUD?'':`<label>Логин владельца<input type="text" id="sL" value="${esc(S.owner.login)}" required></label><label>Новый пароль<input type="password" id="sP" placeholder="Оставьте пустым, чтобы не менять"></label>`}
+  <button class="btn">Сохранить</button>${CLOUD?'':'<button type="button" class="btn ghost" data-reset>Вернуть демо-данные</button>'}</form>`}
  const act=S.orders.filter(o=>o.status!=='cancel'),rev=act.reduce((a,o)=>a+o.total,0),low=S.products.filter(p=>p.stock<10).sort((a,b)=>a.stock-b.stock);
  const top=S.products.map(p=>[p,sold(p.id)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,5),mx=top[0]?top[0][1]:1;
  return seg+`<div class="kpis"><div class="kpi"><b>${S.orders.filter(o=>o.status==='new').length}</b><span>новых заказов</span></div><div class="kpi"><b>${act.length}</b><span>заказов всего</span></div><div class="kpi"><b>${money(rev)}</b><span>выручка</span></div><div class="kpi"><b>${S.products.length}</b><span>товаров</span></div></div>
@@ -531,12 +538,13 @@ document.addEventListener('click',e=>{
  if('confirm' in d){placeOrder();return}
  if(d.myf){st.myF=d.myf;render();return}
  if(d.lm){st.lm=d.lm;render();return}
- if('logout' in d){S.session=null;save();tab('home');toast('Вы вышли');return}
+ if('logout' in d){if(CLOUD){FB&&FB.auth.signOut();return}S.session=null;save();tab('home');toast('Вы вышли');return}
+ if('seedcloud' in d){cloudSeed();return}
  if(d.adm){st.adm=d.adm;if(st.tab!=='adm'){st.tab='adm';st.stack=[{v:'adm'}]}render();scrollTo(0,0);return}
  if(d.of){st.ordF=d.of;render();return}
  if('newp' in d){editSheet(null);return}
  if(d.ep){editSheet(P(d.ep));return}
- if(d.del){if(t.dataset.sure){S.products=S.products.filter(p=>p.id!==d.del);for(const k in S.carts)delete S.carts[k][d.del];save();closeS();render();toast('Товар удалён')}else{t.dataset.sure='1';t.textContent='Нажмите ещё раз, чтобы удалить'}return}
+ if(d.del){if(t.dataset.sure){if(CLOUD)FB.db.collection('products').doc(d.del).delete().catch(cErr);S.products=S.products.filter(p=>p.id!==d.del);for(const k in S.carts)delete S.carts[k][d.del];save();closeS();render();toast('Товар удалён')}else{t.dataset.sure='1';t.textContent='Нажмите ещё раз, чтобы удалить'}return}
  if('reset' in d){if(t.dataset.sure){S=seed();save();tab('home');toast('Демо-данные восстановлены')}else{t.dataset.sure='1';t.textContent='Нажмите ещё раз: все заказы и товары сбросятся'}return}
 });
 document.addEventListener('click',e=>{if(e.target.id==='mbg')closeS()});
@@ -545,8 +553,9 @@ function placeOrder(){
  const a=addrs().find(x=>x.id===st.ck.addr)||addrs()[0];
  if(!a){toast('Добавьте адрес доставки');push('addr');return}
  const k=calc();if(!k.items.length){toast('Товаров нет в наличии');return}
+ if(CLOUD){cloudPlace(k,a);return}
  k.items.forEach(i=>P(i.pid).stock-=i.qty);
- const u=S.users.find(x=>x.phone===me().phone)||{};
+ const u=prof();
  const num=String(1000+S.orders.length+1);
  S.orders.push({id:uid(),num,phone:me().phone,name:u.name||'',contact:me().phone,addr:a.name+': '+a.text,items:k.items,goods:k.goods,ship:k.ship,shipName:k.sh.n,promo:k.pr?k.pr.code:'',disc:k.disc,payName:(PAY.find(x=>x.id===st.ck.pay)||PAY[0]).n,total:k.total,status:'new',date:Date.now()});
  S.carts[key()]={};st.ck.promo='';save();
@@ -567,11 +576,15 @@ document.addEventListener('change',e=>{
  if(t.dataset.ost){const o=S.orders.find(x=>x.id===t.dataset.ost),was=o.status;o.status=t.value;
   if(t.value==='cancel'&&was!=='cancel')o.items.forEach(i=>{const p=P(i.pid);if(p)p.stock+=i.qty});
   if(was==='cancel'&&t.value!=='cancel')o.items.forEach(i=>{const p=P(i.pid);if(p)p.stock=Math.max(0,p.stock-i.qty)});
+  if(CLOUD){const b=FB.db.batch();b.update(FB.db.collection('orders').doc(o.id),{status:o.status});if((t.value==='cancel')!==(was==='cancel'))o.items.forEach(i=>{const p=P(i.pid);if(p)b.update(FB.db.collection('products').doc(p.id),{stock:p.stock})});b.commit().catch(cErr)}
   save();render();toast('Статус: '+STAT[t.value]);return}
  if(t.id==='pI'&&t.files[0]){const f=t.files[0],im=new Image(),url=URL.createObjectURL(f);im.onload=()=>{const m=600,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);st.edit.img=c.toDataURL('image/jpeg',.8);URL.revokeObjectURL(url);document.getElementById('pIprev').textContent='Новое фото загружено'};im.onerror=()=>toast('Не удалось открыть фото');im.src=url}
 });
 document.addEventListener('submit',e=>{
  e.preventDefault();const f=e.target,v=id=>document.getElementById(id).value.trim();
+ if(f.id==='fIn'&&CLOUD){FB.auth.signInWithEmailAndPassword(mailOf(v('iP')),v('iW')).then(()=>{}).catch(e=>toast(authMsg(e)));return}
+ if(f.id==='fReg'&&CLOUD){const ph=digits(v('rP')),nm=v('rN');if(ph.length<9){toast('Введите номер полностью');return}if(v('rW').length<6){toast('Пароль — минимум 6 символов');return}
+  FB.auth.createUserWithEmailAndPassword(mailOf(ph),v('rW')).then(c=>FB.db.collection('users').doc(c.user.uid).set({name:nm,phone:ph,favs:S.favs.guest||[],addrs:[],recent:[]},{merge:true}).then(()=>{S.profile={name:nm,phone:ph};render();toast('Аккаунт создан')})).catch(e=>toast(authMsg(e)));return}
  if(f.id==='fIn'){const u=S.users.find(x=>x.phone===v('iP').replace(/\s/g,'')&&x.pass===v('iW'));if(!u){toast('Неверный телефон или пароль');return}
   const g=S.carts.guest||{},gf=S.favs.guest||[];S.session={role:'user',phone:u.phone};const c=cart();for(const k in g)c[k]=(c[k]||0)+g[k];gf.forEach(x=>{if(!favs().includes(x))favs().push(x)});delete S.carts.guest;delete S.favs.guest;save();tab('home');toast('Здравствуйте, '+u.name+'!');return}
  if(f.id==='fReg'){const ph=v('rP').replace(/\s/g,'');if(S.users.some(x=>x.phone===ph)){toast('Этот телефон уже зарегистрирован');return}
@@ -579,15 +592,58 @@ document.addEventListener('submit',e=>{
  if(f.id==='fOwn'){if(v('oL')===S.owner.login&&v('oP')===S.owner.pass){S.session={role:'owner'};save();st.adm='sum';tab('adm');toast('Вход выполнен')}else toast('Неверный логин или пароль');return}
  if(f.id==='fAddr'){const a={id:uid(),name:v('aN'),text:v('aT')};addrs().push(a);st.ck.addr=a.id;save();render();toast('Адрес добавлен');return}
  if(f.id==='fPromo'){document.querySelector('[data-promoapply]').click();return}
- if(f.id==='fSet'){const s=S.settings;s.name=v('sN');s.cur=v('sC');s.th=Math.max(2,+v('sT')||10);s.newDays=Math.max(1,+v('sD')||14);s.promos=document.getElementById('sPr').value;S.owner.login=v('sL');if(v('sP'))S.owner.pass=v('sP');save();render();toast('Настройки сохранены');return}
+ if(f.id==='fSet'){const s=S.settings;s.name=v('sN');s.cur=v('sC');s.th=Math.max(2,+v('sT')||10);s.newDays=Math.max(1,+v('sD')||14);s.promos=document.getElementById('sPr').value;if(CLOUD){FB.db.collection('meta').doc('settings').set({...s}).catch(cErr)}else{S.owner.login=v('sL');if(v('sP'))S.owner.pass=v('sP')}save();render();toast('Настройки сохранены');return}
  if(f.id==='fP'){const id=f.dataset.id,p=id?P(id):{id:uid(),created:Date.now()};
   Object.assign(p,{name:v('pN'),cat:v('pC'),price:+v('pPr'),whole:+v('pW')||0,stock:Math.max(0,+v('pS')||0),disc:Math.min(90,Math.max(0,+v('pD')||0)),desc:v('pDs'),img:st.edit.img||''});
   const nb=document.getElementById('pNew');if(nb){if(nb.checked&&!isNew(p))p.created=Date.now();if(!nb.checked&&isNew(p))p.created=daysAgo(S.settings.newDays+1)}
-  if(!id)S.products.push(p);save();closeS();render();toast(id?'Товар сохранён':'Товар добавлен');return}
+  if(!id)S.products.push(p);if(CLOUD)FB.db.collection('products').doc(p.id).set(clean(p)).catch(cErr);save();closeS();render();toast(id?'Товар сохранён':'Товар добавлен');return}
 });
 
-if(owner()){st.tab='adm';st.stack=[{v:'adm'}]}
-render();
+function cErr(e){console.error(e);toast(/permission/i.test(e&&e.message)?'Нет прав на это действие':'Ошибка сети, попробуйте ещё раз')}
+function authMsg(e){const c=(e&&e.code)||'';return c.includes('email-already')?'Этот телефон уже зарегистрирован':c.includes('invalid')||c.includes('wrong-password')||c.includes('user-not-found')?'Неверный телефон или пароль':c.includes('weak-password')?'Пароль — минимум 6 символов':c.includes('too-many')?'Слишком много попыток, подождите':c.includes('network')?'Нет соединения с интернетом':'Не получилось: '+c}
+const clean=p=>{const o={...p};delete o.id;return JSON.parse(JSON.stringify(o))};
+function refresh(){const a=document.activeElement;if(a&&A.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='sq'){a.addEventListener('blur',()=>render(),{once:true});return}render()}
+function cloudSeed(){const b=FB.db.batch();seed().products.forEach(p=>b.set(FB.db.collection('products').doc(),clean(p)));b.set(FB.db.collection('meta').doc('settings'),{...S.settings},{merge:true});b.commit().then(()=>toast('Демо-товары загружены')).catch(cErr)}
+function cloudPlace(k,a){
+ const db=FB.db,u=prof(),ref=db.collection('orders').doc(),num=String(Date.now()).slice(-6);
+ db.runTransaction(async tr=>{
+  const refs=k.items.map(i=>db.collection('products').doc(i.pid)),snaps=[];
+  for(const r of refs)snaps.push(await tr.get(r));
+  snaps.forEach((s,j)=>{const have=s.exists?s.data().stock:0;if(have<k.items[j].qty)throw new Error('stock:'+k.items[j].name)});
+  snaps.forEach((s,j)=>tr.update(refs[j],{stock:s.data().stock-k.items[j].qty}));
+  tr.set(ref,{num,uid:me().uid,phone:me().phone,name:u.name||'',contact:me().phone,addr:a.name+': '+a.text,items:k.items,goods:k.goods,ship:k.ship,shipName:k.sh.n,promo:k.pr?k.pr.code:'',disc:k.disc,payName:(PAY.find(x=>x.id===st.ck.pay)||PAY[0]).n,total:k.total,status:'new',date:Date.now()});
+ }).then(()=>{S.carts[key()]={};st.ck.promo='';save();st.myF='active';tab('orders');
+  sheet(`<div class="empty" style="padding:10px"><div class="av" style="background:var(--btn);color:var(--btnInk)">✓</div><h3>Заказ №${num} оформлен</h3><p>Мы свяжемся с вами по телефону ${esc(me().phone)}.</p></div><button class="btn" data-close>Хорошо</button>`)})
+ .catch(e=>{const m=String(e&&e.message||'');toast(m.startsWith('stock:')?'Не хватает на складе: '+m.slice(6):'Не удалось оформить заказ');if(!m.startsWith('stock:'))console.error(e)});
+}
+const loadJs=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+async function cloudInit(){
+ const v='13.4.0',b='https://cdn.jsdelivr.net/npm/firebase@'+v+'/';
+ try{await loadJs(b+'firebase-app-compat.js');await loadJs(b+'firebase-auth-compat.js');await loadJs(b+'firebase-firestore-compat.js')}catch(e){A.innerHTML='<div class="empty"><h3>Нет соединения</h3><p>Не удалось загрузить приложение. Проверьте интернет и обновите страницу.</p></div>';return}
+ firebase.initializeApp(CFG.config);FB={auth:firebase.auth(),db:firebase.firestore()};
+ if(CFG.emulator){FB.auth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});FB.db.useEmulator('127.0.0.1',8080)}
+ const ownerMail=mailOf(CFG.ownerPhone);
+ FB.db.collection('products').onSnapshot(q=>{S.products=q.docs.map(d=>({...d.data(),id:d.id}));refresh()},e=>console.error(e));
+ FB.db.collection('meta').doc('settings').onSnapshot(d=>{if(d.exists){Object.assign(S.settings,d.data());refresh()}},()=>{});
+ let unsubO=null;
+ FB.auth.onAuthStateChanged(async user=>{
+  if(unsubO){unsubO();unsubO=null}S.orders=[];
+  if(!user){S.session=null;S.profile=null;save();tab('home');return}
+  const ph=digits(user.email).replace(/^$/,'');const phone=(user.email||'').slice(1).split('@')[0];
+  const isO=user.email===ownerMail;
+  S.session={role:isO?'owner':'user',phone,uid:user.uid};
+  try{const d=await FB.db.collection('users').doc(user.uid).get();const x=d.exists?d.data():{};S.profile={name:x.name||'',phone};
+   S.favs[phone]=[...new Set([...(x.favs||[]),...(S.favs.guest||[])])];S.addrs[phone]=x.addrs||[];S.recent[phone]=x.recent||[];
+   const g=S.carts.guest||{},c=S.carts[phone]||(S.carts[phone]={});for(const k in g)c[k]=(c[k]||0)+g[k];delete S.carts.guest;delete S.favs.guest}catch(e){console.error(e)}
+  const oq=isO?FB.db.collection('orders'):FB.db.collection('orders').where('uid','==',user.uid);
+  unsubO=oq.onSnapshot(q=>{S.orders=q.docs.map(d=>({...d.data(),id:d.id}));refresh()},e=>console.error(e));
+  save();
+  if(isO){st.adm='sum';tab('adm')}else tab('home');
+  toast(isO?'Вы вошли как владелец':'Здравствуйте'+(S.profile.name?', '+S.profile.name:'')+'!');
+ });
+}
+if(CLOUD){S.products=[];S.orders=[];S.session=null;render();cloudInit()}
+else{if(owner()){st.tab='adm';st.stack=[{v:'adm'}]}render()}
 }
 </script>
 </body>
