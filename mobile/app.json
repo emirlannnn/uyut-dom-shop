@@ -27,7 +27,6 @@
     },
     "plugins": [
       "expo-font",
-      "expo-web-browser",
       [
         "expo-splash-screen",
         {
@@ -48,7 +47,8 @@
         {
           "photosPermission": "Нужен доступ к фото, чтобы добавить фото товара."
         }
-      ]
+      ],
+      "@react-native-google-signin/google-signin"
     ]
   }
 }

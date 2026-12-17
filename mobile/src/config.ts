@@ -12,11 +12,10 @@ export const FIREBASE = {
 // SHA-256 от служебного email владельца (p996...@phone.uyut.app). Сам номер в коде не хранится.
 export const OWNER_HASH = 'c4ed8fb95cb9da4f28b89aac096e515eeec89115d6c30bb12cef1428484045c7';
 
-// Вход через Google. Пустые значения — кнопка Google скрыта.
-// Идентификаторы клиентов OAuth берутся в Google Cloud Console проекта uigo-b6535
-// (APIs & Services → Credentials). Подробности — в mobile/README.md.
+// Вход через Google (Gmail). Пустой webClientId — кнопка Google скрыта.
+// webClientId: Firebase Console → Authentication → Sign-in method → Google → Web SDK configuration → Web client ID.
+// iosClientId: нужен только для сборки под iPhone. Подробности — в mobile/README.md.
 export const GOOGLE = {
   webClientId: '',
   iosClientId: '',
-  androidClientId: '',
 };

@@ -1,33 +1,32 @@
 // Профиль, вход и регистрация покупателя, скрытый вход владельца, мои заказы
 import React, { useEffect, useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
-import * as WebBrowser from 'expo-web-browser';
-import * as Google from 'expo-auth-session/providers/google';
+import { Pressable, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { NAVY, ACC, RED, WARN, useTheme } from '../theme';
-import { GOOGLE } from '../config';
+import { googleAvailable, googleIdToken } from '../google';
 import { STAT, type Order } from '../data';
 import { useShop } from '../store';
 import { FAKE, fmtPh, mask } from '../util';
 import { askPermission, permission, type Perm } from '../notify';
 import { Bar, Btn, card, Check, Empty, Field, Icon, Logo, Screen, Seg, Sheet, T } from '../components/ui';
 
-WebBrowser.maybeCompleteAuthSession();
-
-const googleReady = () => (Platform.OS === 'ios' ? !!GOOGLE.iosClientId : Platform.OS === 'android' ? !!GOOGLE.androidClientId : !!GOOGLE.webClientId);
 const GSVG = '<svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 
 function GoogleButton() {
   const s = useShop();
-  const [req, res, prompt] = Google.useIdTokenAuthRequest({ webClientId: GOOGLE.webClientId || undefined, iosClientId: GOOGLE.iosClientId || undefined, androidClientId: GOOGLE.androidClientId || undefined, selectAccount: true });
-  useEffect(() => {
-    if (res?.type === 'success') { const tok = res.params.id_token; if (tok) s.googleSignIn(tok); }
-    else if (res?.type === 'error') s.toast('Не получилось войти через Google');
-  }, [res]);
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try { const tok = await googleIdToken(); if (tok) await s.googleSignIn(tok); }
+    catch (e: any) {
+      const c = String(e && e.code || '');
+      if (!/cancel/i.test(c)) s.toast(/PLAY_SERVICES/.test(c) ? 'Обновите сервисы Google Play' : 'Не получилось войти через Google' + (c ? ' (' + c + ')' : ''));
+    } finally { setBusy(false); }
+  };
   return (
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Line /><T mute size={13}>или</T><Line /></View>
-      <Btn kind="outline" title="Войти через Google" disabled={!req} onPress={() => prompt()} left={<SvgXml xml={GSVG} width={20} height={20} />} />
+      <Btn kind="outline" title="Войти через Google" loading={busy} onPress={go} left={<SvgXml xml={GSVG} width={20} height={20} />} />
     </>
   );
 }
@@ -70,7 +69,7 @@ export function Login() {
           <Field label="Пароль" value={pw} onChangeText={setPw} secureTextEntry autoComplete="new-password" />
           <Field label="Email — необязательно, нужен чтобы восстановить пароль" value={em} onChangeText={setEm} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
           <Btn title="Зарегистрироваться" loading={busy} onPress={() => { if (!nm.trim()) { s.toast('Введите имя'); return; } run(() => s.register(nm.trim(), ph, pw, em.trim())); }} />
-          {googleReady() && <GoogleButton />}
+          {googleAvailable() && <GoogleButton />}
         </View>
       ) : (
         <View style={{ gap: 14 }}>
@@ -79,7 +78,7 @@ export function Login() {
           <Field label="Пароль" value={pw} onChangeText={setPw} secureTextEntry autoComplete="current-password" />
           <Btn title="Войти" loading={busy} onPress={() => run(() => s.login(ph, pw))} />
           <Pressable onPress={() => { setFgPh(ph); setFg('ask'); }} style={{ alignSelf: 'center', padding: 6 }}><T size={14} style={{ textDecorationLine: 'underline' }}>Забыли пароль?</T></Pressable>
-          {googleReady() && <GoogleButton />}
+          {googleAvailable() && <GoogleButton />}
           <Pressable onPress={() => setMode('own')} style={{ alignSelf: 'center', paddingVertical: 2, opacity: 0.7 }}><T mute size={12}>Вход для владельца</T></Pressable>
         </View>
       )}

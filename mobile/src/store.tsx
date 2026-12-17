@@ -17,6 +17,7 @@ import {
 } from './data';
 import { FAKE, authMsg, mailOf, normPh, sha, uid as mkId } from './util';
 import { buzz, notify, scheduleRemind, cancelRemind, setBadge } from './notify';
+import { googleSignOut } from './google';
 
 export type Session = { role: 'user' | 'owner'; phone: string; uid: string } | null;
 export type Filters = { cats: string[]; min: string; max: string; sort: 'pop' | 'new' | 'cheap' | 'exp' | 'disc'; sale: boolean; neu: boolean; stock: boolean };
@@ -316,7 +317,7 @@ function useShopState() {
   }
   function cancelPhone() {
     if (!phoneAsk) return;
-    const r = phoneAsk.resolve; setPhoneAsk(null); r(null); signOut(auth);
+    const r = phoneAsk.resolve; setPhoneAsk(null); r(null); googleSignOut(); signOut(auth);
   }
   async function forgot(phIn: string): Promise<{ ok: boolean; to?: string }> {
     const x = await lookup(normPh(phIn)).catch(e => { toast(authMsg(e)); return undefined; });
@@ -337,7 +338,7 @@ function useShopState() {
   }
   const isGoogle = () => !!auth.currentUser && auth.currentUser.providerData.some(p => p.providerId === 'google.com');
   const currentEmail = () => (auth.currentUser && auth.currentUser.email) || '';
-  async function logout() { await cancelRemind(); await setBadge(0); await signOut(auth); toast('Вы вышли'); }
+  async function logout() { await cancelRemind(); await setBadge(0); await googleSignOut(); await signOut(auth); toast('Вы вышли'); }
 
   function cErr(e: any) { console.error(e); toast(/permission/i.test(e && e.message) ? 'Нет прав на это действие' : 'Ошибка сети, попробуйте ещё раз'); }
 

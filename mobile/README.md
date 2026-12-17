@@ -33,16 +33,44 @@
 
 Код в Expo Go обновляется сразу после сохранения файла на компьютере.
 
-## Вход через Google
+## Своя сборка (APK для Android) и вход через Gmail
 
-Кнопка Google скрыта, пока в `src/config.ts` не заполнены идентификаторы клиентов OAuth.
-В Expo Go вход через Google не работает (Google не пускает чужое приложение Expo Go),
-он заработает в собственной сборке приложения:
+В Expo Go вход через Google не работает: Google не пускает чужое приложение Expo Go.
+Он работает в собственной сборке приложения UiGo. Её собирает бесплатный облачный сервис EAS от Expo,
+компьютер с Android Studio не нужен.
 
-1. Google Cloud Console проекта `uigo-b6535` → APIs & Services → Credentials → Create credentials → OAuth client ID:
-   Android (пакет `kg.uigo.shop`, SHA‑1 из `npx eas-cli credentials`) и iOS (bundle ID `kg.uigo.shop`).
-2. Впишите их в `GOOGLE.androidClientId` и `GOOGLE.iosClientId` в `src/config.ts`.
-3. Соберите приложение: `npx eas-cli build --profile development`.
+**1. Аккаунт Expo.** Зарегистрируйтесь на expo.dev (бесплатно). Затем в папке `mobile`:
+```bash
+npx eas-cli login
+npx eas-cli init          # привяжет проект к вашему аккаунту
+```
+
+**2. Первая сборка (ключ подписи).**
+```bash
+npx eas-cli build --profile preview --platform android
+```
+На вопрос «Generate a new Android Keystore?» ответьте Yes. Через 10–20 минут придёт ссылка на APK.
+Потом посмотрите отпечаток ключа: `npx eas-cli credentials` → Android → preview → строка **SHA1 Fingerprint**.
+
+**3. Firebase: приложение Android.** Firebase Console → проект uigo-b6535 → ⚙ Project settings →
+Your apps → Add app → Android. Package name: `kg.uigo.shop`, SHA-1: из шага 2. Нажмите Register app
+(файл google-services.json скачивать не обязательно). Firebase сам создаст ключ OAuth для Android.
+
+**4. Web client ID.** Firebase Console → Authentication → Sign-in method → Google → Web SDK configuration →
+**Web client ID** (вида `123...-abc.apps.googleusercontent.com`). Впишите его в `GOOGLE.webClientId` в `src/config.ts`.
+
+**5. Новая сборка с кнопкой Google.**
+```bash
+npx eas-cli build --profile preview --platform android
+```
+Откройте ссылку на телефоне, скачайте APK и установите (Android попросит разрешить установку из этого источника).
+
+Для iPhone нужна платная учётная запись Apple Developer (99 $ в год). Тогда в Google Cloud Console создаётся
+OAuth client ID типа iOS для `kg.uigo.shop`, он вписывается в `GOOGLE.iosClientId`, а в `app.json` у плагина
+`@react-native-google-signin/google-signin` указывается `iosUrlScheme` (перевёрнутый iOS client ID).
+
+Профиль `development` (`npx eas-cli build --profile development --platform android`) собирает версию для разработки:
+она открывает код с компьютера по `npx expo start`, как Expo Go, но с входом через Google.
 
 ## Уведомления
 
