@@ -119,8 +119,14 @@ textarea{height:96px;padding:14px 16px;resize:vertical}
 .form{display:grid;gap:14px}
 .ck{display:flex;align-items:center;gap:10px;font-weight:600;min-height:40px}.ck input{width:22px;height:22px;accent-color:var(--ink)}
 .f2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
-.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-bottom:1px solid var(--line);margin-bottom:16px}
-.seg button{min-height:46px;font-weight:700;color:var(--mute);border-bottom:3px solid transparent}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(max-content,1fr);border-bottom:1px solid var(--line);margin-bottom:16px;overflow-x:auto;scrollbar-width:none}
+.seg::-webkit-scrollbar{display:none}
+.seg button{min-height:46px;font-weight:700;color:var(--mute);border-bottom:3px solid transparent;padding:0 6px;white-space:nowrap;font-size:14px}
+a.btn{text-decoration:none}
+.supl{font-size:12px;color:var(--mute);display:flex;gap:4px;align-items:center;min-width:0}.supl b{color:var(--ink);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.supl svg{width:14px;height:14px;flex:none}
+.sav{width:48px;height:48px;border-radius:50%;background:var(--navy,#1C2B4E);color:#FFC73F;display:grid;place-items:center;font-weight:800;font-size:16px}
+.sinfo{display:grid;gap:8px;margin:6px 0 14px}.sinfo div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;font-size:14px}.sinfo span{color:var(--mute)}.sinfo a{color:var(--ink);font-weight:700}
+.plist{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 10px}.plist label{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;font-weight:600}.plist label:last-child{border:0}.plist input{width:20px;height:20px;flex:none}.plist small{color:var(--mute);font-weight:500;display:block}
 .seg button.on{color:var(--ink);border-color:var(--ink)}
 /* nav */
 nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;display:flex;justify-content:center;pointer-events:none}
@@ -361,6 +367,10 @@ if(!S.carts)S.carts={};
 if(!S.v2){if(!S.products.some(p=>p.cat==='beauty'))S.products.push(...beautySeed((name,cat,price,whole,stock,disc,age,desc)=>({id:uid(),name,cat,price,whole,stock,disc,created:daysAgo(age),desc,img:''})));S.v2=1}
 if(!S.v3){S.favs=S.favs||{};S.addrs=S.addrs||{};S.recent=S.recent||{};if(S.settings.promos==null)S.settings.promos='ДОМ10 10 Скидка 10% на первый заказ\nОПТ5 5 Дополнительно 5% для оптовиков';S.v3=1}
 if(!S.v4){if(S.settings.name==='Уютный дом')S.settings.name='UiGo';S.v4=1}
+if(!S.sups)S.sups=[];
+if(!S.v5){if(!CLOUD&&!S.sups.length){const ids=ns=>S.products.filter(p=>ns.includes(p.name)).map(p=>p.id);
+ S.sups=[{id:uid(),name:'ОсОО «Кухня Плюс»',person:'Бакыт',phone:'0700123456',addr:'Бишкек, рынок «Дордой», контейнер 14',note:'Посуда и ножи. Заказ от 5 000 сом, привозят за 2 дня.',created:Date.now(),pids:ids(['Сковорода с антипригарным покрытием 26 см','Набор кухонных ножей, 5 шт','Кастрюля эмалированная 3 л'])},
+  {id:uid(),name:'Бьюти Опт',person:'Айпери',phone:'0555987654',addr:'Бишкек, ул. Киевская 120',note:'Косметика оптом, оплата переводом.',created:Date.now(),pids:ids(['Крем для рук увлажняющий 75 мл','Шампунь для всех типов волос 400 мл','Гель для душа 500 мл','Губная помада матовая'])}]}S.v5=1}
 save();
 
 const PH={"Сковорода с антипригарным покрытием 26 см":{f:'img/pan.jpg'},"Набор кухонных ножей, 5 шт":{f:'img/knives.jpg'},"Кастрюля эмалированная 3 л":{f:'img/pot.jpg'},"Плед флисовый 150×200":{f:'img/blanket.jpg'},"Комплект постельного белья, евро":{f:'img/linen.jpg'},"Полотенце махровое 70×140":{f:'img/towel.jpg'},"Контейнеры для продуктов, 6 шт":{f:'img/containers.jpg'},"Корзина плетёная с ручками":{f:'img/basket.jpg'},"Вакуумные пакеты для одежды, 5 шт":{f:'img/vacuum.jpg'},"Швабра с отжимом и ведром":{f:'img/mop.jpg'},"Губки для посуды, 10 шт":{f:'img/sponge.jpg'},"Средство для стёкол 500 мл":{f:'img/glass.jpg'},"Ваза керамическая 25 см":{f:'img/vase.jpg'},"Настенные часы бесшумные":{f:'img/clock.jpg'},"Настольная LED-лампа":{f:'img/lamp.jpg'},"Гирлянда тёплый свет 10 м":{f:'img/garland.jpg'},"Коврик для ванной противоскользящий":{f:'img/bathmat.jpg'},"Набор для ванной: дозатор и стакан":{f:'img/bathset.jpg'},"Крем для рук увлажняющий 75 мл":{f:'img/cream.jpg'},"Шампунь для всех типов волос 400 мл":{f:'img/shampoo.jpg'},"Гель для душа 500 мл":{f:'img/gel.jpg'},"Жидкое мыло 300 мл":{f:'img/soap.jpg'},"Губная помада матовая":{f:'img/lipstick.jpg'},"Набор кистей для макияжа, 7 шт":{f:'img/brushes.jpg'}};
@@ -372,6 +382,9 @@ const isNew=p=>Date.now()-p.created<S.settings.newDays*864e5;
 const P=id=>S.products.find(p=>p.id===id);
 const me=()=>S.session;
 const owner=()=>me()&&me().role==='owner';
+const sups=()=>(S.sups||[]).slice().sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+const supOf=pid=>(S.sups||[]).find(s=>(s.pids||[]).includes(pid));
+const supLine=p=>{if(!owner())return'';const s=supOf(p.id);return`<div class="supl">${ic('truck')}${s?`<b>${esc(s.name)}</b>`:'<span>свой товар</span>'}</div>`};
 const prof=()=>CLOUD?(S.profile||{}):(S.users.find(x=>x.phone===(me()||{}).phone)||{});
 const key=()=>me()&&me().role==='user'?me().phone:'guest';
 const cart=()=>S.carts[key()]||(S.carts[key()]={});
@@ -388,7 +401,7 @@ heart:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 
 orders:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
 x:'<path d="M6 6l12 12M18 6L6 18"/>',pin:'<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',truck:'<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',
 tag:'<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>',wallet:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M16 12h5M3 9h18"/>',chev:'<path d="M9 5l7 7-7 7"/>',clock:'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
-edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',plus:'<path d="M12 5v14M5 12h14"/>',arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',logout:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',box:'<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>'};
+edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',plus:'<path d="M12 5v14M5 12h14"/>',arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',logout:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',box:'<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',truck:'<path d="M2 6h12v10H2zM14 10h4l3 3v3h-7z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',phone:'<path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2z"/>'};
 const ic=(k,c='i')=>`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
 let toastT;function toast(t){let d=document.querySelector('.toast');if(!d){d=document.createElement('div');d.className='toast';document.body.appendChild(d)}d.textContent=t;clearTimeout(toastT);toastT=setTimeout(()=>d.remove(),2200)}
 
@@ -406,7 +419,7 @@ function card(p){
  const r=retail(p),f=favs().includes(p.id),s=sold(p.id);
  return`<div class="card"><button data-open="${p.id}" style="display:grid;gap:6px;text-align:left" aria-label="${esc(p.name)}">
  <div class="ph">${src(p)?`<img src="${esc(src(p))}" alt="" loading="lazy">`:glyph(p.cat)}${p.disc?`<span class="badge">−${p.disc}%</span>`:isNew(p)?'<span class="badge n">Новинка</span>':''}</div>
- <div class="nm">${esc(p.name)}</div>
+ <div class="nm">${esc(p.name)}</div>${supLine(p)}
  <div class="meta">${p.stock>0?`<span>в наличии ${p.stock}</span>`:'<span style="color:var(--red)">нет в наличии</span>'}${s?`<span class="pill">продано ${s}</span>`:''}</div>
  <div class="pr">${money(r)}${p.disc?`<span class="old">${money(p.price)}</span>`:''}</div>
  ${p.whole?`<div class="opt">от ${S.settings.th} шт — ${money(Math.min(p.whole,r))}</div>`:''}</button>
@@ -468,6 +481,7 @@ function detail(){
  <div class="hero">${src(p)?`<img src="${esc(src(p))}" alt="">`:glyph(p.cat)}</div>
  <div class="dt"><h2>${esc(p.name)}</h2><button class="heart ${f?'on':''}" data-fav="${p.id}" aria-label="В избранное">${ic('heart')}</button></div>
  <div class="meta"><span class="pill">${esc(catOf(p.cat).n)}</span>${s?`<span class="pill">продано ${s}</span>`:''}${p.disc?`<span class="pill" style="background:var(--red);color:#fff">−${p.disc}%</span>`:''}${isNew(p)?'<span class="pill">новинка</span>':''}<span>${p.stock>0?`в наличии ${p.stock} шт`:'нет в наличии'}</span></div>
+ ${owner()?(()=>{const s=supOf(p.id);return`<div class="note" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span>${ic('truck')} Поставщик: <b style="color:var(--ink)">${s?esc(s.name):'нет, свой товар'}</b></span>${s?`<button class="sm" data-sup="${s.id}">Открыть</button>`:''}</div><div class="muted" style="font-size:12px;margin-top:4px">Видите только вы</div>`})():''}
  <hr><div class="lbl" style="margin-top:0">Описание</div><p class="desc">${esc(p.desc)}</p>${reelsForProduct(p)}
  <div class="lbl">Цена</div><div class="pr" style="font-size:20px">${money(r)}${p.disc?`<span class="old">${money(p.price)}</span>`:''}</div>
  ${w?`<div class="note">Оптовая цена <b>${money(w)}</b> за шт при заказе от ${S.settings.th} шт</div>`:''}
@@ -588,8 +602,11 @@ function login(){
 
 function admin(){
  if(!owner())return login();
- const seg=`<div class="bar"><h1>Панель владельца</h1></div><div class="seg">${[['sum','Сводка'],['prod','Товары'],['ord','Заказы'],['set','Настройки']].map(([k,t])=>`<button data-adm="${k}" class="${st.adm===k?'on':''}">${t}${k==='ord'&&S.orders.some(o=>o.status==='new')?' •':''}</button>`).join('')}</div>`;
+ const seg=`<div class="bar"><h1>Панель владельца</h1></div><div class="seg">${[['sum','Сводка'],['prod','Товары'],['ord','Заказы'],['sup','Поставщики'],['set','Настройки']].map(([k,t])=>`<button data-adm="${k}" class="${st.adm===k?'on':''}">${t}${k==='ord'&&S.orders.some(o=>o.status==='new')?' •':''}</button>`).join('')}</div>`;
  if(st.adm==='prod')return seg+(CLOUD&&!S.products.length?`<button class="btn ghost" data-seedcloud style="margin-bottom:12px">Загрузить демо-товары (${seed().products.length} шт)</button>`:'')+`<button class="btn" data-newp>${ic('plus')}Добавить товар</button><div class="sbox" style="margin:14px 0 4px">${ic('search')}<input id="aq" type="search" placeholder="Найти товар" value="${esc(st.aq||'')}"></div><div id="alist">${admList()}</div>`;
+ if(st.adm==='sup'){const a=sups(),fromS=S.products.filter(p=>supOf(p.id)).length;
+  return seg+`<button class="btn" data-newsup>${ic('plus')}Добавить поставщика</button><p class="muted" style="font-size:13px;margin:10px 0 4px">Этот раздел видите только вы, покупатели поставщиков не видят.</p>
+  ${a.length?`<div class="kpis" style="margin:10px 0 6px"><div class="kpi"><b>${a.length}</b><span>поставщиков</span></div><div class="kpi"><b>${fromS}</b><span>товаров от них</span></div></div>`+a.map(supRow).join(''):`<div class="empty">${ic('truck')}<h3>Поставщиков пока нет</h3><p>Добавьте фирму или человека, у которого берёте товары.</p></div>`}`}
  if(st.adm==='ord'){const a=S.orders.filter(o=>st.ordF==='all'||o.status===st.ordF).sort((x,y)=>y.date-x.date);
   return seg+`<div class="chips" style="margin-bottom:14px">${[['all','Все'],...Object.entries(STAT)].map(([k,t])=>`<button class="chip ${st.ordF===k?'on':''}" data-of="${k}">${t} (${k==='all'?S.orders.length:S.orders.filter(o=>o.status===k).length})</button>`).join('')}</div>${a.length?a.map(o=>ordCard(o,true)).join(''):'<div class="empty"><h3>Заказов нет</h3></div>'}`}
  if(st.adm==='set'){const s=S.settings;
@@ -604,7 +621,35 @@ function admin(){
  <div class="sec"><h2>Заканчиваются</h2><button class="more" data-adm="prod">Все товары</button></div>${low.length?low.map(admRow).join(''):'<p class="muted">Все товары в достатке.</p>'}
  <div class="sec"><h2>Продаётся лучше всего</h2></div>${top.length?top.map(([p,q])=>`<div style="margin-bottom:10px;font-size:14px"><div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(p.name)}</span><b>${q} шт</b></div><div style="height:8px;background:var(--tile);border-radius:4px"><div style="height:8px;border-radius:4px;background:var(--ink);width:${q/mx*100}%"></div></div></div>`).join(''):'<p class="muted">Продаж пока нет.</p>'}`;
 }
-const admRow=p=>`<div class="adm">${img(p)}<div><div style="font-weight:700;font-size:14px">${esc(p.name)}</div><div class="stock ${p.stock===0?'zero':p.stock<10?'low':''}">Остаток: ${p.stock} шт</div><div class="muted" style="font-size:12px">${money(retail(p))}${p.whole?` · опт ${money(p.whole)}`:''}${p.disc?` · −${p.disc}%`:''}</div></div><button class="sm" data-ep="${p.id}">Изменить</button></div>`;
+const admRow=p=>`<div class="adm">${img(p)}<div><div style="font-weight:700;font-size:14px">${esc(p.name)}</div>${supLine(p)}<div class="stock ${p.stock===0?'zero':p.stock<10?'low':''}">Остаток: ${p.stock} шт</div><div class="muted" style="font-size:12px">${money(retail(p))}${p.whole?` · опт ${money(p.whole)}`:''}${p.disc?` · −${p.disc}%`:''}</div></div><button class="sm" data-ep="${p.id}">Изменить</button></div>`;
+const initials=n=>String(n||'?').replace(/[«»"]/g,'').replace(/^(ОсОО|ООО|ОАО|ЗАО|ИП)\s+/i,'').trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase();
+const supRow=s=>{const n=(s.pids||[]).filter(P).length;return`<button class="adm" data-sup="${s.id}" style="width:100%;text-align:left"><div class="sav">${esc(initials(s.name))}</div><div style="min-width:0"><div style="font-weight:700;font-size:15px">${esc(s.name)}</div><div class="muted" style="font-size:13px">${[s.person,s.phone&&fmtPh(normPh(s.phone))].filter(Boolean).map(esc).join(' · ')||'Контакты не указаны'}</div><div class="muted" style="font-size:12px">${n?n+' '+plural(n,'товар','товара','товаров'):'Товары не привязаны'}</div></div><span class="sm" style="display:grid;place-items:center">Открыть</span></button>`};
+const plural=(n,a,b,c)=>{const m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<10||h>=20)?b:c};
+function supSheet(s){
+ const ps=(s.pids||[]).map(P).filter(Boolean),d=normPh(s.phone);
+ sheet(`<div class="form"><div style="display:flex;gap:12px;align-items:center"><div class="sav">${esc(initials(s.name))}</div><b style="font-size:20px;line-height:1.25">${esc(s.name)}</b></div>
+ <div class="sinfo">${s.person?`<div><span>Контакт</span><b>${esc(s.person)}</b></div>`:''}${s.phone?`<div><span>Телефон</span><a href="tel:+${d}">${esc(fmtPh(d))}</a></div>`:''}${s.addr?`<div><span>Адрес</span><b>${esc(s.addr)}</b></div>`:''}${s.note?`<div><span>Заметки</span><b style="font-weight:500;white-space:pre-wrap">${esc(s.note)}</b></div>`:''}</div>
+ ${s.phone?`<div class="f2"><a class="btn ghost" href="tel:+${d}">${ic('phone')}Позвонить</a><a class="btn ghost" href="https://wa.me/${d}" target="_blank" rel="noopener">WhatsApp</a></div>`:''}
+ <div class="lbl">Товары от поставщика (${ps.length})</div>${ps.length?ps.map(p=>`<div class="adm">${img(p)}<div><div style="font-weight:700;font-size:14px">${esc(p.name)}</div><div class="stock ${p.stock===0?'zero':p.stock<10?'low':''}">Остаток: ${p.stock} шт</div></div><button class="sm" data-ep="${p.id}">Изменить</button></div>`).join(''):'<p class="muted">Пока ни один товар не привязан. Нажмите «Изменить», чтобы выбрать товары.</p>'}
+ <button class="btn" data-esup="${s.id}">${ic('edit')}Изменить</button><button type="button" class="btn ghost" data-close>Закрыть</button></div>`)}
+function supForm(s){
+ const n=!s;s=s||{name:'',person:'',phone:'',addr:'',note:'',pids:[]};
+ sheet(`<form class="form" id="fSup" data-id="${n?'':s.id}"><h3>${n?'Новый поставщик':'Изменить поставщика'}</h3>
+ <label>Имя или фирма<input type="text" id="uN" value="${esc(s.name)}" placeholder="Например, ОсОО «Кухня Плюс»" required></label>
+ <label>Контактное лицо<input type="text" id="uP" value="${esc(s.person)}" placeholder="Имя менеджера"></label>
+ <label>Телефон<input type="tel" id="uT" value="${esc(s.phone)}" placeholder="0700 123 456"></label>
+ <label>Адрес<input type="text" id="uA" value="${esc(s.addr)}" placeholder="Город, рынок, склад"></label>
+ <label>Заметки<textarea id="uM" placeholder="Условия, сроки, оплата">${esc(s.note)}</textarea></label>
+ <div class="lbl" style="margin:4px 0 0">Какие товары берём у него</div>
+ <div class="plist">${S.products.slice().sort((a,b)=>a.name.localeCompare(b.name,'ru')).map(p=>{const o=supOf(p.id),on=(s.pids||[]).includes(p.id);return`<label><input type="checkbox" name="uPid" value="${p.id}" ${on?'checked':''}><span>${esc(p.name)}${o&&!on?`<small>сейчас: ${esc(o.name)}</small>`:''}</span></label>`}).join('')||'<p class="muted">Товаров пока нет.</p>'}</div>
+ <button class="btn">Сохранить</button>${n?'':`<button type="button" class="btn red" data-dsup="${s.id}">Удалить поставщика</button>`}<button type="button" class="btn ghost" data-close>Отмена</button></form>`)}
+function supSave(s,pids){
+ const list=S.sups||(S.sups=[]);if(!list.includes(s))list.push(s);s.pids=[...new Set(pids)];
+ const ch=[s];list.forEach(o=>{if(o!==s&&(o.pids||[]).some(x=>s.pids.includes(x))){o.pids=o.pids.filter(x=>!s.pids.includes(x));ch.push(o)}});
+ if(CLOUD){const b=FB.db.batch();ch.forEach(o=>b.set(FB.db.collection('suppliers').doc(o.id),clean(o)));b.commit().catch(cErr)}save()}
+function linkSup(pid,sid){const cur=supOf(pid);if((cur?cur.id:'')===(sid||''))return;
+ const ch=[];if(cur){cur.pids=cur.pids.filter(x=>x!==pid);ch.push(cur)}const t=(S.sups||[]).find(x=>x.id===sid);if(t){t.pids=[...(t.pids||[]),pid];ch.push(t)}
+ if(CLOUD&&ch.length){const b=FB.db.batch();ch.forEach(o=>b.set(FB.db.collection('suppliers').doc(o.id),clean(o)));b.commit().catch(cErr)}}
 function admList(){const q=(st.aq||'').toLowerCase();return S.products.filter(p=>!q||p.name.toLowerCase().includes(q)).sort((a,b)=>a.stock-b.stock).map(admRow).join('')||'<p class="muted">Ничего не найдено.</p>'}
 
 /* рилсы */
@@ -724,6 +769,7 @@ function editSheet(p){
  <label>Категория<select id="pC">${CATS.map(c=>`<option value="${c.id}" ${p.cat===c.id?'selected':''}>${c.n}</option>`).join('')}</select></label>
  <div class="f2"><label>Цена<input type="number" id="pPr" min="1" value="${p.price}" required></label><label>Опт. цена<input type="number" id="pW" min="0" value="${p.whole}" placeholder="от ${S.settings.th} шт"></label></div>
  <div class="f2"><label>Остаток, шт<input type="number" id="pS" min="0" value="${p.stock}" required></label><label>Скидка, %<input type="number" id="pD" min="0" max="90" value="${p.disc||0}"></label></div>
+ <label>Поставщик<select id="pSup"><option value="">Свой товар (без поставщика)</option>${sups().map(s=>`<option value="${s.id}" ${!n&&supOf(p.id)===s?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>${S.sups&&S.sups.length?'':'<div class="muted" style="font-size:12px;margin-top:-6px">Поставщиков можно добавить в панели: «Поставщики».</div>'}
  <label>Описание<textarea id="pDs">${esc(p.desc)}</textarea></label>
  <label>Фото<input type="file" id="pI" accept="image/*"></label><div id="pIprev" class="muted">${src(p)?'Фото есть. Загрузите новое, чтобы заменить.':'Без фото будет показан значок категории'}</div>
  ${n?'':`<label class="ck"><input type="checkbox" id="pNew" ${isNew(p)?'checked':''}>Показывать в новинках</label>`}
@@ -809,11 +855,15 @@ document.addEventListener('click',e=>{
  if('notif' in d){askNotif();return}
  if('forgot' in d){sheet(`<form class="form" id="fFg"><h2 style="font-size:24px">Восстановить пароль</h2><p class="muted">Если при регистрации вы указали email, мы пришлём на него ссылку для нового пароля.</p><label>Телефон<input type="tel" id="fgP" inputmode="tel" required></label><button class="btn">Отправить ссылку</button><button type="button" class="btn ghost" data-close>Отмена</button></form>`);return}
  if('recmail' in d){const em=FB&&FB.auth.currentUser&&FB.auth.currentUser.email||'';const real=em&&!em.endsWith(FAKE);sheet(`<form class="form" id="fEm"><h2 style="font-size:24px">Email для восстановления</h2><p class="muted">${real?'Сейчас: '+esc(em)+'. ':''}Если забудете пароль, ссылка для нового придёт на этот email. Входить вы продолжите по телефону.</p><label>Email<input type="email" id="emE" value="${real?esc(em):''}" required></label><button class="btn">Сохранить</button><button type="button" class="btn ghost" data-close>Отмена</button></form>`);return}
- if(d.adm){st.adm=d.adm;if(st.tab!=='adm'){st.tab='adm';st.stack=[{v:'adm'}]}render();scrollTo(0,0);return}
+ if(d.adm){st.adm=d.adm;if(st.tab!=='adm'){st.tab='adm';st.stack=[{v:'adm'}]}render();scrollTo(0,0);const o=document.querySelector('.seg .on');if(o)o.scrollIntoView({block:'nearest',inline:'nearest'});return}
  if(d.of){st.ordF=d.of;render();return}
  if('newp' in d){editSheet(null);return}
  if(d.ep){editSheet(P(d.ep));return}
- if(d.del){if(t.dataset.sure){if(CLOUD)FB.db.collection('products').doc(d.del).delete().catch(cErr);S.products=S.products.filter(p=>p.id!==d.del);for(const k in S.carts)delete S.carts[k][d.del];save();closeS();render();toast('Товар удалён')}else{t.dataset.sure='1';t.textContent='Нажмите ещё раз, чтобы удалить'}return}
+ if('newsup' in d){supForm(null);return}
+ if(d.sup){const s=(S.sups||[]).find(x=>x.id===d.sup);if(s&&owner())supSheet(s);return}
+ if(d.esup){const s=(S.sups||[]).find(x=>x.id===d.esup);if(s&&owner())supForm(s);return}
+ if(d.dsup){if(t.dataset.sure){S.sups=(S.sups||[]).filter(x=>x.id!==d.dsup);if(CLOUD)FB.db.collection('suppliers').doc(d.dsup).delete().catch(cErr);save();closeS();render();toast('Поставщик удалён. Товары остались в магазине.')}else{t.dataset.sure='1';t.textContent='Нажмите ещё раз, чтобы удалить'}return}
+ if(d.del){if(t.dataset.sure){if(CLOUD)FB.db.collection('products').doc(d.del).delete().catch(cErr);S.products=S.products.filter(p=>p.id!==d.del);linkSup(d.del,'');for(const k in S.carts)delete S.carts[k][d.del];save();closeS();render();toast('Товар удалён')}else{t.dataset.sure='1';t.textContent='Нажмите ещё раз, чтобы удалить'}return}
  if('reset' in d){if(t.dataset.sure){S=seed();save();tab('home');toast('Демо-данные восстановлены')}else{t.dataset.sure='1';t.textContent='Нажмите ещё раз: все заказы и товары сбросятся'}return}
 });
 document.addEventListener('click',e=>{if(e.target.id==='mbg'&&!st.lock)closeS()});
@@ -895,7 +945,10 @@ document.addEventListener('submit',e=>{
  if(f.id==='fP'){const id=f.dataset.id,p=id?P(id):{id:uid(),created:Date.now()};
   Object.assign(p,{name:v('pN'),cat:v('pC'),price:+v('pPr'),whole:+v('pW')||0,stock:Math.max(0,+v('pS')||0),disc:Math.min(90,Math.max(0,+v('pD')||0)),desc:v('pDs'),img:st.edit.img||''});
   const nb=document.getElementById('pNew');if(nb){if(nb.checked&&!isNew(p))p.created=Date.now();if(!nb.checked&&isNew(p))p.created=daysAgo(S.settings.newDays+1)}
-  if(!id)S.products.push(p);if(CLOUD)FB.db.collection('products').doc(p.id).set(clean(p)).catch(cErr);save();closeS();render();toast(id?'Товар сохранён':'Товар добавлен');return}
+  if(!id)S.products.push(p);if(CLOUD)FB.db.collection('products').doc(p.id).set(clean(p)).catch(cErr);const ps=document.getElementById('pSup');if(ps)linkSup(p.id,ps.value);save();closeS();render();toast(id?'Товар сохранён':'Товар добавлен');return}
+ if(f.id==='fSup'){const id=f.dataset.id,s=id?(S.sups||[]).find(x=>x.id===id):{id:CLOUD?FB.db.collection('suppliers').doc().id:uid(),created:Date.now(),pids:[]};if(!s)return;
+  Object.assign(s,{name:v('uN'),person:v('uP'),phone:v('uT'),addr:v('uA'),note:document.getElementById('uM').value.trim()});
+  supSave(s,[...f.querySelectorAll('input[name=uPid]:checked')].map(x=>x.value));closeS();st.adm='sup';render();toast(id?'Поставщик сохранён':'Поставщик добавлен');return}
 });
 
 const FAKE='@phone.uyut.app';let pendReg=null;
@@ -967,9 +1020,9 @@ async function cloudInit(){
  FB.db.collection('products').onSnapshot(q=>{S.products=q.docs.map(d=>({...d.data(),id:d.id}));refresh()},e=>console.error(e));
  FB.db.collection('reels').onSnapshot(q=>{S.reels=q.docs.map(d=>({...d.data(),id:d.id}));refresh()},e=>console.error(e));
  FB.db.collection('meta').doc('settings').onSnapshot(d=>{if(d.exists){Object.assign(S.settings,d.data());if(S.settings.name==='Уютный дом')S.settings.name='UiGo';refresh()}},()=>{});
- let unsubO=null;
+ let unsubO=null,unsubS=null;
  FB.auth.onAuthStateChanged(async user=>{
-  if(unsubO){unsubO();unsubO=null}S.orders=[];
+  if(unsubO){unsubO();unsubO=null}if(unsubS){unsubS();unsubS=null}S.orders=[];S.sups=[];
   if(!user){S.session=null;S.profile=null;save();badge();tab('home');return}
 const em=user.email||'';
   const isO=ownerMail?em===ownerMail:(await sha(em))===CFG.ownerHash;
@@ -982,6 +1035,7 @@ const em=user.email||'';
   try{S.profile={name:x.name||'',phone};
    S.favs[phone]=[...new Set([...(x.favs||[]),...(S.favs.guest||[])])];S.addrs[phone]=x.addrs||[];S.recent[phone]=x.recent||[];
    const g=S.carts.guest||{},c=S.carts[phone]||(S.carts[phone]={});for(const k in g)c[k]=(c[k]||0)+g[k];delete S.carts.guest;delete S.favs.guest}catch(e){console.error(e)}
+  if(isO)unsubS=FB.db.collection('suppliers').onSnapshot(q=>{S.sups=q.docs.map(d=>({...d.data(),id:d.id}));refresh()},e=>console.error(e));
   const oq=isO?FB.db.collection('orders'):FB.db.collection('orders').where('uid','==',user.uid);
   let first=true;
   unsubO=oq.onSnapshot(q=>{S.orders=q.docs.map(d=>({...d.data(),id:d.id}));
@@ -999,7 +1053,7 @@ const em=user.email||'';
  });
 }
 try{if('serviceWorker' in navigator&&/^https:|^http:\/\/(localhost|127\.)/.test(location.href))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
-if(CLOUD){S.products=[];S.orders=[];S.reels=[];S.session=null;render();cloudInit()}
+if(CLOUD){S.products=[];S.orders=[];S.reels=[];S.sups=[];S.session=null;render();cloudInit()}
 else{if(owner()){st.tab='adm';st.stack=[{v:'adm'}]}render()}
 }
 </script>
