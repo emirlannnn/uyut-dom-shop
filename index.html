@@ -179,21 +179,64 @@ nav.tabs button.on::before{content:"";position:absolute;top:0;left:30%;right:30%
 .logo{height:46px;width:auto;border-radius:0;box-shadow:none}.lg-d{display:none}.logo.big{height:84px}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .lg-l{display:none}:root:not([data-theme=light]) .lg-d{display:block}}
 :root[data-theme=dark] .lg-l{display:none}:root[data-theme=dark] .lg-d{display:block}
-/* заставка */
-#splash{position:fixed;inset:0;z-index:100;background:#1C2B4E;display:grid;place-items:center;transition:opacity .45s ease}
-#splash video,#splash img{width:min(92vw,460px);aspect-ratio:1;object-fit:cover;display:block}
-#splash.out{opacity:0;pointer-events:none}
-#splash button{position:absolute;right:16px;top:calc(14px + env(safe-area-inset-top));color:rgba(255,255,255,.7);font:600 14px Manrope,system-ui,sans-serif;padding:8px 12px;background:none;border:0}
+/* заставка: логотип UiGo, нарисованный кодом */
+#splash{position:fixed;inset:0;z-index:100;background:radial-gradient(120% 80% at 50% 40%,#22345e 0%,#1C2B4E 55%,#16223f 100%);display:grid;place-items:center;transition:opacity .6s ease,transform .6s ease;overflow:hidden}
+#splash svg{width:min(88vw,440px);height:auto;overflow:visible}
+#splash.out{opacity:0;transform:scale(1.08);pointer-events:none}
+#splash button{position:absolute;right:16px;top:calc(14px + env(safe-area-inset-top));color:rgba(255,255,255,.65);font:600 14px Manrope,system-ui,sans-serif;padding:8px 12px;background:none;border:0}
+#spLamp{transform-origin:436px -60px;transform:translateY(-520px)}
+#spCone,#spHalo{opacity:0}
+.sp-l{opacity:0;transform-box:fill-box;transform-origin:50% 100%}
+.sp-dust{opacity:0}
+#splash.play #spLamp{animation:spDrop .9s cubic-bezier(.2,.9,.3,1.15) forwards,spSwing 2.4s .85s ease-out forwards}
+#splash.play #spBulb{animation:spBulb .9s 1.05s steps(1,end) forwards}
+#splash.play #spHalo{animation:spOn .9s 1.05s steps(1,end) forwards,spPulse 2.4s 2s ease-in-out infinite}
+#splash.play #spCone{transform-origin:436px 432px;animation:spCone .9s 1.05s steps(1,end) forwards,spConeSw 2.4s .85s ease-out forwards}
+#splash.play .sp-l{animation:spRise .7s cubic-bezier(.2,.8,.2,1) forwards}
+#splash.play .sp-l:nth-child(1){animation-delay:1.55s}#splash.play .sp-l:nth-child(2){animation-delay:1.65s}#splash.play .sp-l:nth-child(3){animation-delay:1.75s}#splash.play .sp-l:nth-child(4){animation-delay:1.85s}
+#splash.play .sp-dust{animation:spDust 3s 1.6s ease-in-out infinite}
+#splash.play .sp-dust:nth-child(2n){animation-duration:3.6s;animation-delay:1.9s}#splash.play .sp-dust:nth-child(3n){animation-duration:2.7s;animation-delay:2.1s}
+@keyframes spDrop{from{transform:translateY(-520px)}to{transform:translateY(0)}}
+@keyframes spSwing{0%{transform:rotate(0)}15%{transform:rotate(5deg)}35%{transform:rotate(-3.5deg)}55%{transform:rotate(2deg)}75%{transform:rotate(-1deg)}100%{transform:rotate(0)}}
+@keyframes spConeSw{0%{transform:rotate(0)}15%{transform:rotate(5deg)}35%{transform:rotate(-3.5deg)}55%{transform:rotate(2deg)}75%{transform:rotate(-1deg)}100%{transform:rotate(0)}}
+@keyframes spBulb{0%{fill:#FFF3CF}12%{fill:#5d6990}22%{fill:#FFF3CF}30%{fill:#5d6990}40%,100%{fill:#FFF3CF}}
+@keyframes spOn{0%{opacity:1}12%{opacity:0}22%{opacity:.8}30%{opacity:0}40%,100%{opacity:1}}
+@keyframes spCone{0%{opacity:.9}12%{opacity:0}22%{opacity:.7}30%{opacity:0}40%,100%{opacity:1}}
+@keyframes spPulse{50%{opacity:.75}}
+@keyframes spRise{from{opacity:0;transform:translateY(60px) scale(.9);filter:blur(6px)}to{opacity:1;transform:none;filter:blur(0)}}
+@keyframes spDust{0%{opacity:0;transform:translate(0,0)}40%{opacity:.9}100%{opacity:0;transform:translate(14px,-46px)}}
+@media(prefers-reduced-motion:reduce){#splash.play *{animation:none!important}#splash.play #spLamp,#splash.play .sp-l{transform:none;opacity:1}#splash.play #spCone,#splash.play #spHalo{opacity:1}#splash.play #spBulb{fill:#FFF3CF}}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><video id="splv" src="splash.mp4" poster="icons/splash-poster.jpg" muted playsinline autoplay preload="auto"></video><button type="button" id="splx">Пропустить</button></div>
-<script>(function(){var d=document.getElementById('splash'),v=document.getElementById('splv'),done=false;
-function end(){if(done)return;done=true;d.classList.add('out');setTimeout(function(){d.remove()},500)}
+<div id="splash" aria-hidden="true">
+<svg id="splsvg" viewBox="140 -40 800 820" role="img" aria-label="UiGo">
+<defs>
+ <linearGradient id="spConeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9DB0F0" stop-opacity=".55"/><stop offset=".55" stop-color="#6F86D6" stop-opacity=".2"/><stop offset="1" stop-color="#6F86D6" stop-opacity="0"/></linearGradient>
+ <radialGradient id="spGlow"><stop offset="0" stop-color="#FFE7A3" stop-opacity=".9"/><stop offset=".4" stop-color="#FFC73F" stop-opacity=".35"/><stop offset="1" stop-color="#FFC73F" stop-opacity="0"/></radialGradient>
+ <clipPath id="spClip"><path d="M406 432 L466 432 L660 760 L212 760 Z"/></clipPath>
+</defs>
+<g id="spCone"><path d="M406 432 L466 432 L660 760 L212 760 Z" fill="url(#spConeG)"/>
+ <g clip-path="url(#spClip)" fill="#FFF3CF"><circle class="sp-dust" cx="400" cy="560" r="3"/><circle class="sp-dust" cx="470" cy="610" r="2.2"/><circle class="sp-dust" cx="350" cy="660" r="2.6"/><circle class="sp-dust" cx="520" cy="690" r="2"/><circle class="sp-dust" cx="440" cy="520" r="1.8"/><circle class="sp-dust" cx="300" cy="720" r="2.4"/></g></g>
+<g id="spText" font-family="Manrope,system-ui,sans-serif" font-weight="800" font-size="292" fill="#fff">
+ <text class="sp-l" x="188" y="720">U</text><text class="sp-l" x="398" y="720">ı</text><text class="sp-l" x="486" y="720">G</text><text class="sp-l" x="702" y="720">o</text>
+</g>
+<g id="spLamp">
+ <line x1="436" y1="-60" x2="436" y2="330" stroke="#FFC73F" stroke-width="12"/>
+ <circle id="spHalo" cx="436" cy="440" r="120" fill="url(#spGlow)"/>
+ <circle id="spBulb" cx="436" cy="432" r="30" fill="#5d6990"/>
+ <path d="M352 432 A84 108 0 0 1 520 432 Z" fill="#FFC73F"/>
+</g>
+</svg>
+<button type="button" id="splx">Пропустить</button>
+</div>
+<script>(function(){var d=document.getElementById('splash'),done=false;
+function end(){if(done)return;done=true;d.classList.add('out');setTimeout(function(){d.remove()},650)}
 if(window.__nosplash){d.remove();return}
-v.addEventListener('ended',function(){setTimeout(end,250)});v.addEventListener('error',end);
 document.getElementById('splx').addEventListener('click',end);d.addEventListener('click',end);
-var p=v.play&&v.play();if(p&&p.catch)p.catch(function(){setTimeout(end,1500)});setTimeout(end,7000)})();</script>
+function go(){d.classList.add('play');setTimeout(end,matchMedia('(prefers-reduced-motion: reduce)').matches?1200:3700)}
+try{Promise.race([document.fonts.load('800 100px Manrope','UıGo'),new Promise(function(r){setTimeout(r,700)})]).then(go,go)}catch(e){go()}
+setTimeout(end,6000)})();</script>
 
 <div class="app" id="app"></div>
 <nav class="tabs" id="tabs"></nav>
@@ -326,8 +369,7 @@ function home(){
  const sale=S.products.filter(p=>p.disc>0&&p.stock>0).sort((a,b)=>b.disc-a.disc).slice(0,4);
  const neu=S.products.filter(isNew).sort((a,b)=>b.created-a.created);
  const pop=[...S.products].sort((a,b)=>sold(b.id)-sold(a.id)||(b.stock>0)-(a.stock>0));
- return`<div class="bar"><div style="display:flex;gap:10px;align-items:center;min-width:0"><img class="logo lg-l" src="icons/logo-light.png" alt="UiGo"><img class="logo lg-d" src="icons/logo-dark.png" alt="UiGo"><div class="hello"><small>${u?'Добрый день':'Добро пожаловать'}</small>${u?`<b>${esc(u.name)}</b>`:''}</div></div>
- <button class="ib" data-tabgo="favs" aria-label="Избранное">${ic('heart')}</button></div>
+ return`<div class="bar"><div style="display:flex;gap:10px;align-items:center;min-width:0"><img class="logo lg-l" src="icons/logo-light.png" alt="UiGo"><img class="logo lg-d" src="icons/logo-dark.png" alt="UiGo">${u?`<div class="hello"><small>Добрый день</small><b>${esc(u.name)}</b></div>`:''}</div></div>
  <button class="sbox" data-go="search">${ic('search')}<span style="flex:1">Поиск товаров</span>${ic('filter')}</button>
  ${sale.length?`<div class="sec"><h2>Специальные предложения</h2><button class="more" data-list="sale">Все</button></div>
  <div class="banners" id="bans">${sale.map(p=>`<button class="ban" data-open="${p.id}"><div><b>${p.disc}%</b><h3>${esc(catOf(p.cat).n)}</h3><p>${esc(p.name)}</p></div>${src(p)?`<img src="${esc(src(p))}" alt="">`:glyph(p.cat)}</button>`).join('')}</div>
