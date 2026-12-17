@@ -156,7 +156,9 @@ const K='uyut_shop_v1';
 const ld=()=>{try{return JSON.parse(localStorage.getItem(K))||null}catch(e){return null}};
 const CFG=window.SHOP_FIREBASE||null,CLOUD=!!(CFG&&CFG.config&&CFG.config.apiKey);
 const digits=s=>String(s||'').replace(/\D/g,'');
-const mailOf=ph=>'p'+digits(ph)+'@phone.uyut.app';
+const normPh=ph=>{let d=digits(ph);if(d.length===10&&d[0]==='0')d='996'+d.slice(1);else if(d.length===9)d='996'+d;return d};
+const mailOf=ph=>'p'+normPh(ph)+'@phone.uyut.app';
+const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 let FB=null,profT;
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('Не удалось сохранить данные')}
  if(CLOUD&&FB&&S.session&&S.session.uid){clearTimeout(profT);profT=setTimeout(()=>{const k=S.session.phone;FB.db.collection('users').doc(S.session.uid).set({favs:S.favs[k]||[],addrs:S.addrs[k]||[],recent:S.recent[k]||[]},{merge:true}).catch(()=>{})},600)}};
@@ -424,11 +426,12 @@ function profile(){
  <div class="menu"><button data-tabgo="orders">${ic('orders')}<span>Мои заказы</span>${ic('chev','i chev')}</button><button data-go="favs">${ic('heart')}<span>Избранное</span>${ic('chev','i chev')}</button><button data-go="addr">${ic('pin')}<span>Мои адреса</span>${ic('chev','i chev')}</button><button data-logout>${ic('logout')}<span>Выйти</span></button></div>`;
 }
 function login(){
- const seg=`<div class="seg"><button data-lm="in" class="${st.lm==='in'?'on':''}">Вход</button><button data-lm="reg" class="${st.lm==='reg'?'on':''}">Регистрация</button>${CLOUD?'':`<button data-lm="own" class="${st.lm==='own'?'on':''}">Владелец</button>`}</div>`;
+ const seg=`<div class="seg"><button data-lm="in" class="${st.lm==='in'?'on':''}">Вход</button><button data-lm="reg" class="${st.lm==='reg'?'on':''}">Регистрация</button><button data-lm="own" class="${st.lm==='own'?'on':''}">Владелец</button></div>`;
  const h=`<div class="bar"><h1>${esc(S.settings.name)}</h1></div>`;
+ if(st.lm==='own'&&CLOUD)return h+seg+`<form class="form" id="fOwnC"><h2 style="font-size:26px">Вход для владельца</h2><label>Телефон владельца<input type="tel" id="oPh" inputmode="tel" autocomplete="username" required></label><label>Пароль<input type="password" id="oPw" autocomplete="current-password" minlength="6" required></label><label class="ck"><input type="checkbox" id="oFirst">Первый вход: создать пароль владельца</label><button class="btn">Войти</button><p class="muted">Аккаунт владельца один. Войти сюда можно только с номером владельца.</p></form>`;
  if(st.lm==='own')return h+seg+`<form class="form" id="fOwn"><h2 style="font-size:26px">Вход для владельца</h2><label>Логин<input type="text" id="oL" autocomplete="username" required></label><label>Пароль<input type="password" id="oP" autocomplete="current-password" required></label><button class="btn">Войти</button><p class="muted">Для демо: логин admin, пароль admin123. Смените их в панели → Настройки.</p></form>`;
  if(st.lm==='reg')return h+seg+`<form class="form" id="fReg"><h2 style="font-size:26px">Создать аккаунт</h2><label>Имя<input type="text" id="rN" required></label><label>Телефон<input type="tel" id="rP" inputmode="tel" required></label><label>Пароль<input type="password" id="rW" minlength="${CLOUD?6:4}" required></label><button class="btn">Зарегистрироваться</button></form>`;
- return h+seg+`<form class="form" id="fIn"><h2 style="font-size:26px">Вход в аккаунт</h2><label>Телефон<input type="tel" id="iP" inputmode="tel" autocomplete="username" required></label><label>Пароль<input type="password" id="iW" autocomplete="current-password" required></label><button class="btn">Войти</button>${CLOUD?'<p class="muted">Владелец входит здесь же, со своим номером телефона.</p>':'<p class="muted">Для демо: телефон 0555000111, пароль 1234.</p>'}</form>`;
+ return h+seg+`<form class="form" id="fIn"><h2 style="font-size:26px">Вход в аккаунт</h2><label>Телефон<input type="tel" id="iP" inputmode="tel" autocomplete="username" required></label><label>Пароль<input type="password" id="iW" autocomplete="current-password" required></label><button class="btn">Войти</button>${CLOUD?'':'<p class="muted">Для демо: телефон 0555000111, пароль 1234.</p>'}</form>`;
 }
 
 function admin(){
@@ -582,8 +585,10 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('submit',e=>{
  e.preventDefault();const f=e.target,v=id=>document.getElementById(id).value.trim();
+ if(f.id==='fOwnC'){const em=mailOf(v('oPh')),pw=v('oPw');sha(em).then(x=>{if(x!==CFG.ownerHash&&em!==(CFG.ownerPhone&&mailOf(CFG.ownerPhone))){toast('Это не номер владельца');return}
+  (document.getElementById('oFirst').checked?FB.auth.createUserWithEmailAndPassword(em,pw).then(c=>FB.db.collection('users').doc(c.user.uid).set({name:'Владелец',phone:normPh(v('oPh'))},{merge:true})):FB.auth.signInWithEmailAndPassword(em,pw)).catch(e=>toast(authMsg(e)))});return}
  if(f.id==='fIn'&&CLOUD){FB.auth.signInWithEmailAndPassword(mailOf(v('iP')),v('iW')).then(()=>{}).catch(e=>toast(authMsg(e)));return}
- if(f.id==='fReg'&&CLOUD){const ph=digits(v('rP')),nm=v('rN');if(ph.length<9){toast('Введите номер полностью');return}if(v('rW').length<6){toast('Пароль — минимум 6 символов');return}
+ if(f.id==='fReg'&&CLOUD){const ph=normPh(v('rP')),nm=v('rN');if(ph.length<9){toast('Введите номер полностью');return}if(mailOf(ph)===(CFG.ownerPhone&&mailOf(CFG.ownerPhone))||false){toast('Это номер владельца — войдите во вкладке «Владелец»');return}if(v('rW').length<6){toast('Пароль — минимум 6 символов');return}
   FB.auth.createUserWithEmailAndPassword(mailOf(ph),v('rW')).then(c=>FB.db.collection('users').doc(c.user.uid).set({name:nm,phone:ph,favs:S.favs.guest||[],addrs:[],recent:[]},{merge:true}).then(()=>{S.profile={name:nm,phone:ph};render();toast('Аккаунт создан')})).catch(e=>toast(authMsg(e)));return}
  if(f.id==='fIn'){const u=S.users.find(x=>x.phone===v('iP').replace(/\s/g,'')&&x.pass===v('iW'));if(!u){toast('Неверный телефон или пароль');return}
   const g=S.carts.guest||{},gf=S.favs.guest||[];S.session={role:'user',phone:u.phone};const c=cart();for(const k in g)c[k]=(c[k]||0)+g[k];gf.forEach(x=>{if(!favs().includes(x))favs().push(x)});delete S.carts.guest;delete S.favs.guest;save();tab('home');toast('Здравствуйте, '+u.name+'!');return}
@@ -622,15 +627,15 @@ async function cloudInit(){
  try{await loadJs(b+'firebase-app-compat.js');await loadJs(b+'firebase-auth-compat.js');await loadJs(b+'firebase-firestore-compat.js')}catch(e){A.innerHTML='<div class="empty"><h3>Нет соединения</h3><p>Не удалось загрузить приложение. Проверьте интернет и обновите страницу.</p></div>';return}
  firebase.initializeApp(CFG.config);FB={auth:firebase.auth(),db:firebase.firestore()};
  if(CFG.emulator){FB.auth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});FB.db.useEmulator('127.0.0.1',8080)}
- const ownerMail=mailOf(CFG.ownerPhone);
+ const ownerMail=CFG.ownerPhone?mailOf(CFG.ownerPhone):null;
  FB.db.collection('products').onSnapshot(q=>{S.products=q.docs.map(d=>({...d.data(),id:d.id}));refresh()},e=>console.error(e));
  FB.db.collection('meta').doc('settings').onSnapshot(d=>{if(d.exists){Object.assign(S.settings,d.data());refresh()}},()=>{});
  let unsubO=null;
  FB.auth.onAuthStateChanged(async user=>{
   if(unsubO){unsubO();unsubO=null}S.orders=[];
   if(!user){S.session=null;S.profile=null;save();tab('home');return}
-  const ph=digits(user.email).replace(/^$/,'');const phone=(user.email||'').slice(1).split('@')[0];
-  const isO=user.email===ownerMail;
+const phone=(user.email||'').slice(1).split('@')[0];
+  const isO=ownerMail?user.email===ownerMail:(await sha(user.email||''))===CFG.ownerHash;
   S.session={role:isO?'owner':'user',phone,uid:user.uid};
   try{const d=await FB.db.collection('users').doc(user.uid).get();const x=d.exists?d.data():{};S.profile={name:x.name||'',phone};
    S.favs[phone]=[...new Set([...(x.favs||[]),...(S.favs.guest||[])])];S.addrs[phone]=x.addrs||[];S.recent[phone]=x.recent||[];

@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Владелец магазина — аккаунт с этим телефоном (p + цифры номера + @phone.uyut.app)
+    function isOwner() {
+      return request.auth != null && request.auth.token.email == 'OWNER_EMAIL';
+    }
+    function signedIn() { return request.auth != null; }
+
+    // Настройки магазина: читают все, меняет только владелец
+    match /meta/{doc} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+
+    // Товары: читают все; создаёт, меняет и удаляет владелец.
+    // Покупатель при заказе может только уменьшить остаток.
+    match /products/{id} {
+      allow read: if true;
+      allow create, delete: if isOwner();
+      allow update: if isOwner() || (signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock'])
+        && request.resource.data.stock < resource.data.stock
+        && request.resource.data.stock >= 0);
+    }
+
+    // Заказы: покупатель создаёт и видит свои, владелец видит все и меняет статус
+    match /orders/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'new';
+      allow read: if isOwner() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow update, delete: if isOwner();
+    }
+
+    // Профиль покупателя: имя, избранное, адреса — только сам владелец профиля
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+  }
+}
