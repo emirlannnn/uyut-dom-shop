@@ -134,7 +134,7 @@ nav.tabs button.on{color:var(--ink)}nav.tabs button.on svg.i{stroke-width:2.4}
 .sheet::before{content:"";width:40px;height:4px;border-radius:2px;background:var(--line);justify-self:center}
 .sheet h3{font-size:20px;text-align:center;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .sheet .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.logo{width:40px;height:40px;border-radius:12px;flex:none;display:block}.warn{background:light-dark(#fff4dc,#3a2c08);color:light-dark(#7a5200,#ffd27a);border-radius:14px;padding:10px 12px;font-size:13px;margin:8px 0}.ncard{background:var(--tile);border-radius:20px;padding:14px 16px;margin:14px 0;display:grid;gap:8px}.ncard .btn{margin:0}.link{background:none;border:0;color:var(--ink);text-decoration:underline;font:inherit;font-size:14px;padding:6px 0;cursor:pointer;justify-self:center}
+.logo{flex:none;display:block}.warn{background:light-dark(#fff4dc,#3a2c08);color:light-dark(#7a5200,#ffd27a);border-radius:14px;padding:10px 12px;font-size:13px;margin:8px 0}.ncard{background:var(--tile);border-radius:20px;padding:14px 16px;margin:14px 0;display:grid;gap:8px}.ncard .btn{margin:0}.link{background:none;border:0;color:var(--ink);text-decoration:underline;font:inherit;font-size:14px;padding:6px 0;cursor:pointer;justify-self:center}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--btn);color:var(--btnInk);padding:12px 18px;border-radius:999px;font-weight:600;z-index:30;max-width:90vw;font-size:14px}
 /* admin */
 .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:8px}
@@ -175,7 +175,9 @@ nav.tabs button.on::before{content:"";position:absolute;top:0;left:30%;right:30%
 .qty button{color:var(--btn)}
 .av{background:var(--navy)!important;color:var(--acc)!important}
 .kpi b{color:var(--btn)}
-.logo{box-shadow:0 4px 12px rgba(28,43,78,.25)}
+.logo{height:46px;width:auto;border-radius:0;box-shadow:none}.lg-d{display:none}.logo.big{height:84px}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .lg-l{display:none}:root:not([data-theme=light]) .lg-d{display:block}}
+:root[data-theme=dark] .lg-l{display:none}:root[data-theme=dark] .lg-d{display:block}
 /* заставка */
 #splash{position:fixed;inset:0;z-index:100;background:#1C2B4E;display:grid;place-items:center;transition:opacity .45s ease}
 #splash video,#splash img{width:min(92vw,460px);aspect-ratio:1;object-fit:cover;display:block}
@@ -187,7 +189,7 @@ nav.tabs button.on::before{content:"";position:absolute;top:0;left:30%;right:30%
 <div id="splash" aria-hidden="true"><video id="splv" src="splash.mp4" poster="icons/splash-poster.jpg" muted playsinline autoplay preload="auto"></video><button type="button" id="splx">Пропустить</button></div>
 <script>(function(){var d=document.getElementById('splash'),v=document.getElementById('splv'),done=false;
 function end(){if(done)return;done=true;d.classList.add('out');setTimeout(function(){d.remove()},500)}
-try{if(sessionStorage.getItem('uigo_splash')){d.remove();return}sessionStorage.setItem('uigo_splash','1')}catch(e){}
+if(window.__nosplash){d.remove();return}
 v.addEventListener('ended',function(){setTimeout(end,250)});v.addEventListener('error',end);
 document.getElementById('splx').addEventListener('click',end);d.addEventListener('click',end);
 var p=v.play&&v.play();if(p&&p.catch)p.catch(function(){setTimeout(end,1500)});setTimeout(end,7000)})();</script>
@@ -323,7 +325,7 @@ function home(){
  const sale=S.products.filter(p=>p.disc>0&&p.stock>0).sort((a,b)=>b.disc-a.disc).slice(0,4);
  const neu=S.products.filter(isNew).sort((a,b)=>b.created-a.created);
  const pop=[...S.products].sort((a,b)=>sold(b.id)-sold(a.id)||(b.stock>0)-(a.stock>0));
- return`<div class="bar"><div style="display:flex;gap:10px;align-items:center;min-width:0"><img class="logo" src="icons/logo-96.png" alt=""><div class="hello"><small>${u?'Добрый день':'Добро пожаловать'}</small><b>${u?esc(u.name):esc(S.settings.name)}</b></div></div>
+ return`<div class="bar"><div style="display:flex;gap:10px;align-items:center;min-width:0"><img class="logo lg-l" src="icons/logo-light.png" alt="UiGo"><img class="logo lg-d" src="icons/logo-dark.png" alt="UiGo"><div class="hello"><small>${u?'Добрый день':'Добро пожаловать'}</small>${u?`<b>${esc(u.name)}</b>`:''}</div></div>
  <button class="ib" data-tabgo="favs" aria-label="Избранное">${ic('heart')}</button></div>
  <button class="sbox" data-go="search">${ic('search')}<span style="flex:1">Поиск товаров</span>${ic('filter')}</button>
  ${sale.length?`<div class="sec"><h2>Специальные предложения</h2><button class="more" data-list="sale">Все</button></div>
@@ -482,7 +484,7 @@ function profile(){
 }
 function login(){
  const seg=`<div class="seg"><button data-lm="in" class="${st.lm==='in'?'on':''}">Вход</button><button data-lm="reg" class="${st.lm==='reg'?'on':''}">Регистрация</button><button data-lm="own" class="${st.lm==='own'?'on':''}">Владелец</button></div>`;
- const h=`<div class="bar"><h1>${esc(S.settings.name)}</h1></div>`;
+ const h=`<div class="bar" style="justify-content:center;padding:14px 0 10px"><img class="logo big lg-l" src="icons/logo-light.png" alt="UiGo"><img class="logo big lg-d" src="icons/logo-dark.png" alt="UiGo"></div>`;
  if(st.lm==='own'&&CLOUD)return h+seg+`<form class="form" id="fOwnC"><h2 style="font-size:26px">Вход для владельца</h2><label>Телефон владельца<input type="tel" id="oPh" inputmode="tel" autocomplete="username" required></label><label>Пароль<input type="password" id="oPw" autocomplete="current-password" minlength="6" required></label><label class="ck"><input type="checkbox" id="oFirst">Первый вход: создать пароль владельца</label><button class="btn">Войти</button><p class="muted">Аккаунт владельца один. Войти сюда можно только с номером владельца.</p></form>`;
  if(st.lm==='own')return h+seg+`<form class="form" id="fOwn"><h2 style="font-size:26px">Вход для владельца</h2><label>Логин<input type="text" id="oL" autocomplete="username" required></label><label>Пароль<input type="password" id="oP" autocomplete="current-password" required></label><button class="btn">Войти</button><p class="muted">Для демо: логин admin, пароль admin123. Смените их в панели → Настройки.</p></form>`;
  if(st.lm==='reg')return h+seg+`<form class="form" id="fReg"><h2 style="font-size:26px">Создать аккаунт</h2><label>Имя<input type="text" id="rN" required></label><label>Телефон<input type="tel" id="rP" inputmode="tel" required></label><label>Пароль<input type="password" id="rW" minlength="${CLOUD?6:4}" required></label>${CLOUD?'<label>Email — необязательно, нужен чтобы восстановить пароль<input type="email" id="rE" autocomplete="email"></label>':''}<button class="btn">Зарегистрироваться</button></form>`;
