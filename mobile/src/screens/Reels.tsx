@@ -48,7 +48,7 @@ function ReelItem({ r, h, active, near, sound, setSound, onEdit }: {
   const nav = useNavigation<any>();
   const ins = useSafeAreaInsets();
   const { src, err } = useReelSource(r, near);
-  const player = useVideoPlayer(src ? { uri: src } : null, p => { p.loop = true; p.muted = true; p.timeUpdateEventInterval = 0.25; });
+  const player = useVideoPlayer(src ? { uri: src } : null, p => { p.loop = true; p.muted = !sound; p.audioMixingMode = 'doNotMix'; p.timeUpdateEventInterval = 0.25; });
   const [paused, setPaused] = useState(false);
   const [prog, setProg] = useState(0);
   const [busy, setBusy] = useState(true);
@@ -118,7 +118,7 @@ export function Reels({ route, navigation }: any) {
   const focused = useIsFocused();
   const [h, setH] = useState(0);
   const [idx, setIdx] = useState(0);
-  const [sound, setSound] = useState(false);
+  const [sound, setSound] = useState(true); // звук включён сразу (Emir 18.12); на iPhone играет и при беззвучном режиме — expo-video ставит категорию .playback
   const [form, setForm] = useState<Reel | 'new' | null>(null);
   const list = useRef<FlatList<Reel>>(null);
   const a = s.reels;
