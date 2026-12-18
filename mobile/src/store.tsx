@@ -7,10 +7,11 @@ import {
   signInWithCredential, signInWithEmailAndPassword, signOut, verifyBeforeUpdateEmail, type User,
 } from 'firebase/auth';
 import {
-  Bytes, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, runTransaction, setDoc, updateDoc, where, writeBatch,
+  collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, runTransaction, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, ref as sref, uploadBytesResumable } from 'firebase/storage';
 import { auth, db, storage } from './firebase';
+import { deletePart, readPart, writePart } from './reelbytes';
 import { OWNER_HASH } from './config';
 import {
   DEFAULT_SETTINGS, PAY, SHIP, STAT, SMSG, seedProducts, demoReels,
@@ -447,7 +448,8 @@ function useShopState() {
   async function deleteReel(r: Reel) {
     const d = doc(db, 'reels', r.id);
     try {
-      if (r.parts) { const q = await getDocs(collection(d, 'parts')); const b = writeBatch(db); q.docs.forEach(x => b.delete(x.ref)); await b.commit(); }
+      // части удаляем по номерам через REST: SDK не должен читать эти документы (см. reelbytes.ts)
+      if (r.parts) for (let i = 0; i < r.parts; i++) await deletePart(r.id, i);
       if (r.path) await deleteObject(sref(storage, r.path)).catch(e => console.warn(e));
       await deleteDoc(d); toast('Рилс удалён'); return true;
     } catch (e) { cErr(e); return false; }
@@ -470,7 +472,7 @@ function useShopState() {
       if (bytes.length > 40 * 1048576) throw Object.assign(new Error('bigfs'), { bigfs: 1 });
       const PART = 950000, n = Math.ceil(bytes.length / PART); onp(0);
       for (let i = 0; i < n; i++) {
-        await setDoc(doc(ref0, 'parts', String(i).padStart(3, '0')), { d: Bytes.fromUint8Array(bytes.subarray(i * PART, (i + 1) * PART)) });
+        await writePart(id, i, bytes.subarray(i * PART, (i + 1) * PART));
         onp((i + 1) / n);
       }
       data.parts = n;
@@ -479,10 +481,10 @@ function useShopState() {
     return id;
   }
   async function reelParts(r: Reel): Promise<Uint8Array[]> {
-    const q = await getDocs(collection(doc(db, 'reels', r.id), 'parts'));
-    const ds = q.docs.slice().sort((a, b) => a.id.localeCompare(b.id));
-    if (ds.length < (r.parts || 0)) throw new Error('incomplete');
-    return ds.map(d => (d.data().d as Bytes).toUint8Array());
+    // через REST, по одной части: SDK Firestore в React Native падает на больших Bytes (см. reelbytes.ts)
+    const out: Uint8Array[] = [];
+    for (let i = 0; i < (r.parts || 0); i++) out.push(await readPart(r.id, i));
+    return out;
   }
   async function saveSettings(s: Settings) {
     try { await setDoc(doc(db, 'meta', 'settings'), { ...s }); toast('Настройки сохранены'); } catch (e) { cErr(e); }
