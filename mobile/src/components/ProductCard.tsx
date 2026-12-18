@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { ACC, NAVY, RED, useTheme } from '../theme';
 import type { Product } from '../data';
 import { useShop } from '../store';
-import { Icon, Pill, ProductImage, T } from './ui';
+import { Icon, Pill, ProductImage, SupLine, T } from './ui';
 
 export function ProductCard({ p }: { p: Product }) {
   const t = useTheme();
@@ -19,6 +19,7 @@ export function ProductCard({ p }: { p: Product }) {
           {p.disc ? <Tag text={`−${p.disc}%`} bg={RED} color="#fff" /> : s.isNew(p) ? <Tag text="Новинка" bg={ACC} color={NAVY} /> : null}
         </View>
         <T b numberOfLines={2} style={{ lineHeight: 20 }}>{p.name}</T>
+        <SupLine pid={p.id} />
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           {p.stock > 0 ? <T mute size={12}>в наличии {p.stock}</T> : <T size={12} color={RED}>нет в наличии</T>}
           {!!sold && <Pill>продано {sold}</Pill>}

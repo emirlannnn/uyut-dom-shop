@@ -27,6 +27,10 @@ const I: Record<string, string> = {
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', plus: '<path d="M12 5v14M5 12h14"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', logout: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
   box: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>', bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  play: '<path d="M8 5v14l11-7z"/>', vol: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
+  mute: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>', film: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/>',
+  phone: '<path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  chat: '<path d="M4 20l1.5-4A8 8 0 1 1 9 19.5z"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
 };
 export function Icon({ n, size = 22, color, fill = 'none', sw = 1.8 }: { n: string; size?: number; color?: string; fill?: string; sw?: number }) {
@@ -197,17 +201,17 @@ export function Check({ label, value, onChange }: { label: string; value: boolea
     </Pressable>
   );
 }
-export function Seg({ items, value, onChange }: { items: [string, string][]; value: string; onChange: (k: string) => void }) {
+export function Seg({ items, value, onChange, scroll }: { items: [string, string][]; value: string; onChange: (k: string) => void; scroll?: boolean }) {
   const t = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderColor: t.line, marginBottom: 16 }}>
-      {items.map(([k, l]) => (
-        <Pressable key={k} onPress={() => onChange(k)} style={{ flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderColor: value === k ? ACC : 'transparent' }}>
-          <T b size={14} color={value === k ? t.btn : t.mute} numberOfLines={1}>{l}</T>
-        </Pressable>
-      ))}
-    </View>
+  const btns = items.map(([k, l]) => (
+    <Pressable key={k} onPress={() => onChange(k)} style={{ flexGrow: 1, flexShrink: scroll ? 0 : 1, flexBasis: scroll ? 'auto' : 0, paddingHorizontal: scroll ? 10 : 0, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderColor: value === k ? ACC : 'transparent' }}>
+      <T b size={14} color={value === k ? t.btn : t.mute} numberOfLines={1}>{l}</T>
+    </Pressable>
+  ));
+  if (scroll) return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: -20, marginBottom: 16, borderBottomWidth: 1, borderColor: t.line }} contentContainerStyle={{ paddingHorizontal: 12, flexGrow: 1 }}>{btns}</ScrollView>
   );
+  return <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderColor: t.line, marginBottom: 16 }}>{btns}</View>;
 }
 
 // ---- строка выбора (адрес, доставка, оплата)
@@ -288,4 +292,18 @@ export function Toast() {
 export function Logo({ h = 46 }: { h?: number }) {
   const t = useTheme();
   return <Image source={t.dark ? require('../../assets/icons/logo-dark.png') : require('../../assets/icons/logo-light.png')} style={{ height: h, width: h * 240 / 161 }} accessibilityLabel="UiGo" />;
+}
+
+// Поставщик товара — показывается только владельцу
+export function SupLine({ pid }: { pid: string }) {
+  const s = useShop();
+  const t = useTheme();
+  if (!s.owner) return null;
+  const x = s.supOf(pid);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <Icon n="truck" size={14} color={t.mute} />
+      {x ? <T b size={12} numberOfLines={1} style={{ flexShrink: 1 }}>{x.name}</T> : <T mute size={12}>свой товар</T>}
+    </View>
+  );
 }

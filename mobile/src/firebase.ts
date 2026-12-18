@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { initializeApp } from 'firebase/app';
+import { connectStorageEmulator, getStorage } from 'firebase/storage';
 import { initializeAuth, getAuth, browserLocalPersistence, connectAuthEmulator, type Auth } from 'firebase/auth';
 import { connectFirestoreEmulator, initializeFirestore } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -19,11 +20,15 @@ function makeAuth(): Auth {
   }
 }
 export const auth = makeAuth();
-export const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+// В React Native потоковое соединение Firestore (WebChannel) часто не работает, и данные не приходят.
+// Поэтому на телефоне — всегда long polling.
+export const db = initializeFirestore(app, Platform.OS === 'web' ? { experimentalAutoDetectLongPolling: true } : { experimentalForceLongPolling: true });
 
 // Для проверки на тестовой базе: EXPO_PUBLIC_FIREBASE_EMULATOR=127.0.0.1 npx expo start
+export const storage = getStorage(app);
 const EMU = process.env.EXPO_PUBLIC_FIREBASE_EMULATOR;
 if (EMU) {
   connectAuthEmulator(auth, `http://${EMU}:9099`, { disableWarnings: true });
   connectFirestoreEmulator(db, EMU, 8080);
+  connectStorageEmulator(storage, EMU, 9199);
 }

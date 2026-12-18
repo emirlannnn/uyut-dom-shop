@@ -6,6 +6,7 @@ import { ACC, F, NAVY, OK, RED, useTheme } from '../theme';
 import { CATS, catOf } from '../data';
 import { EMPTY_F, useShop, type Filters } from '../store';
 import { Grid } from '../components/ProductCard';
+import { ReelButton, ReelsRow } from './Reels';
 import {
   Bar, Btn, Chip, Chips, Empty, Foot, Glyph, Hr, Icon, IconBtn, imgSource, Lbl, Logo, Pill, ProductImage, Qty, Screen, Sec, Sheet, T, Field,
 } from '../components/ui';
@@ -34,8 +35,10 @@ export function Home({ navigation }: any) {
       <Pressable onPress={() => navigation.navigate('Search')} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.tile, borderRadius: 14, height: 52, paddingHorizontal: 14 }}>
         <Icon n="search" color={t.mute} /><T mute size={16} style={{ flex: 1 }}>Поиск товаров</T><Icon n="filter" color={t.mute} />
       </Pressable>
-      {!s.loaded && <Empty title="Загружаем товары…" />}
-      {s.loaded && !s.products.length && <Empty icon="box" title="Товаров пока нет" text="Скоро здесь появятся товары." />}
+      {!s.loaded && !s.loadErr && <Empty title="Загружаем товары…" />}
+      {!s.products.length && !!s.loadErr && <Empty icon="box" title="Не удалось загрузить товары"
+        text={s.loadErr === 'slow' ? 'Нет ответа от базы. Проверьте интернет на телефоне и перезапустите приложение.' : 'Ошибка базы: ' + s.loadErr} />}
+      {s.loaded && !s.loadErr && !s.products.length && <Empty icon="box" title="Товаров пока нет" text="Скоро здесь появятся товары." />}
       {sale.length > 0 && <>
         <Sec title="Специальные предложения" more="Все" onMore={() => open('sale')} />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={banW + 12} decelerationRate="fast" style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}
@@ -61,6 +64,7 @@ export function Home({ navigation }: any) {
           {sale.map((_, i) => <View key={i} style={{ width: i === slide ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === slide ? t.btn : t.line }} />)}
         </View>
       </>}
+      <ReelsRow />
       <Sec title="Категории" />
       <Chips>
         <Chip title="Все" on onPress={() => open('all')} />
@@ -193,9 +197,11 @@ export function ProductScreen({ route, navigation }: any) {
             {s.isNew(p) && <Pill>новинка</Pill>}
             <T mute size={12}>{p.stock > 0 ? `в наличии ${p.stock} шт` : 'нет в наличии'}</T>
           </View>
+          {s.owner && <SupNote pid={p.id} />}
           <Hr />
           <Lbl style={{ marginTop: 0 }}>Описание</Lbl>
           <T mute>{p.desc}</T>
+          <ReelButton p={p} />
           <Lbl>Цена</Lbl>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
             <T xb size={20}>{s.money(r)}</T>{!!p.disc && <T mute size={13} style={{ textDecorationLine: 'line-through' }}>{s.money(p.price)}</T>}
@@ -228,5 +234,20 @@ export function Favs({ navigation }: any) {
       <Bar title="Избранное" noBack={!navigation.canGoBack() || navigation.getState().type === 'tab'} />
       {a.length ? <Grid items={a} /> : <Empty icon="heart" title="Пока пусто" text="Нажмите на сердечко у товара, чтобы сохранить его." />}
     </Screen>
+  );
+}
+
+function SupNote({ pid }: { pid: string }) {
+  const s = useShop();
+  const t = useTheme();
+  const x = s.supOf(pid);
+  return (
+    <View style={{ marginTop: 12 }}>
+      <View style={{ backgroundColor: t.tile, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Icon n="truck" size={18} />
+        <T size={14} style={{ flex: 1 }}>Поставщик: <T b size={14}>{x ? x.name : 'нет, свой товар'}</T></T>
+      </View>
+      <T mute size={12} style={{ marginTop: 4 }}>Видите только вы</T>
+    </View>
   );
 }

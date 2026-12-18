@@ -7,13 +7,14 @@ import {
   signInWithCredential, signInWithEmailAndPassword, signOut, verifyBeforeUpdateEmail, type User,
 } from 'firebase/auth';
 import {
-  collection, deleteDoc, doc, getDoc, onSnapshot, query, runTransaction, setDoc, where, writeBatch,
+  Bytes, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, runTransaction, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
-import { auth, db } from './firebase';
+import { deleteObject, getDownloadURL, ref as sref, uploadBytesResumable } from 'firebase/storage';
+import { auth, db, storage } from './firebase';
 import { OWNER_HASH } from './config';
 import {
-  DEFAULT_SETTINGS, PAY, SHIP, STAT, SMSG, seedProducts,
-  type Addr, type Order, type OrderItem, type Product, type Settings, type Status,
+  DEFAULT_SETTINGS, PAY, SHIP, STAT, SMSG, seedProducts, demoReels,
+  type Addr, type Order, type OrderItem, type Product, type Reel, type Settings, type Status, type Supplier,
 } from './data';
 import { FAKE, authMsg, mailOf, normPh, sha, uid as mkId } from './util';
 import { buzz, notify, scheduleRemind, cancelRemind, setBadge } from './notify';
@@ -37,6 +38,9 @@ const clean = (p: Partial<Product>) => { const o: any = { ...p }; delete o.id; r
 function useShopState() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [loadErr, setLoadErr] = useState('');
+  const [reelsRaw, setReels] = useState<Reel[]>([]);
+  const [sups, setSups] = useState<Supplier[]>([]);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [orders, setOrders] = useState<Order[]>([]);
   const [session, setSession] = useState<Session>(null);
@@ -163,14 +167,17 @@ function useShopState() {
 
   // ---- Firebase: товары и настройки
   useEffect(() => {
+    const slow = setTimeout(() => setLoadErr(e => e || 'slow'), 12000);
     const u1 = onSnapshot(collection(db, 'products'), q => {
       setProducts(q.docs.map(d => ({ ...(d.data() as any), id: d.id })));
-      setLoaded(true);
-    }, e => { console.error(e); setLoaded(true); });
+      setLoaded(true); setLoadErr(''); clearTimeout(slow);
+    }, e => { console.error(e); setLoaded(true); setLoadErr(String(e && (e as any).code || e)); clearTimeout(slow); });
+    // рилсы читают все; если правила базы ещё не обновлены, раздел просто пуст
+    const u3 = onSnapshot(collection(db, 'reels'), q => setReels(q.docs.map(d => ({ ...(d.data() as any), id: d.id }))), e => console.warn('reels', e));
     const u2 = onSnapshot(doc(db, 'meta', 'settings'), d => {
       if (d.exists()) setSettings(s => { const n = { ...s, ...(d.data() as any) }; if (n.name === 'Уютный дом') n.name = 'UiGo'; return n; });
     }, () => {});
-    return () => { u1(); u2(); };
+    return () => { u1(); u2(); u3(); clearTimeout(slow); };
   }, []);
 
   // ---- уведомления владельцу: значок и ежечасное напоминание
@@ -188,10 +195,11 @@ function useShopState() {
     setPhoneAsk({ name: x.name || user.displayName || '', resolve }));
 
   useEffect(() => {
-    let unsubO: null | (() => void) = null;
+    let unsubO: null | (() => void) = null, unsubS: null | (() => void) = null;
     const off = onAuthStateChanged(auth, async user => {
       if (unsubO) { unsubO(); unsubO = null; }
-      setOrders([]);
+      if (unsubS) { unsubS(); unsubS = null; }
+      setOrders([]); setSups([]);
       if (!user) { setSession(null); setProfile({ name: '', phone: '' }); setAuthReady(true); setBadge(0); cancelRemind(); return; }
       const em = user.email || '';
       const isO = (await sha(em)) === OWNER_HASH;
@@ -219,6 +227,7 @@ function useShopState() {
       });
       setSession({ role: isO ? 'owner' : 'user', phone, uid: user.uid });
       setAuthReady(true);
+      if (isO) unsubS = onSnapshot(collection(db, 'suppliers'), q => setSups(q.docs.map(d => ({ ...(d.data() as any), id: d.id }))), e => console.warn('suppliers', e));
       const oq = isO ? collection(db, 'orders') : query(collection(db, 'orders'), where('uid', '==', user.uid));
       let first = true;
       const sk = 'uigo_st_' + user.uid;
@@ -252,7 +261,7 @@ function useShopState() {
       }, e => console.error(e));
       toast(isO ? 'Вы вошли как владелец' : 'Здравствуйте' + (x.name ? ', ' + x.name : '') + '!');
     });
-    return () => { off(); if (unsubO) unsubO(); };
+    return () => { off(); if (unsubO) unsubO(); if (unsubS) unsubS(); };
   }, []);
 
   async function login(phIn: string, pw: string) {
@@ -383,14 +392,97 @@ function useShopState() {
     });
     try { await b.commit(); toast('Статус: ' + STAT[st]); } catch (e) { cErr(e); }
   }
-  async function saveProduct(id: string | null, data: Omit<Product, 'id' | 'created'> & { created?: number }) {
+  async function saveProduct(id: string | null, data: Omit<Product, 'id' | 'created'> & { created?: number }, supId?: string) {
     const ref = id ? doc(db, 'products', id) : doc(collection(db, 'products'));
     const prev = id ? P(id) : null;
     const p = { ...(prev || {}), created: prev ? prev.created : Date.now(), ...data };
-    try { await setDoc(ref, clean(p)); toast(id ? 'Товар сохранён' : 'Товар добавлен'); return true; } catch (e) { cErr(e); return false; }
+    try {
+      await setDoc(ref, clean(p));
+      if (supId !== undefined) await linkSup(ref.id, supId);
+      toast(id ? 'Товар сохранён' : 'Товар добавлен'); return true;
+    } catch (e) { cErr(e); return false; }
   }
   async function deleteProduct(id: string) {
-    try { await deleteDoc(doc(db, 'products', id)); upd(l => { for (const k in l.carts) delete l.carts[k][id]; }); toast('Товар удалён'); } catch (e) { cErr(e); }
+    try { await deleteDoc(doc(db, 'products', id)); await linkSup(id, ''); upd(l => { for (const k in l.carts) delete l.carts[k][id]; }); toast('Товар удалён'); } catch (e) { cErr(e); }
+  }
+
+  // ---- поставщики (видит только владелец; в товарах поставщик не хранится)
+  const supsRef = useRef(sups); supsRef.current = sups;
+  const supOf = (pid: string) => sups.find(x => (x.pids || []).includes(pid));
+  const cleanSup = (o: Supplier) => clean(o as any);
+  async function linkSup(pid: string, sid: string) {
+    const list = supsRef.current, cur = list.find(x => (x.pids || []).includes(pid));
+    if ((cur ? cur.id : '') === (sid || '')) return;
+    const b = writeBatch(db); let n = 0;
+    if (cur) { b.set(doc(db, 'suppliers', cur.id), cleanSup({ ...cur, pids: cur.pids.filter(x => x !== pid) })); n++; }
+    const t = list.find(x => x.id === sid);
+    if (t) { b.set(doc(db, 'suppliers', t.id), cleanSup({ ...t, pids: [...(t.pids || []), pid] })); n++; }
+    if (n) await b.commit();
+  }
+  async function saveSupplier(id: string | null, data: Omit<Supplier, 'id' | 'created' | 'pids'>, pids: string[]) {
+    const list = supsRef.current;
+    const prev = id ? list.find(x => x.id === id) : null;
+    const sid = id || doc(collection(db, 'suppliers')).id;
+    const s: Supplier = { ...(prev || { created: Date.now() }), ...data, id: sid, pids: [...new Set(pids)] } as Supplier;
+    const b = writeBatch(db);
+    b.set(doc(db, 'suppliers', sid), cleanSup(s));
+    list.forEach(o => { if (o.id !== sid && (o.pids || []).some(x => s.pids.includes(x))) b.set(doc(db, 'suppliers', o.id), cleanSup({ ...o, pids: o.pids.filter(x => !s.pids.includes(x)) })); });
+    try { await b.commit(); toast(id ? 'Поставщик сохранён' : 'Поставщик добавлен'); return true; } catch (e) { cErr(e); return false; }
+  }
+  async function deleteSupplier(id: string) {
+    try { await deleteDoc(doc(db, 'suppliers', id)); toast('Поставщик удалён. Товары остались в магазине.'); } catch (e) { cErr(e); }
+  }
+
+  // ---- рилсы
+  const reels = useMemo(() => [...reelsRaw].sort((a, b) => b.created - a.created), [reelsRaw]);
+  async function seedReels() {
+    const a = demoReels(productsRef.current).filter(r => !reelsRaw.some(x => x.id === r.id));
+    const b = writeBatch(db);
+    a.forEach(({ id, ...r }) => b.set(doc(db, 'reels', id), r));
+    try { await b.commit(); toast('Примеры добавлены'); } catch (e) { cErr(e); }
+  }
+  async function updateReel(id: string, title: string, pid: string) {
+    try { await updateDoc(doc(db, 'reels', id), { title, pid }); toast('Сохранено'); return true; } catch (e) { cErr(e); return false; }
+  }
+  async function deleteReel(r: Reel) {
+    const d = doc(db, 'reels', r.id);
+    try {
+      if (r.parts) { const q = await getDocs(collection(d, 'parts')); const b = writeBatch(db); q.docs.forEach(x => b.delete(x.ref)); await b.commit(); }
+      if (r.path) await deleteObject(sref(storage, r.path)).catch(e => console.warn(e));
+      await deleteDoc(d); toast('Рилс удалён'); return true;
+    } catch (e) { cErr(e); return false; }
+  }
+  // Загрузка видео: сначала в Firebase Storage (нужен тариф Blaze), иначе частями в Firestore (до 40 МБ) — как на сайте
+  async function uploadReel(bytes: Uint8Array, type: string, ext: string, meta: { title: string; pid: string; poster: string; dur: number }, onp: (p: number) => void) {
+    const ref0 = doc(collection(db, 'reels')), id = ref0.id;
+    const data: any = { ...meta, created: Date.now(), type, size: bytes.length };
+    try {
+      if (bytes.length > 200 * 1048576) throw Object.assign(new Error('big'), { big: 1 });
+      const r = sref(storage, 'reels/' + id + ext);
+      await new Promise<void>((ok, no) => {
+        const task = uploadBytesResumable(r, bytes, { contentType: type, cacheControl: 'public,max-age=31536000' });
+        task.on('state_changed', s => onp(s.totalBytes ? s.bytesTransferred / s.totalBytes : 0), no, () => ok());
+      });
+      data.url = await getDownloadURL(r); data.path = r.fullPath;
+    } catch (e: any) {
+      if (e.big) throw e;
+      console.warn('storage → firestore', e);
+      if (bytes.length > 40 * 1048576) throw Object.assign(new Error('bigfs'), { bigfs: 1 });
+      const PART = 950000, n = Math.ceil(bytes.length / PART); onp(0);
+      for (let i = 0; i < n; i++) {
+        await setDoc(doc(ref0, 'parts', String(i).padStart(3, '0')), { d: Bytes.fromUint8Array(bytes.subarray(i * PART, (i + 1) * PART)) });
+        onp((i + 1) / n);
+      }
+      data.parts = n;
+    }
+    await setDoc(ref0, data);
+    return id;
+  }
+  async function reelParts(r: Reel): Promise<Uint8Array[]> {
+    const q = await getDocs(collection(doc(db, 'reels', r.id), 'parts'));
+    const ds = q.docs.slice().sort((a, b) => a.id.localeCompare(b.id));
+    if (ds.length < (r.parts || 0)) throw new Error('incomplete');
+    return ds.map(d => (d.data().d as Bytes).toUint8Array());
   }
   async function saveSettings(s: Settings) {
     try { await setDoc(doc(db, 'meta', 'settings'), { ...s }); toast('Настройки сохранены'); } catch (e) { cErr(e); }
@@ -403,7 +495,8 @@ function useShopState() {
   }
 
   return {
-    products, loaded, settings, orders, session, profile, owner, authReady, cart, favs, addrs, recent, cartCount, nNew,
+    products, loaded, loadErr, settings, reels, sups, supOf,
+    saveSupplier, deleteSupplier, seedReels, updateReel, deleteReel, uploadReel, reelParts, orders, session, profile, owner, authReady, cart, favs, addrs, recent, cartCount, nNew,
     f, setF, ck, setCk, fCount, toastMsg, toast, phoneAsk,
     P, money, retail, unitFor, isNew, sold, promos, filtered, calc,
     toggleFav, setCart, removeFromCart, addRecent, delRecent, clearRecent, addAddr,

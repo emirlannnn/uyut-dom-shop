@@ -13,6 +13,27 @@ export type Order = {
 };
 export type Status = 'new' | 'work' | 'ship' | 'done' | 'cancel';
 export type Addr = { id: string; name: string; text: string };
+export type Reel = {
+  id: string; title: string; pid: string; created: number; poster?: string; dur?: number;
+  url?: string; path?: string; parts?: number; type?: string; size?: number;
+};
+export type Supplier = { id: string; name: string; person: string; phone: string; addr: string; note: string; pids: string[]; created: number };
+
+// Сайт, откуда берутся демо-видео и обложки рилсов с относительными путями (reels/demo-*.mp4)
+export const SITE = 'https://emirlannnn.github.io/uyut-dom-shop/';
+export const abs = (u?: string) => (!u ? '' : /^(https?:|data:|file:)/.test(u) ? u : SITE + u.replace(/^\.?\//, ''));
+const DEMO_REELS: [string, string, string][] = [
+  ['lamp', 'Настольная LED-лампа: три режима яркости', 'Настольная LED-лампа'],
+  ['pan', 'Сковорода, на которой ничего не пригорает', 'Сковорода с антипригарным покрытием 26 см'],
+  ['towel', 'Махровое полотенце 70×140 вблизи', 'Полотенце махровое 70×140'],
+  ['vase', 'Керамическая ваза ручной работы', 'Ваза керамическая 25 см'],
+];
+export const demoReels = (prods: { id: string; name: string }[]): Reel[] => DEMO_REELS.map(([f, title, pn], i) => ({
+  id: 'demo-' + f, title, pid: (prods.find(p => p.name === pn) || { id: '' }).id,
+  url: 'reels/demo-' + f + '.mp4', poster: 'reels/demo-' + f + '.jpg', created: Date.now() - (i + 1) * 36e5,
+}));
+export const initials = (n: string) => String(n || '?').replace(/[«»"]/g, '').replace(/^(ОсОО|ООО|ОАО|ЗАО|ИП)\s+/i, '').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+export const plural = (n: number, a: string, b: string, c: string) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 10 || h >= 20) ? b : c; };
 
 export const CATS = [
   { id: 'kitchen', n: 'Кухня' }, { id: 'textile', n: 'Текстиль' }, { id: 'storage', n: 'Хранение' },

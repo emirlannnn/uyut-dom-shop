@@ -15,6 +15,7 @@ import { Home, List, Search, ProductScreen, Favs } from './src/screens/Catalog';
 import { Cart, CheckoutScreen, AddrScreen, ShipScreen, PromoScreen, PayScreen } from './src/screens/Checkout';
 import { Orders, Profile, PhoneSheet } from './src/screens/Account';
 import { Admin } from './src/screens/Admin';
+import { Reels } from './src/screens/Reels';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -52,10 +53,12 @@ function Tabs({ navigation }: any) {
       {s.owner ? <>
         <Tab.Screen name="Adm" component={Admin} options={{ title: 'Панель', tabBarIcon: icon('chart'), tabBarBadge: s.nNew || undefined }} />
         <Tab.Screen name="Home" component={Home} options={{ title: 'Витрина', tabBarIcon: icon('home') }} />
+        <Tab.Screen name="Reels" component={Reels} options={{ title: 'Рилсы', tabBarIcon: icon('film') }} />
         <Tab.Screen name="Orders" component={OwnerOrders} options={{ title: 'Заказы', tabBarIcon: icon('orders') }} />
         <Tab.Screen name="Me" component={Profile} options={{ title: 'Профиль', tabBarIcon: icon('user') }} />
       </> : <>
         <Tab.Screen name="Home" component={Home} options={{ title: 'Главная', tabBarIcon: icon('home') }} />
+        <Tab.Screen name="Reels" component={Reels} options={{ title: 'Рилсы', tabBarIcon: icon('film') }} />
         <Tab.Screen name="Favs" component={Favs} options={{ title: 'Избранное', tabBarIcon: icon('heart') }} />
         <Tab.Screen name="Cart" component={Cart} options={{ title: 'Корзина', tabBarIcon: icon('cart'), tabBarBadge: s.cartCount || undefined }} />
         <Tab.Screen name="Orders" component={Orders} options={{ title: 'Заказы', tabBarIcon: icon('orders') }} />

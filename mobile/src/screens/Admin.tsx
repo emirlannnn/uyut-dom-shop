@@ -1,13 +1,13 @@
 // Панель владельца: сводка, товары и остатки, заказы, настройки
 import React, { useEffect, useState } from 'react';
-import { Image, Pressable, TextInput, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { F, RED, WARN, useTheme } from '../theme';
-import { CATS, STAT, type Order, type Product, type Settings, type Status } from '../data';
+import { CATS, STAT, initials, plural, type Order, type Product, type Settings, type Status, type Supplier } from '../data';
 import { useShop } from '../store';
-import { daysAgo } from '../util';
-import { Bar, Btn, Check, Chip, Chips, Empty, Field, Icon, imgSource, ProductImage, Screen, Sec, Seg, Sheet, T } from '../components/ui';
+import { daysAgo, fmtPh, normPh } from '../util';
+import { Bar, Btn, Check, Chip, Chips, Empty, Field, Icon, imgSource, ProductImage, Screen, Sec, Seg, Sheet, SupLine, T } from '../components/ui';
 import { NotifCard, OrderCard } from './Account';
 
 export function Admin({ navigation, route }: any) {
@@ -21,12 +21,13 @@ export function Admin({ navigation, route }: any) {
   if (!s.owner) return <Screen><Bar noBack title="Панель владельца" /><Empty icon="chart" title="Только для владельца" /></Screen>;
 
   const seg = <><Bar noBack title="Панель владельца" />
-    <Seg items={[['sum', 'Сводка'], ['prod', 'Товары'], ['ord', 'Заказы' + (s.nNew ? ' •' : '')], ['set', 'Настройки']]} value={tab} onChange={setTab} /></>;
+    <Seg scroll items={[['sum', 'Сводка'], ['prod', 'Товары'], ['ord', 'Заказы' + (s.nNew ? ' •' : '')], ['sup', 'Поставщики'], ['set', 'Настройки']]} value={tab} onChange={setTab} /></>;
   const row = (p: Product) => (
     <View key={p.id} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderColor: t.line }}>
       <View style={{ width: 60 }}><ProductImage p={p} radius={14} /></View>
       <View style={{ flex: 1 }}>
         <T b size={14}>{p.name}</T>
+        <SupLine pid={p.id} />
         <T b size={12} color={p.stock === 0 ? RED : p.stock < 10 ? WARN : t.ink}>Остаток: {p.stock} шт</T>
         <T mute size={12}>{s.money(s.retail(p))}{p.whole ? ` · опт ${s.money(p.whole)}` : ''}{p.disc ? ` · −${p.disc}%` : ''}</T>
       </View>
@@ -62,6 +63,8 @@ export function Admin({ navigation, route }: any) {
     </>;
   } else if (tab === 'set') {
     body = <SettingsForm />;
+  } else if (tab === 'sup') {
+    body = <Suppliers onEditProduct={p => setEdit(p)} />;
   } else {
     const act = s.orders.filter(o => o.status !== 'cancel'), rev = act.reduce((a, o) => a + o.total, 0);
     const low = s.products.filter(p => p.stock < 10).sort((a, b) => a.stock - b.stock);
@@ -134,9 +137,11 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
   const base = p && p !== 'new' ? p : null;
   const [d, setD] = useState({ name: '', cat: 'kitchen', price: '', whole: '', stock: '', disc: '0', desc: '', img: '' });
   const [neu, setNeu] = useState(false), [sure, setSure] = useState(false), [busy, setBusy] = useState(false);
+  const [sup, setSup] = useState('');
   useEffect(() => {
     if (!p) return;
     setSure(false);
+    setSup(base ? (s.supOf(base.id)?.id || '') : '');
     if (base) { setD({ name: base.name, cat: base.cat, price: String(base.price), whole: base.whole ? String(base.whole) : '', stock: String(base.stock), disc: String(base.disc || 0), desc: base.desc || '', img: base.img || '' }); setNeu(s.isNew(base)); }
     else setD({ name: '', cat: 'kitchen', price: '', whole: '', stock: '', disc: '0', desc: '', img: '' });
   }, [p]);
@@ -163,7 +168,7 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
       if (!neu && was) data.created = daysAgo(s.settings.newDays + 1);
     }
     setBusy(true);
-    const ok = await s.saveProduct(base ? base.id : null, data);
+    const ok = await s.saveProduct(base ? base.id : null, data, sup);
     setBusy(false);
     if (ok) onClose();
   }
@@ -181,6 +186,12 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
         <Field style={{ flex: 1 }} label="Остаток, шт" keyboardType="number-pad" value={d.stock} onChangeText={x => setD({ ...d, stock: num(x) })} />
         <Field style={{ flex: 1 }} label="Скидка, %" keyboardType="number-pad" value={d.disc} onChangeText={x => setD({ ...d, disc: num(x) })} />
       </View>
+      <T m size={14}>Поставщик</T>
+      <Chips wrap>
+        <Chip title="Свой товар" on={!sup} onPress={() => setSup('')} />
+        {[...s.sups].sort((a, b) => a.name.localeCompare(b.name, 'ru')).map(x => <Chip key={x.id} title={x.name} on={sup === x.id} onPress={() => setSup(x.id)} />)}
+      </Chips>
+      {!s.sups.length && <T mute size={12}>Поставщиков можно добавить в панели: «Поставщики».</T>}
       <Field label="Описание" multiline value={d.desc} onChangeText={x => setD({ ...d, desc: x })} />
       <T m size={14}>Фото</T>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -193,6 +204,124 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
       {!isNewP && <Check label="Показывать в новинках" value={neu} onChange={setNeu} />}
       <Btn title="Сохранить" loading={busy} onPress={save} />
       {base && <Btn kind="red" title={sure ? 'Нажмите ещё раз, чтобы удалить' : 'Удалить товар'} onPress={() => { if (!sure) { setSure(true); return; } s.deleteProduct(base.id); onClose(); }} />}
+      <Btn kind="ghost" title="Отмена" onPress={onClose} />
+    </Sheet>
+  );
+}
+
+// ---- поставщики: видит только владелец
+function Suppliers({ onEditProduct }: { onEditProduct: (p: Product) => void }) {
+  const s = useShop();
+  const t = useTheme();
+  const [open, setOpen] = useState<Supplier | null>(null);
+  const [form, setForm] = useState<Supplier | 'new' | null>(null);
+  const a = [...s.sups].sort((x, y) => x.name.localeCompare(y.name, 'ru'));
+  const fromS = s.products.filter(p => s.supOf(p.id)).length;
+  const cur = open ? s.sups.find(x => x.id === open.id) || null : null;
+  return (
+    <>
+      <Btn icon="plus" title="Добавить поставщика" onPress={() => setForm('new')} />
+      <T mute size={13} style={{ marginTop: 10, marginBottom: 4 }}>Этот раздел видите только вы, покупатели поставщиков не видят.</T>
+      {a.length ? <>
+        <View style={{ flexDirection: 'row', gap: 12, marginVertical: 10 }}>
+          <View style={{ flex: 1, backgroundColor: t.tile, borderRadius: 20, padding: 16 }}><T xb size={24} color={t.btn}>{a.length}</T><T mute size={13}>поставщиков</T></View>
+          <View style={{ flex: 1, backgroundColor: t.tile, borderRadius: 20, padding: 16 }}><T xb size={24} color={t.btn}>{fromS}</T><T mute size={13}>товаров от них</T></View>
+        </View>
+        {a.map(x => {
+          const n = (x.pids || []).filter(s.P).length;
+          return (
+            <Pressable key={x.id} onPress={() => setOpen(x)} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderColor: t.line }}>
+              <Av name={x.name} />
+              <View style={{ flex: 1 }}>
+                <T b>{x.name}</T>
+                <T mute size={13}>{[x.person, x.phone && fmtPh(normPh(x.phone))].filter(Boolean).join(' · ') || 'Контакты не указаны'}</T>
+                <T mute size={12}>{n ? n + ' ' + plural(n, 'товар', 'товара', 'товаров') : 'Товары не привязаны'}</T>
+              </View>
+              <View style={{ borderWidth: 2, borderColor: t.ink, borderRadius: 999, paddingHorizontal: 14, minHeight: 36, justifyContent: 'center' }}><T b size={13}>Открыть</T></View>
+            </Pressable>
+          );
+        })}
+      </> : <Empty icon="truck" title="Поставщиков пока нет" text="Добавьте фирму или человека, у которого берёте товары." />}
+      <Sheet visible={!!cur} onClose={() => setOpen(null)}>
+        {cur && <SupInfo x={cur} onEdit={() => { setOpen(null); setForm(cur); }} onEditProduct={p => { setOpen(null); onEditProduct(p); }} onClose={() => setOpen(null)} />}
+      </Sheet>
+      <SupForm x={form} onClose={() => setForm(null)} />
+    </>
+  );
+}
+function Av({ name }: { name: string }) {
+  return <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#1C2B4E', alignItems: 'center', justifyContent: 'center' }}><T xb size={16} color="#FFC73F">{initials(name)}</T></View>;
+}
+function SupInfo({ x, onEdit, onEditProduct, onClose }: { x: Supplier; onEdit: () => void; onEditProduct: (p: Product) => void; onClose: () => void }) {
+  const s = useShop();
+  const t = useTheme();
+  const ps = (x.pids || []).map(s.P).filter(Boolean) as Product[], d = normPh(x.phone);
+  const row = (l: string, v: React.ReactNode) => <View style={{ flexDirection: 'row', gap: 8 }}><T mute size={14} style={{ width: 100 }}>{l}</T><View style={{ flex: 1 }}>{v}</View></View>;
+  return (
+    <>
+      <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Av name={x.name} /><T b size={20} style={{ flex: 1 }}>{x.name}</T></View>
+      <View style={{ gap: 8 }}>
+        {!!x.person && row('Контакт', <T b size={14}>{x.person}</T>)}
+        {!!x.phone && row('Телефон', <T b size={14}>{fmtPh(d)}</T>)}
+        {!!x.addr && row('Адрес', <T b size={14}>{x.addr}</T>)}
+        {!!x.note && row('Заметки', <T size={14}>{x.note}</T>)}
+      </View>
+      {!!x.phone && <View style={{ flexDirection: 'row', gap: 12 }}>
+        <Btn kind="ghost" icon="phone" title="Позвонить" style={{ flex: 1 }} onPress={() => Linking.openURL('tel:+' + d)} />
+        <Btn kind="ghost" icon="chat" title="WhatsApp" style={{ flex: 1 }} onPress={() => Linking.openURL('https://wa.me/' + d)} />
+      </View>}
+      <T b size={16}>Товары от поставщика ({ps.length})</T>
+      {ps.length ? ps.map(p => (
+        <View key={p.id} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderColor: t.line }}>
+          <View style={{ width: 52 }}><ProductImage p={p} radius={12} /></View>
+          <View style={{ flex: 1 }}><T b size={14}>{p.name}</T><T b size={12} color={p.stock === 0 ? RED : p.stock < 10 ? WARN : t.ink}>Остаток: {p.stock} шт</T></View>
+          <Pressable onPress={() => onEditProduct(p)} style={{ borderWidth: 2, borderColor: t.ink, borderRadius: 999, paddingHorizontal: 14, minHeight: 36, justifyContent: 'center' }}><T b size={13}>Изменить</T></Pressable>
+        </View>
+      )) : <T mute size={14}>Пока ни один товар не привязан. Нажмите «Изменить», чтобы выбрать товары.</T>}
+      <Btn icon="edit" title="Изменить" onPress={onEdit} />
+      <Btn kind="ghost" title="Закрыть" onPress={onClose} />
+    </>
+  );
+}
+function SupForm({ x, onClose }: { x: Supplier | 'new' | null; onClose: () => void }) {
+  const s = useShop();
+  const t = useTheme();
+  const base = x && x !== 'new' ? x : null;
+  const [d, setD] = useState({ name: '', person: '', phone: '', addr: '', note: '' });
+  const [pids, setPids] = useState<string[]>([]);
+  const [sure, setSure] = useState(false), [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!x) return;
+    setSure(false);
+    setD(base ? { name: base.name, person: base.person || '', phone: base.phone || '', addr: base.addr || '', note: base.note || '' } : { name: '', person: '', phone: '', addr: '', note: '' });
+    setPids(base ? [...(base.pids || [])] : []);
+  }, [x]);
+  const prods = [...s.products].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+  return (
+    <Sheet visible={!!x} onClose={onClose} title={base ? 'Изменить поставщика' : 'Новый поставщик'}>
+      <Field label="Имя или фирма" value={d.name} onChangeText={v => setD({ ...d, name: v })} placeholder="Например, ОсОО «Кухня Плюс»" />
+      <Field label="Контактное лицо" value={d.person} onChangeText={v => setD({ ...d, person: v })} placeholder="Имя менеджера" />
+      <Field label="Телефон" value={d.phone} onChangeText={v => setD({ ...d, phone: v })} keyboardType="phone-pad" placeholder="0700 123 456" />
+      <Field label="Адрес" value={d.addr} onChangeText={v => setD({ ...d, addr: v })} placeholder="Город, рынок, склад" />
+      <Field label="Заметки" multiline value={d.note} onChangeText={v => setD({ ...d, note: v })} placeholder="Условия, сроки, оплата" />
+      <T b size={16}>Какие товары берём у него</T>
+      <ScrollView nestedScrollEnabled style={{ maxHeight: 260, borderWidth: 1, borderColor: t.line, borderRadius: 12 }} contentContainerStyle={{ paddingHorizontal: 12 }}>
+        {prods.length ? prods.map(p => {
+          const o = s.supOf(p.id), on = pids.includes(p.id);
+          return (
+            <View key={p.id} style={{ borderBottomWidth: 1, borderColor: t.line }}>
+              <Check label={p.name + (o && !on && (!base || o.id !== base.id) ? `\nсейчас: ${o.name}` : '')} value={on} onChange={v => setPids(v ? [...pids, p.id] : pids.filter(z => z !== p.id))} />
+            </View>
+          );
+        }) : <T mute style={{ padding: 8 }}>Товаров пока нет.</T>}
+      </ScrollView>
+      <Btn title="Сохранить" loading={busy} onPress={async () => {
+        if (!d.name.trim()) { s.toast('Введите имя или фирму'); return; }
+        setBusy(true);
+        const ok = await s.saveSupplier(base ? base.id : null, { name: d.name.trim(), person: d.person.trim(), phone: d.phone.trim(), addr: d.addr.trim(), note: d.note.trim() }, pids);
+        setBusy(false); if (ok) onClose();
+      }} />
+      {base && <Btn kind="red" title={sure ? 'Нажмите ещё раз, чтобы удалить' : 'Удалить поставщика'} onPress={() => { if (!sure) { setSure(true); return; } s.deleteSupplier(base.id); onClose(); }} />}
       <Btn kind="ghost" title="Отмена" onPress={onClose} />
     </Sheet>
   );
