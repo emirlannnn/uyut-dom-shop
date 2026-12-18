@@ -349,7 +349,7 @@ function useShopState() {
   const currentEmail = () => (auth.currentUser && auth.currentUser.email) || '';
   async function logout() { await cancelRemind(); await setBadge(0); await googleSignOut(); await signOut(auth); toast('Вы вышли'); }
 
-  function cErr(e: any) { console.error(e); toast(/permission/i.test(e && e.message) ? 'Нет прав на это действие' : 'Ошибка сети, попробуйте ещё раз'); }
+  function cErr(e: any) { console.warn(e); toast(/permission/i.test(e && e.message) ? 'Нет прав на это действие' : 'Ошибка сети, попробуйте ещё раз'); }
 
   // ---- заказ
   async function placeOrder(): Promise<string | null> {
