@@ -1,0 +1,33 @@
+import * as Crypto from 'expo-crypto';
+
+export const digits = (s: unknown) => String(s ?? '').replace(/\D/g, '');
+export const normPh = (ph: string) => {
+  let d = digits(ph);
+  if (d.length === 10 && d[0] === '0') d = '996' + d.slice(1);
+  else if (d.length === 9) d = '996' + d;
+  return d;
+};
+export const fmtPh = (p: string) => {
+  const d = String(p || '');
+  return /^996\d{9}$/.test(d) ? `+996 ${d.slice(3, 6)} ${d.slice(6, 9)} ${d.slice(9)}` : d;
+};
+export const FAKE = '@phone.uyut.app';
+export const mailOf = (ph: string) => 'p' + normPh(ph) + FAKE;
+export const sha = (s: string) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, s);
+export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+export const daysAgo = (d: number) => Date.now() - d * 864e5;
+export const mask = (e: string) => {
+  const [a, b] = e.split('@');
+  return a.slice(0, 2) + '***@' + b;
+};
+export function authMsg(e: any) {
+  const c: string = (e && e.code) || '';
+  if (c.includes('email-already')) return 'Этот телефон уже зарегистрирован';
+  if (c.includes('invalid') || c.includes('wrong-password') || c.includes('user-not-found')) return 'Неверный телефон или пароль';
+  if (c.includes('weak-password')) return 'Пароль — минимум 6 символов';
+  if (c.includes('too-many')) return 'Слишком много попыток, подождите';
+  if (c.includes('operation-not-allowed')) return 'Этот способ входа не включён в Firebase';
+  if (c.includes('account-exists')) return 'Этот email уже используется другим способом входа';
+  if (c.includes('network')) return 'Нет соединения с интернетом';
+  return 'Не получилось: ' + (c || String((e && e.message) || e));
+}

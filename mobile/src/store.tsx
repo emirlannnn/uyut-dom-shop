@@ -1,0 +1,516 @@
+// Состояние магазина и работа с Firebase. Логика перенесена из index.html веб-версии,
+// данные те же: коллекции products, orders, users, logins, meta/settings.
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  createUserWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged, sendPasswordResetEmail,
+  signInWithCredential, signInWithEmailAndPassword, signOut, verifyBeforeUpdateEmail, type User,
+} from 'firebase/auth';
+import {
+  collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, runTransaction, setDoc, updateDoc, where, writeBatch,
+} from 'firebase/firestore';
+import { deleteObject, getDownloadURL, ref as sref, uploadBytesResumable } from 'firebase/storage';
+import { auth, db, storage } from './firebase';
+import { deletePart, readPart, writePart } from './reelbytes';
+import { OWNER_HASH } from './config';
+import {
+  DEFAULT_SETTINGS, PAY, SHIP, STAT, SMSG, seedProducts, demoReels,
+  type Addr, type Order, type OrderItem, type Product, type Reel, type Settings, type Status, type Supplier,
+} from './data';
+import { FAKE, authMsg, mailOf, normPh, sha, uid as mkId } from './util';
+import { buzz, notify, scheduleRemind, cancelRemind, setBadge } from './notify';
+import { googleSignOut } from './google';
+
+export type Session = { role: 'user' | 'owner'; phone: string; uid: string } | null;
+export type Filters = { cats: string[]; min: string; max: string; sort: 'pop' | 'new' | 'cheap' | 'exp' | 'disc'; sale: boolean; neu: boolean; stock: boolean };
+export type Checkout = { addr: string | null; ship: string; promo: string; pay: string };
+type Local = {
+  carts: Record<string, Record<string, number>>;
+  favs: Record<string, string[]>;
+  addrs: Record<string, Addr[]>;
+  recent: Record<string, string[]>;
+};
+type PhoneAsk = { name: string; resolve: (r: { name: string; phone: string } | null) => void } | null;
+
+const LKEY = 'uigo_mobile_v1';
+export const EMPTY_F: Filters = { cats: [], min: '', max: '', sort: 'pop', sale: false, neu: false, stock: false };
+const clean = (p: Partial<Product>) => { const o: any = { ...p }; delete o.id; return JSON.parse(JSON.stringify(o)); };
+
+function useShopState() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [loadErr, setLoadErr] = useState('');
+  const [reelsRaw, setReels] = useState<Reel[]>([]);
+  const [sups, setSups] = useState<Supplier[]>([]);
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [session, setSession] = useState<Session>(null);
+  const [profile, setProfile] = useState<{ name: string; phone: string }>({ name: '', phone: '' });
+  const [local, setLocal] = useState<Local>({ carts: {}, favs: {}, addrs: {}, recent: {} });
+  const [f, setF] = useState<Filters>(EMPTY_F);
+  const [ck, setCk] = useState<Checkout>({ addr: null, ship: 'std', promo: '', pay: 'cash' });
+  const [toastMsg, setToastMsg] = useState<{ t: string; k: number } | null>(null);
+  const [phoneAsk, setPhoneAsk] = useState<PhoneAsk>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const pendReg = useRef<{ ph: string; nm: string } | null>(null);
+  const localRef = useRef(local); localRef.current = local;
+  const sessRef = useRef(session); sessRef.current = session;
+  const productsRef = useRef(products); productsRef.current = products;
+  const settingsRef = useRef(settings); settingsRef.current = settings;
+  const ordersRef = useRef(orders); ordersRef.current = orders;
+  const localLoaded = useRef(false);
+
+  const toast = useCallback((t: string) => setToastMsg({ t, k: Date.now() }), []);
+
+  // ---- локальное хранение (корзина, избранное гостя, история поиска)
+  useEffect(() => {
+    AsyncStorage.getItem(LKEY).then(s => {
+      if (s) try { const d = JSON.parse(s); setLocal(l => ({ carts: { ...d.carts, ...l.carts }, favs: { ...d.favs, ...l.favs }, addrs: { ...d.addrs, ...l.addrs }, recent: { ...d.recent, ...l.recent } })); } catch {}
+      localLoaded.current = true;
+    });
+  }, []);
+  const profT = useRef<any>(null);
+  useEffect(() => {
+    if (!localLoaded.current) return;
+    AsyncStorage.setItem(LKEY, JSON.stringify(local)).catch(() => {});
+    const s = sessRef.current;
+    if (s && s.uid && s.role === 'user') {
+      clearTimeout(profT.current);
+      profT.current = setTimeout(() => {
+        const k = s.phone;
+        setDoc(doc(db, 'users', s.uid), { favs: local.favs[k] || [], addrs: local.addrs[k] || [], recent: local.recent[k] || [] }, { merge: true }).catch(() => {});
+      }, 600);
+    }
+  }, [local]);
+
+  const key = session && session.role === 'user' ? session.phone : 'guest';
+  const cart = local.carts[key] || {};
+  const favs = local.favs[key] || [];
+  const addrs = local.addrs[key] || [];
+  const recent = local.recent[key] || [];
+  const owner = !!session && session.role === 'owner';
+
+  // ---- расчёты цен (как в веб-версии)
+  const P = useCallback((id: string) => products.find(p => p.id === id), [products]);
+  const money = useCallback((n: number) => Math.round(n).toLocaleString('ru-RU').replace(/\u202f|\u00a0/g, ' ') + ' ' + settings.cur, [settings.cur]);
+  const retail = (p: Product) => Math.round(p.price * (1 - (p.disc || 0) / 100));
+  const unitFor = (p: Product, q: number) => (q >= settings.th && p.whole > 0 ? Math.min(p.whole, retail(p)) : retail(p));
+  const isNew = (p: Product) => Date.now() - p.created < settings.newDays * 864e5;
+  const soldMap = useMemo(() => {
+    const m: Record<string, number> = {};
+    orders.filter(o => o.status !== 'cancel').forEach(o => (o.items || []).forEach(i => { m[i.pid] = (m[i.pid] || 0) + i.qty; }));
+    return m;
+  }, [orders]);
+  const sold = (id: string) => soldMap[id] || 0;
+  const promos = useMemo(() => String(settings.promos || '').split('\n').map(l => l.trim().match(/^(\S+)\s+(\d+)\s*(.*)$/)).filter(Boolean)
+    .map(m => ({ code: m![1].toUpperCase(), pct: Math.min(90, +m![2]), d: m![3] || '' })), [settings.promos]);
+  const cartCount = Object.keys(cart).filter(P).reduce((a, k) => a + cart[k], 0);
+
+  function filtered(q: string, fl: Filters = f) {
+    q = (q || '').trim().toLowerCase();
+    const CATN: Record<string, string> = { kitchen: 'Кухня', textile: 'Текстиль', storage: 'Хранение', clean: 'Уборка', decor: 'Декор', light: 'Освещение', bath: 'Ванная', beauty: 'Косметика' };
+    const a = products.filter(p => (!fl.cats.length || fl.cats.includes(p.cat)) && (!fl.sale || p.disc > 0) && (!fl.neu || isNew(p)) && (!fl.stock || p.stock > 0)
+      && (fl.min === '' || retail(p) >= +fl.min) && (fl.max === '' || retail(p) <= +fl.max)
+      && (!q || (p.name + ' ' + p.desc + ' ' + (CATN[p.cat] || '')).toLowerCase().includes(q)));
+    const s = {
+      pop: (x: Product, y: Product) => sold(y.id) - sold(x.id) || +(y.stock > 0) - +(x.stock > 0),
+      new: (x: Product, y: Product) => y.created - x.created,
+      cheap: (x: Product, y: Product) => retail(x) - retail(y),
+      exp: (x: Product, y: Product) => retail(y) - retail(x),
+      disc: (x: Product, y: Product) => (y.disc || 0) - (x.disc || 0),
+    }[fl.sort];
+    return a.sort(s);
+  }
+  const fCount = f.cats.length + [f.sale, f.neu, f.stock, f.min !== '', f.max !== '', f.sort !== 'pop'].filter(Boolean).length;
+
+  function calc() {
+    let goods = 0; const items: OrderItem[] = [];
+    for (const id in cart) {
+      const p = P(id); if (!p) continue;
+      const q = Math.min(cart[id], p.stock); if (q <= 0) continue;
+      const u = unitFor(p, q); goods += u * q;
+      items.push({ pid: id, name: p.name, qty: q, unit: u, opt: q >= settings.th && p.whole > 0 && u < retail(p) });
+    }
+    const sh = SHIP.find(s => s.id === ck.ship) || SHIP[1], pr = promos.find(x => x.code === ck.promo);
+    goods = Math.round(goods); const disc = pr ? Math.round(goods * pr.pct / 100) : 0;
+    const ship = sh.id === 'pick' ? 0 : sh.p;
+    return { items, goods, ship, sh, pr, disc, total: goods - disc + ship };
+  }
+
+  // ---- изменения локальных данных
+  const upd = (fn: (l: Local) => void) => setLocal(l => { const n: Local = JSON.parse(JSON.stringify(l)); fn(n); return n; });
+  const toggleFav = (id: string) => {
+    const had = favs.includes(id);
+    upd(l => { const a = l.favs[key] || (l.favs[key] = []); const i = a.indexOf(id); if (i >= 0) a.splice(i, 1); else a.push(id); });
+    toast(had ? 'Убрано из избранного' : 'Добавлено в избранное');
+  };
+  const setCart = (id: string, q: number) => {
+    const p = P(id); if (!p) return false;
+    if (owner) { toast('Владелец не оформляет заказы. Войдите как покупатель.'); return false; }
+    const nq = Math.max(0, Math.min(p.stock, q));
+    if (q > p.stock) toast(`На складе только ${p.stock} шт`);
+    upd(l => { const c = l.carts[key] || (l.carts[key] = {}); if (nq <= 0) delete c[id]; else c[id] = nq; });
+    return true;
+  };
+  const removeFromCart = (id: string) => upd(l => { delete (l.carts[key] || {})[id]; });
+  const addRecent = (q: string) => {
+    q = q.trim(); if (!q) return;
+    upd(l => { const r = l.recent[key] || (l.recent[key] = []); const i = r.indexOf(q); if (i >= 0) r.splice(i, 1); r.unshift(q); r.length = Math.min(r.length, 8); });
+  };
+  const delRecent = (i: number) => upd(l => { (l.recent[key] || []).splice(i, 1); });
+  const clearRecent = () => upd(l => { l.recent[key] = []; });
+  const addAddr = (name: string, text: string) => {
+    const a = { id: mkId(), name, text };
+    upd(l => { (l.addrs[key] || (l.addrs[key] = [])).push(a); });
+    setCk(c => ({ ...c, addr: a.id }));
+    toast('Адрес добавлен');
+  };
+
+  // ---- Firebase: товары и настройки
+  useEffect(() => {
+    const slow = setTimeout(() => setLoadErr(e => e || 'slow'), 12000);
+    const u1 = onSnapshot(collection(db, 'products'), q => {
+      setProducts(q.docs.map(d => ({ ...(d.data() as any), id: d.id })));
+      setLoaded(true); setLoadErr(''); clearTimeout(slow);
+    }, e => { console.error(e); setLoaded(true); setLoadErr(String(e && (e as any).code || e)); clearTimeout(slow); });
+    // рилсы читают все; если правила базы ещё не обновлены, раздел просто пуст
+    const u3 = onSnapshot(collection(db, 'reels'), q => setReels(q.docs.map(d => ({ ...(d.data() as any), id: d.id }))), e => console.warn('reels', e));
+    const u2 = onSnapshot(doc(db, 'meta', 'settings'), d => {
+      if (d.exists()) setSettings(s => { const n = { ...s, ...(d.data() as any) }; if (n.name === 'Уютный дом') n.name = 'UiGo'; return n; });
+    }, () => {});
+    return () => { u1(); u2(); u3(); clearTimeout(slow); };
+  }, []);
+
+  // ---- уведомления владельцу: значок и ежечасное напоминание
+  const nNew = owner ? orders.filter(o => o.status === 'new').length : 0;
+  const nAct = owner ? orders.filter(o => !['done', 'cancel'].includes(o.status)).length : 0;
+  useEffect(() => {
+    if (!owner) return;
+    setBadge(nNew);
+    scheduleRemind(nAct, nNew);
+  }, [owner, nNew, nAct]);
+
+  // ---- вход и выход
+  const lookup = async (ph: string) => { const d = await getDoc(doc(db, 'logins', normPh(ph))); return d.exists() ? (d.data() as any) : null; };
+  const askPhone = (user: User, x: any) => new Promise<{ name: string; phone: string } | null>(resolve =>
+    setPhoneAsk({ name: x.name || user.displayName || '', resolve }));
+
+  useEffect(() => {
+    let unsubO: null | (() => void) = null, unsubS: null | (() => void) = null;
+    const off = onAuthStateChanged(auth, async user => {
+      if (unsubO) { unsubO(); unsubO = null; }
+      if (unsubS) { unsubS(); unsubS = null; }
+      setOrders([]); setSups([]);
+      if (!user) { setSession(null); setProfile({ name: '', phone: '' }); setAuthReady(true); setBadge(0); cancelRemind(); return; }
+      const em = user.email || '';
+      const isO = (await sha(em)) === OWNER_HASH;
+      let x: any = {};
+      try { const d = await getDoc(doc(db, 'users', user.uid)); if (d.exists()) x = d.data(); } catch (e) { console.error(e); }
+      if (!isO && !x.phone && !pendReg.current && !em.endsWith(FAKE)) {
+        const r = await askPhone(user, x);
+        if (!r) return;
+        x.name = r.name; x.phone = r.phone;
+      }
+      const phone: string = x.phone || (pendReg.current && pendReg.current.ph) || (em.endsWith(FAKE) ? em.slice(1).split('@')[0] : '');
+      if (!x.name && pendReg.current) x.name = pendReg.current.nm;
+      pendReg.current = null;
+      if (!isO && phone) lookup(phone).then(l => {
+        if (!l || l.email !== em || l.pend) return setDoc(doc(db, 'logins', phone), { email: em, uid: user.uid });
+      }).catch(e => console.warn('logins', e));
+      setProfile({ name: x.name || '', phone });
+      upd(l => {
+        l.favs[phone] = [...new Set([...(x.favs || []), ...(l.favs.guest || [])])];
+        l.addrs[phone] = x.addrs || [];
+        l.recent[phone] = x.recent || [];
+        const g = l.carts.guest || {}, c = l.carts[phone] || (l.carts[phone] = {});
+        for (const k in g) c[k] = (c[k] || 0) + g[k];
+        delete l.carts.guest; delete l.favs.guest;
+      });
+      setSession({ role: isO ? 'owner' : 'user', phone, uid: user.uid });
+      setAuthReady(true);
+      if (isO) unsubS = onSnapshot(collection(db, 'suppliers'), q => setSups(q.docs.map(d => ({ ...(d.data() as any), id: d.id }))), e => console.warn('suppliers', e));
+      const oq = isO ? collection(db, 'orders') : query(collection(db, 'orders'), where('uid', '==', user.uid));
+      let first = true;
+      const sk = 'uigo_st_' + user.uid;
+      unsubO = onSnapshot(oq, async q => {
+        const list = q.docs.map(d => ({ ...(d.data() as any), id: d.id })) as Order[];
+        setOrders(list);
+        if (isO) {
+          if (!first) q.docChanges().forEach(c => {
+            const o = c.doc.data() as Order;
+            if (c.type === 'added' && o.status === 'new') {
+              buzz();
+              toast('Новый заказ №' + o.num + ' на ' + Math.round(o.total).toLocaleString('ru-RU') + ' ' + settingsRef.current.cur);
+              notify('Новый заказ №' + o.num, (o.name || 'Покупатель') + ' · ' + Math.round(o.total).toLocaleString('ru-RU') + ' ' + settingsRef.current.cur + ' · ' + (o.items || []).length + ' поз.');
+            }
+          });
+          else {
+            const a = list.filter(o => !['done', 'cancel'].includes(o.status)).length, n = list.filter(o => o.status === 'new').length;
+            if (a) setTimeout(() => toast('Незавершённых заказов: ' + a + (n ? ' (новых: ' + n + ')' : '')), 1200);
+          }
+        } else {
+          let was: Record<string, string> = {};
+          try { was = JSON.parse((await AsyncStorage.getItem(sk)) || '{}'); } catch {}
+          const ch = list.filter(o => was[o.id] && was[o.id] !== o.status);
+          const say = (o: Order) => { buzz(); toast('Заказ №' + o.num + ': ' + STAT[o.status]); notify('Заказ №' + o.num + ': ' + STAT[o.status], SMSG[o.status] || ''); };
+          if (first) { if (ch.length) setTimeout(() => (ch.length === 1 ? say(ch[0]) : toast('Статус изменился у заказов: ' + ch.length)), 1200); }
+          else ch.forEach(say);
+          const now: Record<string, string> = {}; list.forEach(o => { now[o.id] = o.status; });
+          AsyncStorage.setItem(sk, JSON.stringify(now)).catch(() => {});
+        }
+        first = false;
+      }, e => console.error(e));
+      toast(isO ? 'Вы вошли как владелец' : 'Здравствуйте' + (x.name ? ', ' + x.name : '') + '!');
+    });
+    return () => { off(); if (unsubO) unsubO(); if (unsubS) unsubS(); };
+  }, []);
+
+  async function login(phIn: string, pw: string) {
+    const ph = normPh(phIn), fake = mailOf(ph);
+    let x: any = null; try { x = await lookup(ph); } catch {}
+    const tries = [...new Set([x && x.email, x && x.pend, fake].filter(Boolean))] as string[];
+    let err: any;
+    for (const em of tries) {
+      try { await signInWithEmailAndPassword(auth, em, pw); return true; }
+      catch (e: any) { err = e; if (!/invalid|wrong-password|user-not-found/.test(e.code || '')) break; }
+    }
+    toast(authMsg(err)); return false;
+  }
+  async function register(nm: string, phIn: string, pw: string, em: string) {
+    const ph = normPh(phIn);
+    if (ph.length < 11) { toast('Введите номер полностью'); return; }
+    if (pw.length < 6) { toast('Пароль — минимум 6 символов'); return; }
+    try {
+      if ((await sha(mailOf(ph))) === OWNER_HASH) { toast('Это номер владельца'); return; }
+      if (await lookup(ph)) { toast('Этот телефон уже зарегистрирован'); return; }
+      pendReg.current = { ph, nm };
+      const c = await createUserWithEmailAndPassword(auth, em || mailOf(ph), pw);
+      await Promise.all([
+        setDoc(doc(db, 'users', c.user.uid), { name: nm, phone: ph, favs: localRef.current.favs.guest || [], addrs: [], recent: [] }, { merge: true }),
+        setDoc(doc(db, 'logins', ph), { email: c.user.email, uid: c.user.uid }),
+      ]);
+      setProfile({ name: nm, phone: ph });
+      toast('Аккаунт создан');
+    } catch (e: any) {
+      pendReg.current = null;
+      toast((e && e.code || '').includes('email-already') && em ? 'Этот email уже занят другим аккаунтом' : authMsg(e));
+    }
+  }
+  async function ownerLogin(phIn: string, pw: string, firstTime: boolean) {
+    const em = mailOf(phIn);
+    if ((await sha(em)) !== OWNER_HASH) { toast('Это не номер владельца'); return; }
+    try {
+      if (firstTime) {
+        const c = await createUserWithEmailAndPassword(auth, em, pw);
+        await setDoc(doc(db, 'users', c.user.uid), { name: 'Владелец', phone: normPh(phIn) }, { merge: true });
+      } else await signInWithEmailAndPassword(auth, em, pw);
+    } catch (e) { toast(authMsg(e)); }
+  }
+  async function googleSignIn(idToken: string) {
+    try { await signInWithCredential(auth, GoogleAuthProvider.credential(idToken)); }
+    catch (e) { toast(authMsg(e)); }
+  }
+  async function finishPhone(nm: string, phIn: string) {
+    const ph = normPh(phIn), u = auth.currentUser;
+    if (!u || !phoneAsk) return;
+    if (ph.length < 11) { toast('Введите номер полностью'); return; }
+    try {
+      if ((await sha(mailOf(ph))) === OWNER_HASH) { toast('Это номер владельца'); return; }
+      const l = await lookup(ph);
+      if (l && l.uid !== u.uid) { toast('Этот номер уже зарегистрирован. Войдите по телефону и паролю'); return; }
+      await Promise.all([
+        setDoc(doc(db, 'users', u.uid), { name: nm, phone: ph }, { merge: true }),
+        setDoc(doc(db, 'logins', ph), { email: u.email || '', uid: u.uid }),
+      ]);
+      const r = phoneAsk.resolve; setPhoneAsk(null); r({ name: nm, phone: ph });
+    } catch (e) { cErr(e); }
+  }
+  function cancelPhone() {
+    if (!phoneAsk) return;
+    const r = phoneAsk.resolve; setPhoneAsk(null); r(null); googleSignOut(); signOut(auth);
+  }
+  async function forgot(phIn: string): Promise<{ ok: boolean; to?: string }> {
+    const x = await lookup(normPh(phIn)).catch(e => { toast(authMsg(e)); return undefined; });
+    if (x === undefined) return { ok: false };
+    const em = x && x.email;
+    if (em && !em.endsWith(FAKE)) { await sendPasswordResetEmail(auth, em); return { ok: true, to: em }; }
+    return { ok: false, to: '' };
+  }
+  async function setRecoveryEmail(em: string) {
+    const u = auth.currentUser; if (!u || !session) return false;
+    await setDoc(doc(db, 'logins', session.phone), { pend: em }, { merge: true }).catch(() => {});
+    try { await verifyBeforeUpdateEmail(u, em); return true; }
+    catch (e: any) {
+      const c = e && e.code || '';
+      toast(c.includes('recent-login') ? 'Выйдите и войдите снова, затем повторите' : c.includes('invalid-email') ? 'Проверьте email' : c.includes('already') ? 'Этот email уже занят' : authMsg(e));
+      return false;
+    }
+  }
+  const isGoogle = () => !!auth.currentUser && auth.currentUser.providerData.some(p => p.providerId === 'google.com');
+  const currentEmail = () => (auth.currentUser && auth.currentUser.email) || '';
+  async function logout() { await cancelRemind(); await setBadge(0); await googleSignOut(); await signOut(auth); toast('Вы вышли'); }
+
+  function cErr(e: any) { console.warn(e); toast(/permission/i.test(e && e.message) ? 'Нет прав на это действие' : 'Ошибка сети, попробуйте ещё раз'); }
+
+  // ---- заказ
+  async function placeOrder(): Promise<string | null> {
+    const a = addrs.find(x => x.id === ck.addr) || addrs[0];
+    if (!a) { toast('Добавьте адрес доставки'); return null; }
+    const k = calc(); if (!k.items.length) { toast('Товаров нет в наличии'); return null; }
+    if (!session) return null;
+    const ref = doc(collection(db, 'orders')), num = String(Date.now()).slice(-6);
+    try {
+      await runTransaction(db, async tr => {
+        const refs = k.items.map(i => doc(db, 'products', i.pid)), snaps = [];
+        for (const r of refs) snaps.push(await tr.get(r));
+        snaps.forEach((s, j) => { const have = s.exists() ? (s.data() as any).stock : 0; if (have < k.items[j].qty) throw new Error('stock:' + k.items[j].name); });
+        snaps.forEach((s, j) => tr.update(refs[j], { stock: (s.data() as any).stock - k.items[j].qty }));
+        tr.set(ref, {
+          num, uid: session.uid, phone: session.phone, name: profile.name || '', contact: session.phone, addr: a.name + ': ' + a.text,
+          items: k.items, goods: k.goods, ship: k.ship, shipName: k.sh.n, promo: k.pr ? k.pr.code : '', disc: k.disc,
+          payName: (PAY.find(x => x.id === ck.pay) || PAY[0]).n, total: k.total, status: 'new', date: Date.now(),
+        });
+      });
+      upd(l => { l.carts[key] = {}; });
+      setCk(c => ({ ...c, promo: '' }));
+      return num;
+    } catch (e: any) {
+      const m = String(e && e.message || '');
+      toast(m.startsWith('stock:') ? 'Не хватает на складе: ' + m.slice(6) : 'Не удалось оформить заказ');
+      if (!m.startsWith('stock:')) console.error(e);
+      return null;
+    }
+  }
+
+  // ---- владелец
+  async function setStatus(o: Order, st: Status) {
+    const was = o.status; if (was === st) return;
+    const b = writeBatch(db);
+    b.update(doc(db, 'orders', o.id), { status: st });
+    if ((st === 'cancel') !== (was === 'cancel')) o.items.forEach(i => {
+      const p = productsRef.current.find(x => x.id === i.pid); if (!p) return;
+      b.update(doc(db, 'products', p.id), { stock: st === 'cancel' ? p.stock + i.qty : Math.max(0, p.stock - i.qty) });
+    });
+    try { await b.commit(); toast('Статус: ' + STAT[st]); } catch (e) { cErr(e); }
+  }
+  async function saveProduct(id: string | null, data: Omit<Product, 'id' | 'created'> & { created?: number }, supId?: string) {
+    const ref = id ? doc(db, 'products', id) : doc(collection(db, 'products'));
+    const prev = id ? P(id) : null;
+    const p = { ...(prev || {}), created: prev ? prev.created : Date.now(), ...data };
+    try {
+      await setDoc(ref, clean(p));
+      if (supId !== undefined) await linkSup(ref.id, supId);
+      toast(id ? 'Товар сохранён' : 'Товар добавлен'); return true;
+    } catch (e) { cErr(e); return false; }
+  }
+  async function deleteProduct(id: string) {
+    try { await deleteDoc(doc(db, 'products', id)); await linkSup(id, ''); upd(l => { for (const k in l.carts) delete l.carts[k][id]; }); toast('Товар удалён'); } catch (e) { cErr(e); }
+  }
+
+  // ---- поставщики (видит только владелец; в товарах поставщик не хранится)
+  const supsRef = useRef(sups); supsRef.current = sups;
+  const supOf = (pid: string) => sups.find(x => (x.pids || []).includes(pid));
+  const cleanSup = (o: Supplier) => clean(o as any);
+  async function linkSup(pid: string, sid: string) {
+    const list = supsRef.current, cur = list.find(x => (x.pids || []).includes(pid));
+    if ((cur ? cur.id : '') === (sid || '')) return;
+    const b = writeBatch(db); let n = 0;
+    if (cur) { b.set(doc(db, 'suppliers', cur.id), cleanSup({ ...cur, pids: cur.pids.filter(x => x !== pid) })); n++; }
+    const t = list.find(x => x.id === sid);
+    if (t) { b.set(doc(db, 'suppliers', t.id), cleanSup({ ...t, pids: [...(t.pids || []), pid] })); n++; }
+    if (n) await b.commit();
+  }
+  async function saveSupplier(id: string | null, data: Omit<Supplier, 'id' | 'created' | 'pids'>, pids: string[]) {
+    const list = supsRef.current;
+    const prev = id ? list.find(x => x.id === id) : null;
+    const sid = id || doc(collection(db, 'suppliers')).id;
+    const s: Supplier = { ...(prev || { created: Date.now() }), ...data, id: sid, pids: [...new Set(pids)] } as Supplier;
+    const b = writeBatch(db);
+    b.set(doc(db, 'suppliers', sid), cleanSup(s));
+    list.forEach(o => { if (o.id !== sid && (o.pids || []).some(x => s.pids.includes(x))) b.set(doc(db, 'suppliers', o.id), cleanSup({ ...o, pids: o.pids.filter(x => !s.pids.includes(x)) })); });
+    try { await b.commit(); toast(id ? 'Поставщик сохранён' : 'Поставщик добавлен'); return true; } catch (e) { cErr(e); return false; }
+  }
+  async function deleteSupplier(id: string) {
+    try { await deleteDoc(doc(db, 'suppliers', id)); toast('Поставщик удалён. Товары остались в магазине.'); } catch (e) { cErr(e); }
+  }
+
+  // ---- рилсы
+  const reels = useMemo(() => [...reelsRaw].sort((a, b) => b.created - a.created), [reelsRaw]);
+  async function seedReels() {
+    const a = demoReels(productsRef.current).filter(r => !reelsRaw.some(x => x.id === r.id));
+    const b = writeBatch(db);
+    a.forEach(({ id, ...r }) => b.set(doc(db, 'reels', id), r));
+    try { await b.commit(); toast('Примеры добавлены'); } catch (e) { cErr(e); }
+  }
+  async function updateReel(id: string, title: string, pid: string) {
+    try { await updateDoc(doc(db, 'reels', id), { title, pid }); toast('Сохранено'); return true; } catch (e) { cErr(e); return false; }
+  }
+  async function deleteReel(r: Reel) {
+    const d = doc(db, 'reels', r.id);
+    try {
+      // части удаляем по номерам через REST: SDK не должен читать эти документы (см. reelbytes.ts)
+      if (r.parts) for (let i = 0; i < r.parts; i++) await deletePart(r.id, i);
+      if (r.path) await deleteObject(sref(storage, r.path)).catch(e => console.warn(e));
+      await deleteDoc(d); toast('Рилс удалён'); return true;
+    } catch (e) { cErr(e); return false; }
+  }
+  // Загрузка видео: сначала в Firebase Storage (нужен тариф Blaze), иначе частями в Firestore (до 40 МБ) — как на сайте
+  async function uploadReel(bytes: Uint8Array, type: string, ext: string, meta: { title: string; pid: string; poster: string; dur: number }, onp: (p: number) => void) {
+    const ref0 = doc(collection(db, 'reels')), id = ref0.id;
+    const data: any = { ...meta, created: Date.now(), type, size: bytes.length };
+    try {
+      if (bytes.length > 200 * 1048576) throw Object.assign(new Error('big'), { big: 1 });
+      const r = sref(storage, 'reels/' + id + ext);
+      await new Promise<void>((ok, no) => {
+        const task = uploadBytesResumable(r, bytes, { contentType: type, cacheControl: 'public,max-age=31536000' });
+        task.on('state_changed', s => onp(s.totalBytes ? s.bytesTransferred / s.totalBytes : 0), no, () => ok());
+      });
+      data.url = await getDownloadURL(r); data.path = r.fullPath;
+    } catch (e: any) {
+      if (e.big) throw e;
+      console.warn('storage → firestore', e);
+      if (bytes.length > 40 * 1048576) throw Object.assign(new Error('bigfs'), { bigfs: 1 });
+      const PART = 950000, n = Math.ceil(bytes.length / PART); onp(0);
+      for (let i = 0; i < n; i++) {
+        await writePart(id, i, bytes.subarray(i * PART, (i + 1) * PART));
+        onp((i + 1) / n);
+      }
+      data.parts = n;
+    }
+    await setDoc(ref0, data);
+    return id;
+  }
+  async function reelParts(r: Reel): Promise<Uint8Array[]> {
+    // через REST, по одной части: SDK Firestore в React Native падает на больших Bytes (см. reelbytes.ts)
+    const out: Uint8Array[] = [];
+    for (let i = 0; i < (r.parts || 0); i++) out.push(await readPart(r.id, i));
+    return out;
+  }
+  async function saveSettings(s: Settings) {
+    try { await setDoc(doc(db, 'meta', 'settings'), { ...s }); toast('Настройки сохранены'); } catch (e) { cErr(e); }
+  }
+  async function seedCloud() {
+    const b = writeBatch(db);
+    seedProducts().forEach(p => b.set(doc(collection(db, 'products')), clean(p)));
+    b.set(doc(db, 'meta', 'settings'), { ...settingsRef.current }, { merge: true });
+    try { await b.commit(); toast('Демо-товары загружены'); } catch (e) { cErr(e); }
+  }
+
+  return {
+    products, loaded, loadErr, settings, reels, sups, supOf,
+    saveSupplier, deleteSupplier, seedReels, updateReel, deleteReel, uploadReel, reelParts, orders, session, profile, owner, authReady, cart, favs, addrs, recent, cartCount, nNew,
+    f, setF, ck, setCk, fCount, toastMsg, toast, phoneAsk,
+    P, money, retail, unitFor, isNew, sold, promos, filtered, calc,
+    toggleFav, setCart, removeFromCart, addRecent, delRecent, clearRecent, addAddr,
+    login, register, ownerLogin, googleSignIn, finishPhone, cancelPhone, forgot, setRecoveryEmail, isGoogle, currentEmail, logout,
+    placeOrder, setStatus, saveProduct, deleteProduct, saveSettings, seedCloud,
+  };
+}
+
+export type Shop = ReturnType<typeof useShopState>;
+const Ctx = createContext<Shop | null>(null);
+export function ShopProvider({ children }: { children: React.ReactNode }) {
+  const s = useShopState();
+  return <Ctx.Provider value={s}>{children}</Ctx.Provider>;
+}
+export const useShop = () => useContext(Ctx)!;
