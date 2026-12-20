@@ -384,6 +384,10 @@ input[type=text],input[type=tel],input[type=password],input[type=number],input[t
 @keyframes hlSwing{0%{transform:rotate(0)}18%{transform:rotate(11deg)}40%{transform:rotate(-8deg)}60%{transform:rotate(5deg)}80%{transform:rotate(-2deg)}100%{transform:rotate(0)}}
 @keyframes hlBlink{0%{opacity:1}15%{opacity:.1}30%{opacity:1}45%{opacity:.1}60%,100%{opacity:1}}
 @media(prefers-reduced-motion:reduce){.hlogo .hl-lamp,.hlogo .hl-glow{animation:none!important}}
+
+/* шапка с логотипом на главной: желтоватая и полупрозрачная */
+.bar.hbar{margin:0 -20px;padding:6px 20px 6px;background:rgba(255,224,130,.38);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4)}
+.bar.hbar+.sbox{margin-top:10px}
 </style>
 </head>
 <body>
@@ -556,7 +560,7 @@ function home(){
  const sale=S.products.filter(p=>p.disc>0&&p.stock>0).sort((a,b)=>b.disc-a.disc).slice(0,4);
  const neu=S.products.filter(isNew).sort((a,b)=>b.created-a.created);
  const pop=[...S.products].sort((a,b)=>sold(b.id)-sold(a.id)||(b.stock>0)-(a.stock>0));
- return`<div class="bar"><div style="display:flex;gap:10px;align-items:center;min-width:0"><span class="hlogo" id="hlogo" role="img" aria-label="UiGo"><img src="icons/hl-text.png" alt=""><span class="hl-lamp"><img src="icons/hl-shade.png" alt=""><img class="hl-glow" src="icons/hl-glow.png" alt=""></span></span>${u?`<div class="hello"><small>Добрый день</small><b>${esc(u.name)}</b></div>`:''}</div></div>
+ return`<div class="bar hbar"><div style="display:flex;gap:10px;align-items:center;min-width:0"><span class="hlogo" id="hlogo" role="img" aria-label="UiGo"><img src="icons/hl-text.png" alt=""><span class="hl-lamp"><img src="icons/hl-shade.png" alt=""><img class="hl-glow" src="icons/hl-glow.png" alt=""></span></span>${u?`<div class="hello"><small>Добрый день</small><b>${esc(u.name)}</b></div>`:''}</div></div>
  <button class="sbox" data-go="search">${ic('search')}<span style="flex:1">Поиск товаров</span>${ic('filter')}</button>
  ${sale.length?`<div class="sec"><h2>Специальные предложения</h2><button class="more" data-list="sale">Все</button></div>
  <div class="banners" id="bans">${sale.map(p=>`<button class="ban" data-open="${p.id}"><div><b>${p.disc}%</b><h3>${esc(catOf(p.cat).n)}</h3><p>${esc(p.name)}</p><span class="shop">Смотреть</span></div>${src(p)?`<img src="${esc(src(p))}" alt="">`:glyph(p.cat)}</button>`).join('')}</div>
