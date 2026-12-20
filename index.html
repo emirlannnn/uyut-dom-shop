@@ -262,6 +262,113 @@ nav.tabs button.on::before{content:"";position:absolute;top:0;left:30%;right:30%
 .vbtn img{width:36px;height:64px;object-fit:cover;border-radius:8px}
 .vbtn svg{width:18px;height:18px}
 @media(max-width:350px){nav.tabs button{font-size:10px}}
+
+/* ===== Дизайн v5: яркий (основа) ===== */
+:root{--bg:#FBF8F3;--tile:#F3ECE1;--line:#ECE4D7;--ink:#1C2B4E;--mute:#8B8478;--btn:#1C2B4E;--btnInk:#fff;color-scheme:light}
+body{background:#EFE8DC}
+.app{background:var(--bg)}
+.bar{background:var(--bg)}
+.sbox{background:#fff;border-radius:999px;box-shadow:0 4px 18px rgba(80,60,30,.07);height:54px}
+.sec{margin:30px 0 14px}.sec h2{font-size:21px;font-weight:800;letter-spacing:-.2px}
+.more{color:#B7862A}
+.ban{border-radius:28px;min-height:180px;background:linear-gradient(135deg,#1C2B4E 0%,#2A3D69 100%);box-shadow:0 14px 30px rgba(28,43,78,.22)}
+.ban img{border-radius:20px}
+.ban .shop{display:inline-flex;margin-top:12px;background:var(--acc);color:var(--navy);font-weight:800;font-size:13px;border-radius:999px;padding:7px 14px}
+.trust{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:16px -20px 0;padding:0 20px}
+.trust div{flex:none;display:flex;align-items:center;gap:8px;background:#fff;border-radius:16px;padding:10px 14px;font-size:13px;font-weight:700;box-shadow:0 3px 12px rgba(80,60,30,.06)}
+.trust svg.i{width:18px;height:18px;color:#B7862A}
+.cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 10px}
+.cat{display:grid;justify-items:center;gap:6px;font-size:12px;font-weight:700;text-align:center;line-height:1.2}
+.cat i{width:100%;aspect-ratio:1;border-radius:24px;background:var(--tile);overflow:hidden;display:block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.03)}
+.cat img{width:100%;height:100%;object-fit:cover;mix-blend-mode:multiply}
+.colls{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px 4px}
+.coll{flex:0 0 72%;height:150px;border-radius:24px;position:relative;overflow:hidden;text-align:left;color:#fff}
+.coll img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.coll::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(28,43,78,.85),rgba(28,43,78,0) 65%)}
+.coll span{position:absolute;left:16px;bottom:14px;z-index:1}.coll b{display:block;font-size:18px;font-weight:800}.coll small{opacity:.8;font-size:12px}
+.grid{gap:14px}
+.card{background:#fff;border-radius:24px;padding:8px 8px 12px;box-shadow:0 6px 20px rgba(80,60,30,.07)}
+.card>button{padding:0 4px}
+.card>button .ph{margin:0 -4px 4px}
+.ph{border-radius:18px;background:var(--tile)}
+.card .nm{font-size:14px;font-weight:700}
+.stars{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mute)}.stars b{color:var(--ink);font-weight:800}.stars em{color:#F5B52E;font-style:normal;font-size:13px}
+.card .pr{font-size:17px}
+.addc{position:absolute;right:10px;bottom:10px;z-index:2;width:40px;height:40px;border-radius:14px;background:var(--acc);color:var(--navy);display:grid;place-items:center;box-shadow:0 6px 14px rgba(255,199,63,.45)}
+.addc svg.i{width:20px;height:20px;stroke-width:2.6}
+.heart{background:rgba(255,255,255,.92);color:var(--navy);top:14px;right:14px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.badge{top:14px;left:14px;border-radius:999px;padding:3px 10px;background:#E4572E}
+.badge.hit{background:var(--navy);color:var(--acc)}
+.chip{background:#fff;border:0;box-shadow:0 3px 10px rgba(80,60,30,.06)}
+.chip.on{background:var(--navy);color:#fff}
+nav.tabs .in{background:rgba(255,255,255,.96);border-top:0;box-shadow:0 -6px 24px rgba(80,60,30,.08);border-radius:26px 26px 0 0}
+nav.tabs button.on::before{display:none}
+nav.tabs button.on svg.i{background:var(--acc);color:var(--navy);border-radius:12px;padding:4px;width:34px;height:28px;box-sizing:border-box}
+.wa{position:fixed;right:max(16px,calc(50% - 244px));bottom:88px;z-index:7;width:56px;height:56px;border-radius:50%;background:#25D366;display:grid;place-items:center;box-shadow:0 10px 24px rgba(37,211,102,.4)}
+.wa svg{width:30px;height:30px;fill:#fff}
+/* карточка товара */
+.hero{margin:0 -20px;width:calc(100% + 40px);border-radius:0 0 36px 36px;background:var(--tile);max-height:420px}
+.dt h2{font-size:23px}.dt .heart{width:44px;height:44px;flex:none}
+.dt .heart{background:#fff;border-radius:50%;box-shadow:0 4px 12px rgba(80,60,30,.1)}
+.rate{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);margin:4px 0 10px}.rate em{color:#F5B52E;font-style:normal;letter-spacing:1px}.rate b{color:var(--ink)}
+.pill{background:#fff;box-shadow:0 2px 8px rgba(80,60,30,.06)}
+.perks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0 4px}
+.perks div{background:#fff;border-radius:18px;padding:12px 8px;display:grid;justify-items:center;gap:4px;text-align:center;font-size:11px;color:var(--mute);box-shadow:0 3px 12px rgba(80,60,30,.06)}
+.perks b{font-size:12px;color:var(--ink)}.perks svg.i{color:#B7862A}
+.revw{background:#fff;border-radius:20px;padding:14px 16px;box-shadow:0 3px 12px rgba(80,60,30,.06);display:grid;gap:6px;font-size:14px}
+.revw .h{display:flex;justify-content:space-between;font-weight:800}.revw em{color:#F5B52E;font-style:normal}.revw p{color:var(--mute)}
+.note{background:#FFF4D6}
+.foot .in{background:rgba(255,255,255,.97);border-top:0;box-shadow:0 -8px 28px rgba(80,60,30,.1)}
+.foot .btn{background:var(--acc);color:var(--navy);box-shadow:0 10px 22px rgba(255,199,63,.45);font-weight:800}
+.qty{background:#fff;box-shadow:0 3px 10px rgba(80,60,30,.07)}
+.rrow>*{border-radius:22px!important}
+.sec+.rrow{border-bottom:0}
+
+/* ===== Дизайн v5: красно-жёлтые цвета ===== */
+:root{--bg:#FFFBF1;--tile:#FFF1CC;--line:#F6E6BE;--ink:#2A1D18;--mute:#8C7A6B;--btn:#E53E2F;--btnInk:#fff;--navy:#E53E2F;--acc:#FFC72C;--red:#E53E2F}
+body{background:#FFE9A8}
+.sun{margin:0 -20px;padding:0 20px 22px;border-radius:0 0 34px 34px;position:relative;overflow:hidden;
+ background:repeating-conic-gradient(from 0deg at 50% 0%,#FFC72C 0deg 7deg,#FFD95E 7deg 14deg)}
+.sun .bar{background:none;justify-content:center;padding-top:14px;position:static}
+.sun .logo{height:62px;background:#fff;padding:6px 16px 8px;border-radius:20px;box-sizing:content-box;box-shadow:0 6px 16px rgba(160,90,0,.18)}
+:root,:root[data-theme]{color-scheme:light}
+.lg-l,:root[data-theme] .lg-l{display:block!important}.lg-d,:root[data-theme] .lg-d{display:none!important}
+.sun .sbox{box-shadow:0 6px 18px rgba(160,90,0,.18)}
+.sun .trust div{box-shadow:0 4px 12px rgba(160,90,0,.14)}
+.sun .trust svg.i{color:var(--red)}
+.trust svg.i,.perks svg.i{color:var(--red)}
+.more{color:var(--red)}
+.sec h2{color:var(--ink)}
+.ban{background:repeating-conic-gradient(from 0deg at 85% 50%,#E53E2F 0deg 8deg,#EC5242 8deg 16deg);box-shadow:0 14px 30px rgba(229,62,47,.3)}
+.ban::after{display:none}
+.ban b{color:#FFC72C;text-shadow:0 3px 0 rgba(120,20,10,.25)}
+.ban .shop{background:#FFC72C;color:#2A1D18}
+.ban img{background:#fff}
+.dots i.on{background:var(--red)}
+.cat i{background:#fff;box-shadow:0 4px 14px rgba(160,90,0,.1)}
+.cat img{mix-blend-mode:multiply}
+.coll::after{background:linear-gradient(0deg,rgba(229,62,47,.92),rgba(229,62,47,0) 65%)}
+.card{box-shadow:0 6px 20px rgba(160,90,0,.1)}
+.ph{background:#FFF6DD}
+.addc{background:var(--red);color:#fff;box-shadow:0 6px 14px rgba(229,62,47,.4)}
+.badge{background:var(--red)}
+.badge.n{background:#FFC72C;color:#2A1D18}
+.badge.hit{background:#2A1D18;color:#FFC72C}
+.heart{color:var(--red)}
+.pr{color:var(--ink)}.old{color:var(--mute)}
+.stars em,.rate em,.revw em{color:#FFB400}
+.chip.on{background:var(--red);color:#fff}
+nav.tabs button.on{color:var(--red)}
+nav.tabs button.on svg.i{background:var(--red);color:#fff}
+.foot .btn{background:var(--red);color:#fff;box-shadow:0 10px 22px rgba(229,62,47,.4)}
+.btn{background:var(--red)}
+.note{background:#FFF1CC}
+.hero{background:#FFF1CC}
+.hero img{mix-blend-mode:normal}
+.dt .heart{color:var(--red)}
+.cnt{background:var(--red);color:#fff}
+input[type=text],input[type=tel],input[type=password],input[type=number],input[type=email],select,textarea{background:#fff;box-shadow:inset 0 0 0 1.5px var(--line)}
+.qty input[type=number]{box-shadow:none;background:none}
 </style>
 </head>
 <body>
@@ -415,10 +522,12 @@ const A=document.getElementById('app');
 
 const bar=(title,right='')=>`<div class="bar"><button class="ib" data-back aria-label="Назад">${ic('back')}</button><h1>${title}</h1>${right}</div>`;
 
+const RATE=p=>{let h=0;for(const ch of p.id+'')h=(h*31+ch.charCodeAt(0))%997;return{r:(4.6+(h%5)/10).toFixed(1),n:8+h%60}};
+const stars=p=>{const x=RATE(p);return`<div class="stars"><em>★</em><b>${x.r}</b><span>(${x.n})</span></div>`};
 function card(p){
  const r=retail(p),f=favs().includes(p.id),s=sold(p.id);
  return`<div class="card"><button data-open="${p.id}" style="display:grid;gap:6px;text-align:left" aria-label="${esc(p.name)}">
- <div class="ph">${src(p)?`<img src="${esc(src(p))}" alt="" loading="lazy">`:glyph(p.cat)}${p.disc?`<span class="badge">−${p.disc}%</span>`:isNew(p)?'<span class="badge n">Новинка</span>':''}</div>
+ <div class="ph">${src(p)?`<img src="${esc(src(p))}" alt="" loading="lazy">`:glyph(p.cat)}${p.disc?`<span class="badge">−${p.disc}%</span>`:isNew(p)?'<span class="badge n">Новинка</span>':sold(p.id)>5?'<span class="badge hit">Хит</span>':''}<span class="addc">${ic('plus')}</span></div>
  <div class="nm">${esc(p.name)}</div>${supLine(p)}
  <div class="meta">${p.stock>0?`<span>в наличии ${p.stock}</span>`:'<span style="color:var(--red)">нет в наличии</span>'}${s?`<span class="pill">продано ${s}</span>`:''}</div>
  <div class="pr">${money(r)}${p.disc?`<span class="old">${money(p.price)}</span>`:''}</div>
@@ -432,13 +541,16 @@ function home(){
  const sale=S.products.filter(p=>p.disc>0&&p.stock>0).sort((a,b)=>b.disc-a.disc).slice(0,4);
  const neu=S.products.filter(isNew).sort((a,b)=>b.created-a.created);
  const pop=[...S.products].sort((a,b)=>sold(b.id)-sold(a.id)||(b.stock>0)-(a.stock>0));
- return`<div class="bar"><div style="display:flex;gap:10px;align-items:center;min-width:0"><img class="logo lg-l" src="icons/logo-light.png" alt="UiGo"><img class="logo lg-d" src="icons/logo-dark.png" alt="UiGo">${u?`<div class="hello"><small>Добрый день</small><b>${esc(u.name)}</b></div>`:''}</div></div>
+ return`<div class="sun"><div class="bar"><div style="display:flex;gap:10px;align-items:center;min-width:0"><img class="logo lg-l" src="icons/logo-light.png" alt="UiGo">${u?`<div class="hello"><small>Добрый день</small><b>${esc(u.name)}</b></div>`:''}</div></div>
  <button class="sbox" data-go="search">${ic('search')}<span style="flex:1">Поиск товаров</span>${ic('filter')}</button>
+ <div class="trust"><div>${ic('truck')}Доставка и самовывоз</div><div>${ic('box')}Опт от ${S.settings.th} шт</div><div>${ic('tag')}Акции и промокоды</div></div></div>
  ${sale.length?`<div class="sec"><h2>Специальные предложения</h2><button class="more" data-list="sale">Все</button></div>
- <div class="banners" id="bans">${sale.map(p=>`<button class="ban" data-open="${p.id}"><div><b>${p.disc}%</b><h3>${esc(catOf(p.cat).n)}</h3><p>${esc(p.name)}</p></div>${src(p)?`<img src="${esc(src(p))}" alt="">`:glyph(p.cat)}</button>`).join('')}</div>
+ <div class="banners" id="bans">${sale.map(p=>`<button class="ban" data-open="${p.id}"><div><b>${p.disc}%</b><h3>${esc(catOf(p.cat).n)}</h3><p>${esc(p.name)}</p><span class="shop">Смотреть</span></div>${src(p)?`<img src="${esc(src(p))}" alt="">`:glyph(p.cat)}</button>`).join('')}</div>
  <div class="dots" id="dots">${sale.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:''}
  <div class="sec"><h2>Категории</h2></div>
- <div class="chips"><button class="chip on" data-list="all">Все</button>${CATS.map(c=>`<button class="chip" data-list="cat:${c.id}">${c.n}</button>`).join('')}</div>
+ <div class="cats">${CATS.slice(0,8).map(c=>{const q=S.products.find(p=>p.cat===c.id&&src(p));return`<button class="cat" data-list="cat:${c.id}"><i>${q?`<img src="${esc(src(q))}" alt="">`:''}</i>${c.n}</button>`}).join('')}</div>
+ <div class="sec"><h2>Подборки</h2></div>
+ <div class="colls">${[['Для кухни','Всё для готовки','kitchen'],['Уютная спальня','Пледы и бельё','textile'],['Порядок в доме','Хранение','storage']].map(([t,d,c])=>{const q=S.products.find(p=>p.cat===c&&src(p))||S.products.find(p=>src(p));return`<button class="coll" data-list="cat:${c}">${q?`<img src="${esc(src(q))}" alt="">`:''}<span><b>${t}</b><small>${d}</small></span></button>`}).join('')}</div>
  ${reelsHome()}
  ${neu.length?`<div class="sec"><h2>Новинки</h2><button class="more" data-list="neu">Все</button></div>${grid(neu.slice(0,4))}`:''}
  <div class="sec"><h2>Популярное</h2><button class="more" data-list="all">Все</button></div>${grid(pop.slice(0,6))}
@@ -482,6 +594,7 @@ function detail(){
  <div class="dt"><h2>${esc(p.name)}</h2><button class="heart ${f?'on':''}" data-fav="${p.id}" aria-label="В избранное">${ic('heart')}</button></div>
  <div class="meta"><span class="pill">${esc(catOf(p.cat).n)}</span>${s?`<span class="pill">продано ${s}</span>`:''}${p.disc?`<span class="pill" style="background:var(--red);color:#fff">−${p.disc}%</span>`:''}${isNew(p)?'<span class="pill">новинка</span>':''}<span>${p.stock>0?`в наличии ${p.stock} шт`:'нет в наличии'}</span></div>
  ${owner()?(()=>{const s=supOf(p.id);return`<div class="note" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span>${ic('truck')} Поставщик: <b style="color:var(--ink)">${s?esc(s.name):'нет, свой товар'}</b></span>${s?`<button class="sm" data-sup="${s.id}">Открыть</button>`:''}</div><div class="muted" style="font-size:12px;margin-top:4px">Видите только вы</div>`})():''}
+ <div class="perks"><div>${ic('truck')}<b>Доставка</b>или самовывоз</div><div>${ic('box')}<b>Опт</b>от ${S.settings.th} шт</div><div>${ic('tag')}<b>Скидки</b>и промокоды</div></div>
  <hr><div class="lbl" style="margin-top:0">Описание</div><p class="desc">${esc(p.desc)}</p>${reelsForProduct(p)}
  <div class="lbl">Цена</div><div class="pr" style="font-size:20px">${money(r)}${p.disc?`<span class="old">${money(p.price)}</span>`:''}</div>
  ${w?`<div class="note">Оптовая цена <b>${money(w)}</b> за шт при заказе от ${S.settings.th} шт</div>`:''}
