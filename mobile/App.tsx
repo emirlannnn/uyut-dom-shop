@@ -8,7 +8,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold } from '@expo-google-fonts/manrope';
 import { ShopProvider, useShop } from './src/store';
-import { ACC, F, NAVY, useTheme } from './src/theme';
+import { F, RED, SHADOW, useTheme } from './src/theme';
 import { Icon, Toast } from './src/components/ui';
 import { Splash } from './src/components/Splash';
 import { Home, List, Search, ProductScreen, Favs } from './src/screens/Catalog';
@@ -36,17 +36,16 @@ function Tabs({ navigation }: any) {
     navigation.navigate('Tabs', { screen: role === 'owner' ? 'Adm' : 'Home' });
   }, [role]);
   const icon = (n: string) => ({ color, focused }: { color: string; focused: boolean }) => (
-    <View style={{ alignItems: 'center' }}>
-      {focused && <View style={{ position: 'absolute', top: -8, width: 24, height: 3, borderRadius: 2, backgroundColor: ACC }} />}
-      <Icon n={n} color={color} sw={focused ? 2.4 : 1.8} />
+    <View style={{ width: 38, height: 28, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? RED : 'transparent' }}>
+      <Icon n={n} size={20} color={focused ? '#fff' : color} sw={focused ? 2.2 : 1.8} />
     </View>
   );
-  const badge = { backgroundColor: ACC, color: NAVY, fontFamily: F.b, fontSize: 10 };
+  const badge = { backgroundColor: RED, color: '#fff', fontFamily: F.b, fontSize: 10 };
   return (
     <Tab.Navigator key={s.owner ? 'owner' : 'buyer'} screenOptions={{
       headerShown: false,
       tabBarActiveTintColor: t.btn, tabBarInactiveTintColor: t.mute,
-      tabBarStyle: { backgroundColor: t.bg, borderTopColor: t.line, minHeight: 64 },
+      tabBarStyle: { backgroundColor: 'rgba(255,255,255,.96)', borderTopWidth: 0, borderTopLeftRadius: 26, borderTopRightRadius: 26, minHeight: 64, ...SHADOW, shadowOpacity: 0.08, shadowOffset: { width: 0, height: -6 } },
       tabBarLabelStyle: { fontFamily: F.sb, fontSize: 11 },
       tabBarBadgeStyle: badge,
     }}>
@@ -101,7 +100,7 @@ export default function App() {
     <SafeAreaProvider>
       <ShopProvider>
         <View style={{ flex: 1, backgroundColor: t.bg }}>
-          <StatusBar style={intro ? 'light' : 'auto'} />
+          <StatusBar style={intro ? 'light' : 'dark'} />
           <Root />
           <PhoneSheet />
           <Toast />

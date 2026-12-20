@@ -6,7 +6,7 @@ import {
 import { SvgXml } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { ACC, F, NAVY, RED, useTheme } from '../theme';
+import { ACC, F, NAVY, RED, SHADOW, useTheme } from '../theme';
 import { PH, type Product } from '../data';
 import { useShop } from '../store';
 
@@ -102,12 +102,12 @@ export function IconBtn({ n, onPress, label, bg, color, size = 44, badge }: { n:
   );
 }
 export function Badge({ n }: { n: number }) {
-  return <View style={{ position: 'absolute', top: 2, right: 0, backgroundColor: ACC, borderRadius: 999, paddingHorizontal: 5, minWidth: 16, alignItems: 'center' }}><T b size={10} color={NAVY}>{n}</T></View>;
+  return <View style={{ position: 'absolute', top: 2, right: 0, backgroundColor: RED, borderRadius: 999, paddingHorizontal: 5, minWidth: 16, alignItems: 'center' }}><T b size={10} color="#fff">{n}</T></View>;
 }
 export function Chip({ title, on, onPress }: { title: string; on?: boolean; onPress?: () => void }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} style={{ borderWidth: 2, borderColor: on ? t.chipOn : t.line, backgroundColor: on ? t.chipOn : t.tile, borderRadius: 999, paddingHorizontal: 16, minHeight: 38, justifyContent: 'center' }}>
+    <Pressable onPress={onPress} style={{ backgroundColor: on ? t.chipOn : t.card, borderRadius: 999, paddingHorizontal: 16, minHeight: 38, justifyContent: 'center', ...SHADOW, shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 1 }}>
       <T b size={14} color={on ? t.chipOnInk : t.ink}>{title}</T>
     </Pressable>
   );
@@ -135,7 +135,7 @@ export function Foot({ children }: { children: React.ReactNode }) {
   const t = useTheme();
   const ins = useSafeAreaInsets();
   return (
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.bg, borderTopWidth: 1, borderColor: t.line, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14 + ins.bottom, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(255,255,255,.97)', ...SHADOW, shadowOpacity: 0.1, shadowOffset: { width: 0, height: -8 }, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14 + ins.bottom, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
       {children}
     </View>
   );
@@ -152,9 +152,9 @@ export function Bar({ title, right, noBack }: { title?: string; right?: React.Re
 }
 export function Sec({ title, more, onMore }: { title: string; more?: string; onMore?: () => void }) {
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 24, marginBottom: 12 }}>
-      <T b size={18}>{title}</T>
-      {more && <Pressable onPress={onMore} hitSlop={8} style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 4 }}><T b size={14}>{more}</T></Pressable>}
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 26, marginBottom: 12 }}>
+      <T xb size={20}>{title}</T>
+      {more && <Pressable onPress={onMore} hitSlop={8} style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 4 }}><T b size={14} color={RED}>{more}</T></Pressable>}
     </View>
   );
 }
@@ -186,7 +186,7 @@ export function Field({ label, style, ...p }: TextInputProps & { label?: string;
     <View style={[{ gap: 6 }, style]}>
       {label && <T m size={14}>{label}</T>}
       <TextInput placeholderTextColor={t.mute} {...p}
-        style={{ minHeight: p.multiline ? 96 : 52, borderRadius: 14, backgroundColor: t.tile, paddingHorizontal: 16, paddingVertical: p.multiline ? 14 : 0, fontSize: 16, color: t.ink, fontFamily: F.r, textAlignVertical: p.multiline ? 'top' : 'center' }} />
+        style={{ minHeight: p.multiline ? 96 : 52, borderRadius: 14, backgroundColor: t.card, borderWidth: 1.5, borderColor: t.line, paddingHorizontal: 16, paddingVertical: p.multiline ? 14 : 0, fontSize: 16, color: t.ink, fontFamily: F.r, textAlignVertical: p.multiline ? 'top' : 'center' }} />
     </View>
   );
 }
@@ -228,9 +228,7 @@ export function OptRow({ icon, title, sub, right, radio, onPress }: { icon: stri
     </Pressable>
   );
 }
-export const card = (t: ReturnType<typeof useTheme>): ViewStyle => (t.dark
-  ? { backgroundColor: t.tile, borderRadius: 20 }
-  : { backgroundColor: t.bg, borderRadius: 20, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 2 }, elevation: 2 });
+export const card = (t: ReturnType<typeof useTheme>): ViewStyle => ({ backgroundColor: t.card, borderRadius: 22, ...SHADOW, shadowOpacity: 0.07 });
 
 // ---- количество
 export function Qty({ value, onChange, small }: { value: number; onChange: (n: number) => void; small?: boolean }) {
@@ -291,7 +289,7 @@ export function Toast() {
 // ---- логотип
 export function Logo({ h = 46 }: { h?: number }) {
   const t = useTheme();
-  return <Image source={t.dark ? require('../../assets/icons/logo-dark.png') : require('../../assets/icons/logo-light.png')} style={{ height: h, width: h * 240 / 161 }} accessibilityLabel="UiGo" />;
+  return <Image source={require('../../assets/icons/logo-light.png')} style={{ height: h, width: h * 240 / 161 }} accessibilityLabel="UiGo" />;
 }
 
 // Поставщик товара — показывается только владельцу

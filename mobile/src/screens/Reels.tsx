@@ -9,7 +9,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as VideoThumbnails from 'expo-video-thumbnails';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { File, Paths } from 'expo-file-system';
-import { ACC, NAVY, useTheme } from '../theme';
+import { ACC, INK, NAVY, useTheme } from '../theme';
 import { abs, type Product, type Reel } from '../data';
 import { useShop } from '../store';
 import { Btn, Empty, Field, Glyph, Icon, imgSource, T, Sheet } from '../components/ui';
@@ -83,17 +83,17 @@ function ReelItem({ r, h, active, near, sound, setSound, onEdit }: {
         {!!r.title && <T b size={17} color="#fff" style={{ textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 6 }}>{r.title}</T>}
         {p && (
           <Pressable onPress={() => nav.navigate('Product', { id: p.id })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(255,255,255,.94)', borderRadius: 16, padding: 8 }}>
-            <View style={{ width: 48, height: 48, borderRadius: 10, overflow: 'hidden', backgroundColor: '#f1f3f8', alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 48, height: 48, borderRadius: 10, overflow: 'hidden', backgroundColor: '#FFF6DD', alignItems: 'center', justifyContent: 'center' }}>
               {pSrc ? <Image source={pSrc} style={{ width: '100%', height: '100%' }} /> : <Glyph cat={p.cat} size={30} />}
             </View>
             <View style={{ flex: 1 }}>
-              <T b size={13} color={NAVY} numberOfLines={1}>{p.name}</T>
+              <T b size={13} color={INK} numberOfLines={1}>{p.name}</T>
               <View style={{ flexDirection: 'row', gap: 6, alignItems: 'baseline' }}>
-                <T xb size={14} color={NAVY}>{s.money(s.retail(p))}</T>
+                <T xb size={14} color={INK}>{s.money(s.retail(p))}</T>
                 {!!p.disc && <T size={12} color="#6e7891" style={{ textDecorationLine: 'line-through' }}>{s.money(p.price)}</T>}
               </View>
             </View>
-            <View style={{ backgroundColor: ACC, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 }}><T b size={13} color={NAVY}>Купить</T></View>
+            <View style={{ backgroundColor: ACC, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 }}><T b size={13} color={INK}>Купить</T></View>
           </Pressable>
         )}
       </View>
@@ -140,7 +140,7 @@ export function Reels({ route, navigation }: any) {
     <View style={{ position: 'absolute', left: 0, right: 0, top: 0, paddingTop: ins.top + 6, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }} pointerEvents="box-none">
       <T xb size={22} color={a.length ? '#fff' : t.ink} style={a.length ? { textShadowColor: 'rgba(0,0,0,.5)', textShadowRadius: 6 } : undefined}>Рилсы</T>
       {s.owner && <Pressable onPress={() => setForm('new')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: ACC, borderRadius: 999, paddingHorizontal: 14, minHeight: 38 }}>
-        <Icon n="plus" size={18} color={NAVY} /><T b size={14} color={NAVY}>Загрузить</T>
+        <Icon n="plus" size={18} color={INK} /><T b size={14} color={INK}>Загрузить</T>
       </Pressable>}
     </View>
   );

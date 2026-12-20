@@ -6,8 +6,8 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "automatic",
-    "backgroundColor": "#1C2B4E",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#E53E2F",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "kg.uigo.shop"
@@ -15,7 +15,7 @@
     "android": {
       "package": "kg.uigo.shop",
       "adaptiveIcon": {
-        "backgroundColor": "#1C2B4E",
+        "backgroundColor": "#E53E2F",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -33,13 +33,13 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#1C2B4E"
+          "backgroundColor": "#E53E2F"
         }
       ],
       [
         "expo-notifications",
         {
-          "color": "#1C2B4E"
+          "color": "#E53E2F"
         }
       ],
       [

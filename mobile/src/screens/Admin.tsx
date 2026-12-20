@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { F, RED, WARN, useTheme } from '../theme';
+import { ACC, F, NAVY, RED, WARN, useTheme } from '../theme';
 import { CATS, STAT, initials, plural, type Order, type Product, type Settings, type Status, type Supplier } from '../data';
 import { useShop } from '../store';
 import { daysAgo, fmtPh, normPh } from '../util';
@@ -250,7 +250,7 @@ function Suppliers({ onEditProduct }: { onEditProduct: (p: Product) => void }) {
   );
 }
 function Av({ name }: { name: string }) {
-  return <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#1C2B4E', alignItems: 'center', justifyContent: 'center' }}><T xb size={16} color="#FFC73F">{initials(name)}</T></View>;
+  return <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: NAVY, alignItems: 'center', justifyContent: 'center' }}><T xb size={16} color={ACC}>{initials(name)}</T></View>;
 }
 function SupInfo({ x, onEdit, onEditProduct, onClose }: { x: Supplier; onEdit: () => void; onEditProduct: (p: Product) => void; onClose: () => void }) {
   const s = useShop();
