@@ -90,21 +90,23 @@ function Root() {
 export default function App() {
   const [fonts] = useFonts({ Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold });
   const [intro, setIntro] = useState(true);
+  // Витрину монтируем чуть позже, когда заставка уже пошла: в Expo Go первая отрисовка тяжёлая,
+  // и анимация заставки не успевала стартовать — было видно только конец.
+  const [main, setMain] = useState(false);
   const t = useTheme();
   const [fontWait, setFontWait] = useState(true);
   useEffect(() => { const x = setTimeout(() => setFontWait(false), 2500); return () => clearTimeout(x); }, []);
   const ready = fonts || !fontWait;
-  useEffect(() => { if (ready) SplashScreen.hideAsync().catch(() => {}); }, [ready]);
   if (!ready) return null;
   return (
     <SafeAreaProvider>
       <ShopProvider>
         <View style={{ flex: 1, backgroundColor: t.bg }}>
           <StatusBar style={intro ? 'light' : 'dark'} />
-          <Root />
-          <PhoneSheet />
+          {main && <Root />}
+          {main && <PhoneSheet />}
           <Toast />
-          {intro && <Splash onDone={() => setIntro(false)} />}
+          {intro && <Splash onStart={() => setTimeout(() => setMain(true), 700)} onDone={() => { setMain(true); setIntro(false); }} />}
         </View>
       </ShopProvider>
     </SafeAreaProvider>

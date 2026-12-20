@@ -1,6 +1,7 @@
 // Заставка UiGo: лампа опускается и качается, свет мигает, луч и буквы проявляются (~3.7 с).
 // Та же картинка, что в веб-версии (SVG), анимация — через Animated. Цвета — дизайн v5: красный фон, тёплый свет.
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import * as SplashScreen from 'expo-splash-screen';
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +10,7 @@ import { F } from '../theme';
 const VB = '140 -40 800 820';
 const VW = 800, VH = 820, OX = 140, OY = -40;
 
-export function Splash({ onDone }: { onDone: () => void }) {
+export function Splash({ onDone, onStart }: { onDone: () => void; onStart?: () => void }) {
   const { width } = useWindowDimensions();
   const ins = useSafeAreaInsets();
   const W = Math.min(width * 0.88, 440), H = W * VH / VW, k = W / VW;
@@ -27,10 +28,14 @@ export function Splash({ onDone }: { onDone: () => void }) {
     Animated.timing(out, { toValue: 1, duration: 600, useNativeDriver: true }).start(() => onDone());
   };
 
+  const [laid, setLaid] = useState(false);
+  // Старт — только когда заставка уже нарисована: прячем системную заставку и через кадр запускаем анимацию.
   useEffect(() => {
-    let tm: any;
-    AccessibilityInfo.isReduceMotionEnabled().then(reduce => {
-      if (reduce) { drop.setValue(1); light.setValue(1); letters.forEach(l => l.setValue(1)); tm = setTimeout(finish, 1200); return; }
+    if (!laid) return;
+    let tm: any, alive = true;
+    SplashScreen.hideAsync().catch(() => {});
+    const raf = requestAnimationFrame(() => alive && AccessibilityInfo.isReduceMotionEnabled().then(reduce => {
+      if (reduce) { drop.setValue(1); light.setValue(1); letters.forEach(l => l.setValue(1)); tm = setTimeout(finish, 1200); onStart && onStart(); return; }
       const step = (v: number, d: number) => Animated.timing(light, { toValue: v, duration: 0, delay: d, useNativeDriver: true });
       Animated.parallel([
         Animated.timing(drop, { toValue: 1, duration: 900, easing: Easing.bezier(0.2, 0.9, 0.3, 1.15), useNativeDriver: true }),
@@ -42,10 +47,11 @@ export function Splash({ onDone }: { onDone: () => void }) {
         ...letters.map((l, i) => Animated.timing(l, { toValue: 1, duration: 700, delay: 1550 + i * 100, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true })),
       ]).start();
       tm = setTimeout(finish, 3700);
-    });
-    const safety = setTimeout(finish, 6000);
-    return () => { clearTimeout(tm); clearTimeout(safety); };
-  }, []);
+      onStart && onStart();
+    }));
+    const safety = setTimeout(finish, 8000);
+    return () => { alive = false; cancelAnimationFrame(raf); clearTimeout(tm); clearTimeout(safety); };
+  }, [laid]);
 
   // точка подвеса лампы и центр лампочки в пикселях экрана
   const pivot = { x: (436 - OX) * k, y: (-60 - OY) * k };
@@ -56,7 +62,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
   const LETTERS: [string, number][] = [['U', 188], ['ı', 398], ['G', 486], ['o', 702]];
 
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, { zIndex: 100, backgroundColor: '#E53E2F', alignItems: 'center', justifyContent: 'center', opacity: out.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ scale: out.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }] }]}>
+    <Animated.View onLayout={() => setLaid(true)} style={[StyleSheet.absoluteFill, { zIndex: 100, backgroundColor: '#E53E2F', alignItems: 'center', justifyContent: 'center', opacity: out.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ scale: out.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }] }]}>
       {/* фон как на сайте: radial-gradient(120% 80% at 50% 40%, #F0584A, #E53E2F 55%, #C42F21) */}
       <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
         <Defs>
