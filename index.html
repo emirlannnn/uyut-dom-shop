@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UiGo — магазин</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#1C2B4E">
+<meta name="theme-color" content="#E53E2F">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -189,7 +189,7 @@ nav.tabs button.on::before{content:"";position:absolute;top:0;left:30%;right:30%
 .foot .btn{white-space:nowrap;padding:0 16px}
 .toast{bottom:auto;top:calc(12px + env(safe-area-inset-top))}
 /* заставка: логотип UiGo, нарисованный кодом */
-#splash{position:fixed;inset:0;z-index:100;background:radial-gradient(120% 80% at 50% 40%,#22345e 0%,#1C2B4E 55%,#16223f 100%);display:grid;place-items:center;transition:opacity .6s ease,transform .6s ease;overflow:hidden}
+#splash{position:fixed;inset:0;z-index:100;background:radial-gradient(120% 80% at 50% 40%,#F0584A 0%,#E53E2F 55%,#C42F21 100%);display:grid;place-items:center;transition:opacity .6s ease,transform .6s ease;overflow:hidden}
 #splash svg{width:min(88vw,440px);height:auto;overflow:visible}
 #splash.out{opacity:0;transform:scale(1.08);pointer-events:none}
 #splash button{position:absolute;right:16px;top:calc(14px + env(safe-area-inset-top));color:rgba(255,255,255,.65);font:600 14px Manrope,system-ui,sans-serif;padding:8px 12px;background:none;border:0}
@@ -208,7 +208,7 @@ nav.tabs button.on::before{content:"";position:absolute;top:0;left:30%;right:30%
 @keyframes spDrop{from{transform:translateY(-520px)}to{transform:translateY(0)}}
 @keyframes spSwing{0%{transform:rotate(0)}15%{transform:rotate(5deg)}35%{transform:rotate(-3.5deg)}55%{transform:rotate(2deg)}75%{transform:rotate(-1deg)}100%{transform:rotate(0)}}
 @keyframes spConeSw{0%{transform:rotate(0)}15%{transform:rotate(5deg)}35%{transform:rotate(-3.5deg)}55%{transform:rotate(2deg)}75%{transform:rotate(-1deg)}100%{transform:rotate(0)}}
-@keyframes spBulb{0%{fill:#FFF3CF}12%{fill:#5d6990}22%{fill:#FFF3CF}30%{fill:#5d6990}40%,100%{fill:#FFF3CF}}
+@keyframes spBulb{0%{fill:#FFF3CF}12%{fill:#9E2A1E}22%{fill:#FFF3CF}30%{fill:#9E2A1E}40%,100%{fill:#FFF3CF}}
 @keyframes spOn{0%{opacity:1}12%{opacity:0}22%{opacity:.8}30%{opacity:0}40%,100%{opacity:1}}
 @keyframes spCone{0%{opacity:.9}12%{opacity:0}22%{opacity:.7}30%{opacity:0}40%,100%{opacity:1}}
 @keyframes spPulse{50%{opacity:.75}}
@@ -378,7 +378,7 @@ input[type=text],input[type=tel],input[type=password],input[type=number],input[t
 <div id="splash" aria-hidden="true">
 <svg id="splsvg" viewBox="140 -40 800 820" role="img" aria-label="UiGo">
 <defs>
- <linearGradient id="spConeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9DB0F0" stop-opacity=".55"/><stop offset=".55" stop-color="#6F86D6" stop-opacity=".2"/><stop offset="1" stop-color="#6F86D6" stop-opacity="0"/></linearGradient>
+ <linearGradient id="spConeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF3CF" stop-opacity=".6"/><stop offset=".55" stop-color="#FFE7A3" stop-opacity=".22"/><stop offset="1" stop-color="#FFE7A3" stop-opacity="0"/></linearGradient>
  <radialGradient id="spGlow"><stop offset="0" stop-color="#FFE7A3" stop-opacity=".9"/><stop offset=".4" stop-color="#FFC73F" stop-opacity=".35"/><stop offset="1" stop-color="#FFC73F" stop-opacity="0"/></radialGradient>
  <clipPath id="spClip"><path d="M406 432 L466 432 L660 760 L212 760 Z"/></clipPath>
 </defs>
@@ -390,7 +390,7 @@ input[type=text],input[type=tel],input[type=password],input[type=number],input[t
 <g id="spLamp">
  <line x1="436" y1="-60" x2="436" y2="330" stroke="#FFC73F" stroke-width="12"/>
  <circle id="spHalo" cx="436" cy="440" r="120" fill="url(#spGlow)"/>
- <circle id="spBulb" cx="436" cy="432" r="30" fill="#5d6990"/>
+ <circle id="spBulb" cx="436" cy="432" r="30" fill="#9E2A1E"/>
  <path d="M352 432 A84 108 0 0 1 520 432 Z" fill="#FFC73F"/>
 </g>
 </svg>
