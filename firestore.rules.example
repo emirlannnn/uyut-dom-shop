@@ -63,6 +63,23 @@ service cloud.firestore {
       allow read, write: if isOwner();
     }
 
+    // Отзывы: читают все. Покупатель пишет один отзыв на товар (id = товар_uid)
+    // и только если у него есть доставленный заказ (oid). Удаляет автор или владелец.
+    match /reviews/{id} {
+      function okReview(d) {
+        return d.uid == request.auth.uid && id == d.pid + '_' + request.auth.uid
+          && d.stars is int && d.stars >= 1 && d.stars <= 5
+          && d.text is string && d.text.size() <= 1000
+          && d.name is string && d.name.size() <= 40
+          && d.oid is string && exists(/databases/$(database)/documents/orders/$(d.oid))
+          && get(/databases/$(database)/documents/orders/$(d.oid)).data.uid == request.auth.uid
+          && get(/databases/$(database)/documents/orders/$(d.oid)).data.status == 'done';
+      }
+      allow read: if true;
+      allow create, update: if signedIn() && okReview(request.resource.data);
+      allow delete: if isOwner() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+
     // Связка «телефон → email для входа» (нужна для «Забыли пароль?»).
     // Документ по номеру можно прочитать, но не получить список всех.
     match /logins/{phone} {
