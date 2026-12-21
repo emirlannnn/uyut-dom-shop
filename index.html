@@ -68,7 +68,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .rrow button.t{flex:1;text-align:left;min-height:46px}
 .empty{text-align:center;padding:40px 16px;color:var(--mute);display:grid;justify-items:center;gap:10px}
 .empty h3{color:var(--ink);font-size:20px}
-.empty svg{width:140px;height:140px}
+.empty svg{width:140px;height:140px}.empty svg.i72{width:72px;height:72px}
 /* detail */
 .hero{margin:0 -20px;background:var(--tile);aspect-ratio:1;max-height:440px;width:calc(100% + 40px);display:grid;place-items:center;overflow:hidden}
 .hero img{width:100%;height:100%;object-fit:cover;mix-blend-mode:multiply}.hero svg.g{width:40%;height:40%;filter:grayscale(1);opacity:.5}
@@ -281,6 +281,9 @@ body{background:#EFE8DC}
 .cat{display:grid;justify-items:center;gap:6px;font-size:12px;font-weight:700;text-align:center;line-height:1.2}
 .cat i{width:100%;aspect-ratio:1;border-radius:24px;background:var(--tile);overflow:hidden;display:block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.03)}
 .cat img{width:100%;height:100%;object-fit:cover;mix-blend-mode:multiply}
+.cat i svg.g{width:56%;height:56%;margin:22%;display:block}
+.coll svg.g{position:absolute;right:14px;top:10px;width:84px;height:84px;opacity:.95}
+.coll{background:#fff}
 .colls{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px 4px}
 .coll{flex:0 0 72%;height:150px;border-radius:24px;position:relative;overflow:hidden;text-align:left;color:#fff}
 .coll img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -518,7 +521,7 @@ const DISTR=['Ленинский','Октябрьский','Первомайск
 const STREETS=['пр. Чуй','пр. Манаса','пр. Жибек Жолу','пр. Чынгыза Айтматова','пр. Дэн Сяопина','пр. Юнусалиева','бул. Эркиндик','бул. Молодой Гвардии','Южная магистраль','ул. Абая','ул. Абдрахманова','ул. Абдымомунова','ул. Айни','ул. Ахунбаева','ул. Алма-Атинская','ул. Анкара','ул. Ауэзова','ул. Байтик Баатыра','ул. Бакаева','ул. Баялинова','ул. Бейшеналиевой','ул. Белинская','ул. Боконбаева','ул. Валиханова','ул. Ватутина','ул. Гагарина','ул. Гоголя','ул. Горького','ул. Гражданская','ул. Жукеева-Пудовкина','ул. Жумабека','ул. Ибраимова','ул. Интергельпо','ул. Исанова','ул. Калыка Акиева','ул. Карасаева','ул. Киевская','ул. Кулатова','ул. Кулиева','ул. Курманжан Датка','ул. Ленинградская','ул. Лермонтова','ул. Логвиненко','ул. Льва Толстого','ул. Малдыбаева','ул. Масалиева','ул. Матыева','ул. Медерова','ул. Мичурина','ул. Московская','ул. Огонбаева','ул. Орозбекова','ул. Осмонкула','ул. Панфилова','ул. Профсоюзная','ул. Пушкина','ул. Раззакова','ул. Садырбаева','ул. Скрябина','ул. Суеркулова','ул. Суюмбаева','ул. Табышалиева','ул. Тимирязева','ул. Тоголок Молдо','ул. Токомбаева','ул. Токтогула','ул. Токтоналиева','ул. Турусбекова','ул. Тыныстанова','ул. Уметалиева','ул. Усенбаева','ул. Фрунзе','ул. Чокморова','ул. Шабдан Баатыра','ул. Шевченко','ул. Шопокова','ул. Элебаева','мкр. Асанбай','мкр. Аламедин-1','мкр. Восток-5','мкр. Джал','мкр. Джал-23','мкр. Джал-29','мкр. Джал-30','мкр. Верхний Джал','мкр. Средний Джал','мкр. Нижний Джал','мкр. Кок-Жар','мкр. Магистраль','мкр. Тунгуч','мкр. Улан','мкр. Улан-2','мкр. Учкун','мкр. Юг-2','мкр. Пишпек','мкр. 3','мкр. 4','мкр. 5','мкр. 6','мкр. 7','мкр. 8','мкр. 9','мкр. 10','мкр. 11','мкр. 12','ж/м Ак-Орго','ж/м Ак-Ордо','ж/м Ала-Тоо','ж/м Арча-Бешик','ж/м Бакай-Ата','ж/м Дордой','ж/м Калыс-Ордо','ж/м Кара-Жыгач','ж/м Келечек','ж/м Колмо','ж/м Кызыл-Аскер','ж/м Рухий Мурас'];
 const stBase=x=>x.toLowerCase().replace(/^(ул|пр|мкр|бул|ж\/м)\.?\s*/,'');
 const stFind=q=>{q=stBase(q.trim());if(!q)return[];const sc=x=>{const b=stBase(x);return b.startsWith(q)?0:b.split(/[\s-]+/).some(w=>w.startsWith(q))?1:b.includes(q)?2:9};return STREETS.map(x=>[sc(x),x]).filter(a=>a[0]<9).sort((a,b)=>a[0]-b[0]).slice(0,8).map(a=>a[1])};
-const cartCount=()=>Object.keys(cart()).filter(P).reduce((a,k)=>a+cart()[k],0);
+const cartCount=()=>Object.keys(cart()).filter(P).reduce((a,k)=>a+Math.min(cart()[k],Math.max(0,P(k).stock)),0);
 const sold=id=>S.orders.filter(o=>o.status!=='cancel').reduce((a,o)=>a+o.items.filter(i=>i.pid===id).reduce((x,i)=>x+i.qty,0),0);
 const promos=()=>String(S.settings.promos||'').split('\n').map(l=>l.trim().match(/^(\S+)\s+(\d+)\s*(.*)$/)).filter(Boolean).map(m=>({code:m[1].toUpperCase(),pct:Math.min(90,+m[2]),d:m[3]||''}));
 const img=(p,cls='ph')=>`<div class="${cls}">${src(p)?`<img src="${esc(src(p))}" alt="" loading="lazy">`:glyph(p.cat)}</div>`;
@@ -566,13 +569,12 @@ function home(){
  <div class="banners" id="bans">${sale.map(p=>`<button class="ban" data-open="${p.id}"><div><b>${p.disc}%</b><h3>${esc(catOf(p.cat).n)}</h3><p>${esc(p.name)}</p><span class="shop">Смотреть</span></div>${src(p)?`<img src="${esc(src(p))}" alt="">`:glyph(p.cat)}</button>`).join('')}</div>
  <div class="dots" id="dots">${sale.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:''}
  <div class="sec"><h2>Категории</h2></div>
- <div class="cats">${CATS.slice(0,8).map(c=>{const q=S.products.find(p=>p.cat===c.id&&src(p));return`<button class="cat" data-list="cat:${c.id}"><i>${q?`<img src="${esc(src(q))}" alt="">`:''}</i>${c.n}</button>`}).join('')}</div>
+ <div class="cats">${CATS.slice(0,8).map(c=>{const q=S.products.find(p=>p.cat===c.id&&src(p));return`<button class="cat" data-list="cat:${c.id}"><i>${q?`<img src="${esc(src(q))}" alt="">`:glyph(c.id)}</i>${c.n}</button>`}).join('')}</div>
  <div class="sec"><h2>Подборки</h2></div>
- <div class="colls">${[['Для кухни','Всё для готовки','kitchen'],['Уютная спальня','Пледы и бельё','textile'],['Порядок в доме','Хранение','storage']].map(([t,d,c])=>{const q=S.products.find(p=>p.cat===c&&src(p))||S.products.find(p=>src(p));return`<button class="coll" data-list="cat:${c}">${q?`<img src="${esc(src(q))}" alt="">`:''}<span><b>${t}</b><small>${d}</small></span></button>`}).join('')}</div>
+ <div class="colls">${[['Для кухни','Всё для готовки','kitchen'],['Уютная спальня','Пледы и бельё','textile'],['Порядок в доме','Хранение','storage']].map(([t,d,c])=>{const q=S.products.find(p=>p.cat===c&&src(p))||S.products.find(p=>src(p));return`<button class="coll" data-list="cat:${c}">${q?`<img src="${esc(src(q))}" alt="">`:glyph(c)}<span><b>${t}</b><small>${d}</small></span></button>`}).join('')}</div>
  ${reelsHome()}
  ${neu.length?`<div class="sec"><h2>Новинки</h2><button class="more" data-list="neu">Все</button></div>${grid(neu.slice(0,4))}`:''}
- <div class="sec"><h2>Популярное</h2><button class="more" data-list="all">Все</button></div>${grid(pop.slice(0,6))}
- <p class="muted" style="margin-top:28px">Фото товаров — примеры, созданные ИИ. Владелец может заменить их своими.</p>`;
+ ${pop.length?`<div class="sec"><h2>Популярное</h2><button class="more" data-list="all">Все</button></div>${grid(pop.slice(0,6))}`:`<div class="empty" style="padding-top:24px">${ic('box','i i72')}<h3>Товары скоро появятся</h3><p>${owner()?'Добавьте первый товар в панели владельца.':'Мы готовим витрину. Загляните чуть позже.'}</p>${owner()?'<button class="btn" data-adm="prod" style="max-width:260px">Добавить товар</button>':''}</div>`}`;
 }
 
 function filtered(q){
@@ -599,7 +601,7 @@ function search(){
  return`<div class="bar"><button class="ib" data-back aria-label="Назад">${ic('back')}</button><div class="sbox" style="flex:1">${ic('search')}<input id="sq" type="search" placeholder="Поиск товаров" value="${esc(q)}" aria-label="Поиск"><button data-filter aria-label="Фильтры">${ic('filter')}</button></div></div>
  ${res?`<div class="recent" style="margin:10px 0 14px"><h3>Результаты «${esc(q)}»</h3><span class="muted">${res.length} шт</span></div><div id="sres">${res.length?grid(res):notFound('Не найдено','К сожалению, по этому запросу ничего нет. Проверьте написание или попробуйте другое слово.')}</div>`
  :`<div class="recent" style="margin-top:12px"><h3>Недавние</h3>${r.length?'<button class="more" data-rclear>Очистить</button>':''}</div>
- ${r.length?r.map((t,i)=>`<div class="rrow"><button class="t" data-rq="${esc(t)}">${esc(t)}</button><button class="ib" data-rdel="${i}" aria-label="Удалить">${ic('x')}</button></div>`).join(''):'<p class="muted" style="margin-top:8px">Здесь появятся ваши запросы.</p>'}
+ ${r.length?r.map((t,i)=>`<div class="rrow"><button class="t" data-rq="${esc(t)}">${esc(t)}</button><button class="ib" data-rqdel="${i}" aria-label="Удалить">${ic('x')}</button></div>`).join(''):'<p class="muted" style="margin-top:8px">Здесь появятся ваши запросы.</p>'}
  <div class="sec"><h2>Часто ищут</h2></div><div class="chips" style="flex-wrap:wrap">${['плед','сковорода','полотенце','лампа','крем','контейнеры'].map(t=>`<button class="chip" data-rq="${t}">${t}</button>`).join('')}</div>`}`;
 }
 function addRecent(q){q=q.trim();if(!q)return;const r=recent();const i=r.indexOf(q);if(i>=0)r.splice(i,1);r.unshift(q);r.length=Math.min(r.length,8);save()}
@@ -676,12 +678,14 @@ function cartView(){
  const head=`<div class="bar"><h1>Корзина</h1><button class="ib" data-go="search" aria-label="Поиск">${ic('search')}</button></div>`;
  if(!ids.length)return head+`<div class="empty">${ic('cart')}<h3>Корзина пуста</h3><p>Добавьте товары с главной или из поиска.</p><button class="btn" data-tabgo="home" style="max-width:260px">За покупками</button></div>`;
  let tot=0;
- const rows=ids.map(id=>{const p=P(id),q=c[id],u=unitFor(p,q),opt=q>=S.settings.th&&p.whole&&u<retail(p),left=S.settings.th-q;tot+=u*q;
+ const rows=ids.map(id=>{const p=P(id),q=Math.min(c[id],Math.max(0,p.stock));
+  if(q<=0)return`<div class="row">${img(p)}<div><div class="top"><b>${esc(p.name)}</b><button class="ib" style="width:32px;height:32px" data-rmask="${id}" aria-label="Удалить">${ic('trash')}</button></div><div class="meta" style="color:var(--red)">Нет в наличии — в заказ не попадёт</div></div></div>`;
+  const u=unitFor(p,q),opt=q>=S.settings.th&&p.whole&&u<retail(p),left=S.settings.th-q;tot+=u*q;
   return`<div class="row">${img(p)}<div><div class="top"><b>${esc(p.name)}</b><button class="ib" style="width:32px;height:32px" data-rmask="${id}" aria-label="Удалить">${ic('trash')}</button></div>
   <div class="meta">${money(u)} за шт${opt?' · <b style="color:var(--ok)">опт</b>':''}</div>
   ${!opt&&p.whole&&left>0&&left<=5?`<div class="hint">Ещё ${left} шт до оптовой цены</div>`:''}
   <div class="bot"><b class="pr" style="font-size:16px">${money(u*q)}</b><div class="qty"><button data-cq="${id}" data-d="-1" aria-label="Меньше">−</button><input type="number" inputmode="numeric" data-ci="${id}" value="${q}" aria-label="Количество"><button data-cq="${id}" data-d="1" aria-label="Больше">+</button></div></div></div></div>`}).join('');
- return head+rows+`<div class="foot" style="bottom:64px"><div class="in" style="border-radius:24px 24px 0 0"><div class="tot"><small>Итого</small><b>${money(tot)}</b></div><button class="btn" data-checkout>Оформить ${ic('arrow')}</button></div></div><div style="height:90px"></div>`;
+ return head+rows+`<div class="foot" style="bottom:64px"><div class="in" style="border-radius:24px 24px 0 0"><div class="tot"><small>Итого</small><b>${money(tot)}</b></div><button class="btn" data-checkout ${tot>0?'':'disabled'}>Оформить ${ic('arrow')}</button></div></div><div style="height:90px"></div>`;
 }
 
 function calc(){
@@ -758,7 +762,7 @@ function ordCard(o,adm){
 }
 function ordersView(){
  if(!me()||owner())return`<div class="bar"><h1>Мои заказы</h1></div><div class="empty">${ic('orders')}<h3>Войдите, чтобы видеть заказы</h3><button class="btn" data-tabgo="me" style="max-width:260px">Войти</button></div>`;
- const my=S.orders.filter(o=>o.phone===me().phone).sort((a,b)=>b.date-a.date);
+ const my=myOrders().sort((a,b)=>b.date-a.date);
  const act=my.filter(o=>!['done','cancel'].includes(o.status)),fin=my.filter(o=>['done','cancel'].includes(o.status));
  const a=st.myF==='active'?act:fin;
  return`<div class="bar"><h1>Мои заказы</h1></div>${notifCard(1)}<div class="seg"><button data-myf="active" class="${st.myF==='active'?'on':''}">Активные (${act.length})</button><button data-myf="done" class="${st.myF==='done'?'on':''}">Завершённые (${fin.length})</button></div>
@@ -991,8 +995,8 @@ function setCart(id,q){
  const p=P(id);if(!p)return;
  if(owner()){toast('Владелец не оформляет заказы. Войдите как покупатель.');return}
  const c=cart();const nq=Math.max(0,Math.min(p.stock,q));
- if(q>p.stock)toast(`На складе только ${p.stock} шт`);
  if(nq<=0)delete c[id];else c[id]=nq;save();
+ if(q>p.stock){toast(`На складе только ${p.stock} шт`);return false}return true;
 }
 
 document.addEventListener('click',e=>{
@@ -1018,7 +1022,7 @@ document.addEventListener('click',e=>{
  if(d.revall){st.revAll=d.revall;render();return}
  if('torev' in d){const h=document.getElementById('revs');h&&h.scrollIntoView({behavior:'smooth'});return}
  if(d.revdel){if(!t.dataset.sure){t.dataset.sure='1';t.textContent='Нажмите ещё раз, чтобы удалить';return}const id=d.revdel,fin=()=>{S.reviews=(S.reviews||[]).filter(x=>x.id!==id);save();render();toast('Отзыв удалён')};if(CLOUD)FB.db.collection('reviews').doc(id).delete().then(fin).catch(cErr);else fin();return}
- if(d.again){setCart(d.again,(cart()[d.again]||0)+1);if(!owner()){toast('Добавлено в корзину');render()}return}
+ if(d.again){const r=setCart(d.again,(cart()[d.again]||0)+1);if(!owner()){if(r)toast('Добавлено в корзину');render()}return}
  if(d.go){if(d.go==='search')st.q='';push(d.go);return}
  if(d.list){const f=st.f;f.cats=[];f.sale=d.list==='sale';f.neu=d.list==='neu';if(d.list.startsWith('cat:'))f.cats=[d.list.slice(4)];push('list');return}
  if(d.fc!==undefined){st.f.cats=d.fc?[d.fc]:[];render();return}
@@ -1029,10 +1033,10 @@ document.addEventListener('click',e=>{
  if('freset' in d){st.f={cats:[],min:'',max:'',sort:'pop',sale:false,neu:false,stock:false};closeS();render();return}
  if('fapply' in d){st.f.min=document.getElementById('fmin').value;st.f.max=document.getElementById('fmax').value;closeS();if(cur().v!=='list'&&cur().v!=='search')push('list');else render();return}
  if(d.rq){st.q=d.rq;addRecent(d.rq);render();return}
- if(d.rdel){recent().splice(+d.rdel,1);save();render();return}
+ if(d.rqdel!==undefined){recent().splice(+d.rqdel,1);save();render();return}
  if('rclear' in d){recent().length=0;save();render();return}
- if(d.dq){const i=document.getElementById('dq');i.value=Math.max(1,(+i.value||1)+(+d.dq));dqSum();return}
- if(d.addq){const q=Math.max(1,+document.getElementById('dq').value||1);setCart(d.addq,q);if(!owner()){toast('Корзина обновлена');render()}return}
+ if(d.dq){const i=document.getElementById('dq'),p=P(cur().id),mx=p&&p.stock>0?p.stock:1,nv=(+i.value||1)+(+d.dq);if(nv>mx)toast(`На складе только ${mx} шт`);i.value=Math.max(1,Math.min(mx,nv));dqSum();return}
+ if(d.addq){const q=Math.max(1,+document.getElementById('dq').value||1);const r=setCart(d.addq,q);if(!owner()){if(r)toast('Корзина обновлена');render()}return}
  if(d.cq){setCart(d.cq,(cart()[d.cq]||0)+(+d.d));render();return}
  if(d.rmask){const p=P(d.rmask),q=cart()[d.rmask];sheet(`<h3>Удалить из корзины?</h3><div class="row" style="box-shadow:none;padding:0">${img(p)}<div><b>${esc(p.name)}</b><div class="meta">${q} шт</div><b class="pr">${money(unitFor(p,q)*q)}</b></div></div><div class="two"><button class="btn ghost" data-close>Отмена</button><button class="btn" data-rm="${p.id}">Да, удалить</button></div>`);return}
  if(d.rm){delete cart()[d.rm];save();closeS();render();return}
@@ -1046,7 +1050,7 @@ document.addEventListener('click',e=>{
  if('confirm' in d){placeOrder();return}
  if(d.myf){st.myF=d.myf;render();return}
  if(d.lm){st.lm=d.lm;render();return}
- if('logout' in d){if(CLOUD){FB&&pushOff().then(()=>FB.auth.signOut());return}S.session=null;save();tab('home');toast('Вы вышли');return}
+ if('logout' in d){st.lm='in';if(CLOUD){FB&&pushOff().then(()=>FB.auth.signOut());return}S.session=null;save();tab('home');toast('Вы вышли');return}
  if('install' in d){installApp();return}
  if('google' in d){googleIn();return}
  if('gcancel' in d){st.lock=false;closeS();const r=gPend;gPend=null;r&&r(null);FB.auth.signOut();return}
@@ -1119,12 +1123,12 @@ document.addEventListener('submit',e=>{
    sheet(`<div class="empty" style="padding:10px"><h3>Email не привязан</h3><p>К этому номеру не привязан email, поэтому ссылку отправить некуда. Свяжитесь с магазином, чтобы восстановить доступ.</p></div><button class="btn" data-close>Понятно</button>`)}).catch(e=>toast(authMsg(e)));return}
  if(f.id==='fEm'){const em=v('emE').trim(),u=FB.auth.currentUser;if(!u)return;FB.db.collection('logins').doc(me().phone).set({pend:em},{merge:true}).catch(()=>{}).then(()=>u.verifyBeforeUpdateEmail(em)).then(()=>sheet(`<div class="empty" style="padding:10px"><h3>Подтвердите email</h3><p>Мы отправили письмо на ${esc(em)}. Откройте ссылку в нём, и email будет привязан. Входите по телефону, как раньше.</p></div><button class="btn" data-close>Хорошо</button>`)).catch(e=>{const c=e&&e.code||'';toast(c.includes('recent-login')?'Выйдите и войдите снова, затем повторите':c.includes('invalid-email')?'Проверьте email':c.includes('already')?'Этот email уже занят':authMsg(e))});return}
  if(f.id==='fReg'&&CLOUD){const ph=normPh(v('rP')),nm=v('rN'),em=(document.getElementById('rE').value||'').trim();if(ph.length<9){toast('Введите номер полностью');return}if(v('rW').length<6){toast('Пароль — минимум 6 символов');return}
-  sha(mailOf(ph)).then(h=>{if(h===CFG.ownerHash||mailOf(ph)===(CFG.ownerPhone&&mailOf(CFG.ownerPhone))){toast('Это номер владельца — войдите во вкладке «Владелец»');return}
+  sha(mailOf(ph)).then(h=>{if(h===CFG.ownerHash||mailOf(ph)===(CFG.ownerPhone&&mailOf(CFG.ownerPhone))){toast('Это номер владельца — войдите через «Вход для владельца»');return}
    return lookup(ph).then(x=>{if(x){toast('Этот телефон уже зарегистрирован');return}
     pendReg={ph,nm};return FB.auth.createUserWithEmailAndPassword(em||mailOf(ph),v('rW')).then(c=>Promise.all([FB.db.collection('users').doc(c.user.uid).set({name:nm,phone:ph,favs:S.favs.guest||[],addrs:[],recent:[]},{merge:true}),FB.db.collection('logins').doc(ph).set({email:c.user.email,uid:c.user.uid})]).then(()=>{S.profile={name:nm,phone:ph};render();toast('Аккаунт создан')}))})}).catch(e=>toast((e&&e.code||'').includes('email-already')&&em?'Этот email уже занят другим аккаунтом':authMsg(e)));return}
- if(f.id==='fIn'){const u=S.users.find(x=>x.phone===v('iP').replace(/\s/g,'')&&x.pass===v('iW'));if(!u){toast('Неверный телефон или пароль');return}
+ if(f.id==='fIn'){const u=S.users.find(x=>normPh(x.phone)===normPh(v('iP'))&&x.pass===v('iW'));if(!u){toast('Неверный телефон или пароль');return}
   const g=S.carts.guest||{},gf=S.favs.guest||[];S.session={role:'user',phone:u.phone};const c=cart();for(const k in g)c[k]=(c[k]||0)+g[k];gf.forEach(x=>{if(!favs().includes(x))favs().push(x)});delete S.carts.guest;delete S.favs.guest;save();tab('home');toast('Здравствуйте, '+u.name+'!');return}
- if(f.id==='fReg'){const ph=v('rP').replace(/\s/g,'');if(S.users.some(x=>x.phone===ph)){toast('Этот телефон уже зарегистрирован');return}
+ if(f.id==='fReg'){const ph=v('rP').replace(/\s/g,'');if(normPh(ph).length<11){toast('Введите номер полностью');return}if(S.users.some(x=>normPh(x.phone)===normPh(ph))){toast('Этот телефон уже зарегистрирован');return}
   S.users.push({phone:ph,name:v('rN'),pass:v('rW')});S.session={role:'user',phone:ph};S.carts[ph]=S.carts.guest||{};S.favs[ph]=S.favs.guest||[];delete S.carts.guest;delete S.favs.guest;save();tab('home');toast('Аккаунт создан');return}
  if(f.id==='fOwn'){if(v('oL')===S.owner.login&&v('oP')===S.owner.pass){S.session={role:'owner'};save();st.adm='sum';tab('adm');toast('Вход выполнен')}else toast('Неверный логин или пароль');return}
  if(f.id==='fAddr'){const street=v('aS').trim(),known=STREETS.some(x=>x.toLowerCase()===street.toLowerCase());
