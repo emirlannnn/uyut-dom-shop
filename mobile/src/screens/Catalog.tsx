@@ -110,7 +110,7 @@ export function Home({ navigation }: any) {
               const src = imgOf(cat) || (s.products.find(p => imgSource(p)) ? imgSource(s.products.find(p => imgSource(p))!) : null);
               return (
                 <Pressable key={cat} onPress={() => open('cat:' + cat)} style={{ width: width * 0.72, height: 150, borderRadius: 24, overflow: 'hidden', backgroundColor: RED }}>
-                  {src && <Image source={src} style={StyleSheet.absoluteFill} resizeMode="cover" />}
+                  {src ? <Image source={src} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', alignItems: 'flex-end', padding: 12 }]}><Glyph cat={cat} size={84} /></View>}
                   <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
                     <Defs><SvgGrad id="cg" x1="0" y1="1" x2="0" y2="0"><Stop offset="0" stopColor={RED} stopOpacity={0.92} /><Stop offset="0.65" stopColor={RED} stopOpacity={0} /></SvgGrad></Defs>
                     <Rect x="0" y="0" width="100%" height="100%" fill="url(#cg)" />
@@ -125,8 +125,8 @@ export function Home({ navigation }: any) {
           </ScrollView>
           <ReelsRow />
           {neu.length > 0 && <><Sec title="Новинки" more="Все" onMore={() => open('neu')} /><Grid items={neu.slice(0, 4)} /></>}
-          {pop.length > 0 && <><Sec title="Популярное" more="Все" onMore={() => open('all')} /><Grid items={pop.slice(0, 6)} /></>}
-          <T mute size={14} style={{ marginTop: 28 }}>Фото товаров — примеры, созданные ИИ. Владелец может заменить их своими.</T>
+          {pop.length > 0 ? <><Sec title="Популярное" more="Все" onMore={() => open('all')} /><Grid items={pop.slice(0, 6)} /></>
+            : s.loaded && <Empty icon="box" title="Товары скоро появятся" text={s.owner ? 'Добавьте первый товар в панели владельца.' : 'Мы готовим витрину. Загляните чуть позже.'} />}
         </View>
       </ScrollView>
     </View>
@@ -277,7 +277,7 @@ export function ProductScreen({ route, navigation }: any) {
             <T size={14}>Оптовая цена <T b size={14} color={OK}>{s.money(w)}</T> за шт при заказе от {s.settings.th} шт</T>
           </View>}
           <Lbl>Количество</Lbl>
-          <View style={{ flexDirection: 'row' }}><Qty value={q} onChange={n => setQ(Math.max(1, n))} /></View>
+          <View style={{ flexDirection: 'row' }}><Qty value={q} onChange={n => { const mx = p.stock > 0 ? p.stock : 1; if (n > mx) s.toast(`На складе только ${mx} шт`); setQ(Math.max(1, Math.min(mx, n))); }} /></View>
           {!!p.whole && <T mute size={14} style={{ marginTop: 8 }}>{left > 0 ? `Ещё ${left} шт — и цена станет ${s.money(w)} за шт` : `Применена оптовая цена: ${s.money(u)} за шт`}</T>}
         </View>
       </ScrollView>

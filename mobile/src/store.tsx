@@ -105,7 +105,7 @@ function useShopState() {
   const sold = (id: string) => soldMap[id] || 0;
   const promos = useMemo(() => String(settings.promos || '').split('\n').map(l => l.trim().match(/^(\S+)\s+(\d+)\s*(.*)$/)).filter(Boolean)
     .map(m => ({ code: m![1].toUpperCase(), pct: Math.min(90, +m![2]), d: m![3] || '' })), [settings.promos]);
-  const cartCount = Object.keys(cart).filter(P).reduce((a, k) => a + cart[k], 0);
+  const cartCount = Object.keys(cart).filter(P).reduce((a, k) => a + Math.min(cart[k], Math.max(0, P(k)!.stock)), 0);
 
   function filtered(q: string, fl: Filters = f) {
     q = (q || '').trim().toLowerCase();
@@ -149,8 +149,8 @@ function useShopState() {
     const p = P(id); if (!p) return false;
     if (owner) { toast('Владелец не оформляет заказы. Войдите как покупатель.'); return false; }
     const nq = Math.max(0, Math.min(p.stock, q));
-    if (q > p.stock) toast(`На складе только ${p.stock} шт`);
     upd(l => { const c = l.carts[key] || (l.carts[key] = {}); if (nq <= 0) delete c[id]; else c[id] = nq; });
+    if (q > p.stock) { toast(`На складе только ${p.stock} шт`); return false; }
     return true;
   };
   const removeFromCart = (id: string) => upd(l => { delete (l.carts[key] || {})[id]; });

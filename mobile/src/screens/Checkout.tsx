@@ -1,7 +1,7 @@
 // Корзина и оформление заказа по шагам: адрес, доставка, промокод, оплата
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { OK, WARN, useTheme } from '../theme';
+import { OK, RED, WARN, useTheme } from '../theme';
 import { DISTR, PAY, SHIP, STREETS, stFind } from '../data';
 import { useShop } from '../store';
 import { fmtPh } from '../util';
@@ -22,7 +22,20 @@ export function Cart({ navigation }: any) {
   );
   let tot = 0;
   const rows = ids.map(id => {
-    const p = s.P(id)!, q = s.cart[id], u = s.unitFor(p, q), opt = q >= s.settings.th && !!p.whole && u < s.retail(p), left = s.settings.th - q;
+    const p = s.P(id)!, q = Math.min(s.cart[id], Math.max(0, p.stock));
+    if (q <= 0) return (
+      <View key={id} style={[card(t), { flexDirection: 'row', gap: 14, padding: 14, marginBottom: 14, alignItems: 'center' }]}>
+        <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 96 }}><ProductImage p={p} radius={16} /></Pressable>
+        <View style={{ flex: 1 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+            <T b style={{ flex: 1, lineHeight: 20 }}>{p.name}</T>
+            <IconBtn n="trash" size={32} label="Удалить" onPress={() => setAsk(id)} />
+          </View>
+          <T size={12} color={RED}>Нет в наличии — в заказ не попадёт</T>
+        </View>
+      </View>
+    );
+    const u = s.unitFor(p, q), opt = q >= s.settings.th && !!p.whole && u < s.retail(p), left = s.settings.th - q;
     tot += u * q;
     return (
       <View key={id} style={[card(t), { flexDirection: 'row', gap: 14, padding: 14, marginBottom: 14, alignItems: 'center' }]}>
@@ -46,7 +59,7 @@ export function Cart({ navigation }: any) {
   return (
     <Screen foot={<>
       <View><T mute size={12}>Итого</T><T xb size={22}>{s.money(tot)}</T></View>
-      <Btn style={{ flex: 1 }} title="Оформить" onPress={() => {
+      <Btn style={{ flex: 1 }} title="Оформить" disabled={tot <= 0} onPress={() => {
         if (!s.session) { s.toast('Войдите, чтобы оформить заказ'); navigation.navigate('Me'); return; }
         if (s.owner) { s.toast('Владелец не оформляет заказы. Войдите как покупатель.'); return; }
         navigation.navigate('Checkout');
