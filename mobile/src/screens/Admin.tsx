@@ -4,7 +4,7 @@ import { Image, Linking, Pressable, ScrollView, TextInput, View } from 'react-na
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { ACC, F, NAVY, RED, WARN, useTheme } from '../theme';
-import { CATS, STAT, initials, plural, type Order, type Product, type Settings, type Status, type Supplier } from '../data';
+import { CATS, STAT, initials, plural, type Order, type Product, type Settings, type Status, type Supplier, WA_DEF } from '../data';
 import { useShop } from '../store';
 import { daysAgo, fmtPh, normPh } from '../util';
 import { Bar, Btn, Check, Chip, Chips, Empty, Field, Icon, imgSource, ProductImage, Screen, Sec, Seg, Sheet, SupLine, T } from '../components/ui';
@@ -39,7 +39,6 @@ export function Admin({ navigation, route }: any) {
   if (tab === 'prod') {
     const list = s.products.filter(p => !aq || p.name.toLowerCase().includes(aq.toLowerCase())).sort((a, b) => a.stock - b.stock);
     body = <>
-      {s.loaded && !s.products.length && <Btn kind="ghost" title="Загрузить демо-товары (24 шт)" style={{ marginBottom: 12 }} onPress={s.seedCloud} />}
       <Btn icon="plus" title="Добавить товар" onPress={() => setEdit('new')} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.tile, borderRadius: 14, height: 52, paddingHorizontal: 14, marginTop: 14, marginBottom: 4 }}>
         <Icon n="search" color={t.mute} />
@@ -121,10 +120,12 @@ function SettingsForm() {
         <Field style={{ flex: 1 }} label="Опт от (шт)" keyboardType="number-pad" value={String(v.th)} onChangeText={x => setV({ ...v, th: +n(x) as any })} />
         <Field style={{ flex: 1 }} label="Новинка (дней)" keyboardType="number-pad" value={String(v.newDays)} onChangeText={x => setV({ ...v, newDays: +n(x) as any })} />
       </View>
+      <Field label="WhatsApp для поддержки (номер, например 0700 123 456)" keyboardType="phone-pad" placeholder="Пусто — кнопка поддержки скрыта" value={v.wa ?? WA_DEF} onChangeText={x => setV({ ...v, wa: x })} />
+      {!!s.waNum() && <Pressable onPress={() => Linking.openURL(s.waUrl(''))}><T size={13} style={{ textDecorationLine: 'underline' }}>Ссылка: {s.waUrl('')}</T></Pressable>}
       <Field label="Промокоды (по одному в строке: КОД процент описание)" multiline value={v.promos} onChangeText={x => setV({ ...v, promos: x })} />
       <Btn title="Сохранить" onPress={() => {
         if (!v.name.trim() || !v.cur.trim()) { s.toast('Заполните название и валюту'); return; }
-        s.saveSettings({ ...v, name: v.name.trim(), cur: v.cur.trim(), th: Math.max(2, +v.th || 10), newDays: Math.max(1, +v.newDays || 14) });
+        s.saveSettings({ ...v, wa: (v.wa ?? WA_DEF).trim(), name: v.name.trim(), cur: v.cur.trim(), th: Math.max(2, +v.th || 10), newDays: Math.max(1, +v.newDays || 14) });
       }} />
     </View>
   );
