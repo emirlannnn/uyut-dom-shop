@@ -20,4 +20,6 @@ export const useTheme = (): Theme => light;
 
 export const F = {
   r: 'Manrope_400Regular', m: 'Manrope_500Medium', sb: 'Manrope_600SemiBold', b: 'Manrope_700Bold', xb: 'Manrope_800ExtraBold',
+  // кнопка «Показать пароль» и открытый пароль
+  eye: 'Unbounded_700Bold', mono: 'JetBrainsMono_700Bold',
 };

@@ -3,8 +3,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  createUserWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged, sendPasswordResetEmail,
-  signInWithCredential, signInWithEmailAndPassword, signOut, verifyBeforeUpdateEmail, type User,
+  createUserWithEmailAndPassword, deleteUser, EmailAuthProvider, linkWithCredential, onAuthStateChanged, PhoneAuthProvider,
+  sendPasswordResetEmail, signInWithCredential, signInWithEmailAndPassword, signOut, updatePassword, type User,
 } from 'firebase/auth';
 import {
   collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, runTransaction, setDoc, updateDoc, where, writeBatch,
@@ -19,7 +19,6 @@ import {
 } from './data';
 import { FAKE, authMsg, mailOf, normPh, sha, uid as mkId } from './util';
 import { buzz, notify, scheduleRemind, cancelRemind, setBadge } from './notify';
-import { googleSignOut } from './google';
 
 export type Session = { role: 'user' | 'owner'; phone: string; uid: string } | null;
 export type Filters = { cats: string[]; min: string; max: string; sort: 'pop' | 'new' | 'cheap' | 'exp' | 'disc'; sale: boolean; neu: boolean; stock: boolean };
@@ -30,7 +29,6 @@ type Local = {
   addrs: Record<string, Addr[]>;
   recent: Record<string, string[]>;
 };
-type PhoneAsk = { name: string; resolve: (r: { name: string; phone: string } | null) => void } | null;
 
 const LKEY = 'uigo_mobile_v1';
 export const EMPTY_F: Filters = { cats: [], min: '', max: '', sort: 'pop', sale: false, neu: false, stock: false };
@@ -51,7 +49,6 @@ function useShopState() {
   const [f, setF] = useState<Filters>(EMPTY_F);
   const [ck, setCk] = useState<Checkout>({ addr: null, ship: 'std', promo: '', pay: 'cash' });
   const [toastMsg, setToastMsg] = useState<{ t: string; k: number } | null>(null);
-  const [phoneAsk, setPhoneAsk] = useState<PhoneAsk>(null);
   const [authReady, setAuthReady] = useState(false);
   const pendReg = useRef<{ ph: string; nm: string } | null>(null);
   const localRef = useRef(local); localRef.current = local;
@@ -221,12 +218,14 @@ function useShopState() {
 
   // ---- вход и выход
   const lookup = async (ph: string) => { const d = await getDoc(doc(db, 'logins', normPh(ph))); return d.exists() ? (d.data() as any) : null; };
-  const askPhone = (user: User, x: any) => new Promise<{ name: string; phone: string } | null>(resolve =>
-    setPhoneAsk({ name: x.name || user.displayName || '', resolve }));
+  // Пока идёт вход по SMS (регистрация, новый пароль), смену пользователя обрабатываем сами, а потом release()
+  const hold = useRef(false);
+  const onUserRef = useRef<(u: User | null) => void>(() => {});
+  const release = () => { hold.current = false; onUserRef.current(auth.currentUser); };
 
   useEffect(() => {
     let unsubO: null | (() => void) = null, unsubS: null | (() => void) = null;
-    const off = onAuthStateChanged(auth, async user => {
+    const handler = async (user: User | null) => {
       if (unsubO) { unsubO(); unsubO = null; }
       if (unsubS) { unsubS(); unsubS = null; }
       setOrders([]); setSups([]);
@@ -236,9 +235,8 @@ function useShopState() {
       let x: any = {};
       try { const d = await getDoc(doc(db, 'users', user.uid)); if (d.exists()) x = d.data(); } catch (e) { console.error(e); }
       if (!isO && !x.phone && !pendReg.current && !em.endsWith(FAKE)) {
-        const r = await askPhone(user, x);
-        if (!r) return;
-        x.name = r.name; x.phone = r.phone;
+        // аккаунт без телефона (раньше был вход через Google) — теперь вход только по номеру
+        signOut(auth); toast('Вход через Google отключён. Войдите или зарегистрируйтесь по номеру телефона'); return;
       }
       const phone: string = x.phone || (pendReg.current && pendReg.current.ph) || (em.endsWith(FAKE) ? em.slice(1).split('@')[0] : '');
       if (!x.name && pendReg.current) x.name = pendReg.current.nm;
@@ -290,7 +288,9 @@ function useShopState() {
         first = false;
       }, e => console.error(e));
       toast(isO ? 'Вы вошли как владелец' : 'Здравствуйте' + (x.name ? ', ' + x.name : '') + '!');
-    });
+    };
+    onUserRef.current = handler;
+    const off = onAuthStateChanged(auth, u => { if (!hold.current) handler(u); });
     return () => { off(); if (unsubO) unsubO(); if (unsubS) unsubS(); };
   }, []);
 
@@ -305,25 +305,39 @@ function useShopState() {
     }
     toast(authMsg(err)); return false;
   }
-  async function register(nm: string, phIn: string, pw: string, em: string) {
+  const hasPw = (u: User) => u.providerData.some(p => p.providerId === 'password');
+  // убрать «пустого» пользователя, который появился после входа по SMS без аккаунта
+  async function dropStray() { const u = auth.currentUser; if (u && !hasPw(u)) { try { await deleteUser(u); } catch { await signOut(auth); } } }
+  // Проверка формы регистрации. Вернёт номер (996...), если можно отправлять SMS
+  async function regCheck(nm: string, phIn: string, pw: string, pw2: string): Promise<string | null> {
     const ph = normPh(phIn);
-    if (ph.length < 11) { toast('Введите номер полностью'); return; }
-    if (pw.length < 6) { toast('Пароль — минимум 6 символов'); return; }
+    if (!nm.trim()) { toast('Введите имя'); return null; }
+    if (!/^996\d{9}$/.test(ph)) { toast('Введите номер полностью'); return null; }
+    if (pw.trim().length < 6) { toast('Пароль — минимум 6 символов'); return null; }
+    if (pw.trim() !== pw2.trim()) { toast('Пароли не совпадают'); return null; }
     try {
-      if ((await sha(mailOf(ph))) === OWNER_HASH) { toast('Это номер владельца'); return; }
-      if (await lookup(ph)) { toast('Этот телефон уже зарегистрирован'); return; }
-      pendReg.current = { ph, nm };
-      const c = await createUserWithEmailAndPassword(auth, em || mailOf(ph), pw);
+      if ((await sha(mailOf(ph))) === OWNER_HASH) { toast('Это номер владельца — войдите через «Вход для владельца»'); return null; }
+      if (await lookup(ph)) { toast('Этот телефон уже зарегистрирован. Войдите или восстановите пароль'); return null; }
+    } catch (e) { toast(authMsg(e)); return null; }
+    return ph;
+  }
+  // Регистрация после кода из SMS: вход по телефону и привязка пароля к этому же аккаунту
+  async function registerSms(nm: string, ph: string, pwIn: string, vid: string, code: string) {
+    const pw = pwIn.trim();
+    hold.current = true;
+    try {
+      const { user } = await signInWithCredential(auth, PhoneAuthProvider.credential(vid, code));
+      if (hasPw(user)) { await signOut(auth); throw { code: 'auth/email-already-in-use' }; }
+      await linkWithCredential(user, EmailAuthProvider.credential(mailOf(ph), pw));
       await Promise.all([
-        setDoc(doc(db, 'users', c.user.uid), { name: nm, phone: ph, favs: localRef.current.favs.guest || [], addrs: [], recent: [] }, { merge: true }),
-        setDoc(doc(db, 'logins', ph), { email: c.user.email, uid: c.user.uid }),
+        setDoc(doc(db, 'users', user.uid), { name: nm.trim(), phone: ph, favs: localRef.current.favs.guest || [], addrs: [], recent: [] }, { merge: true }),
+        setDoc(doc(db, 'logins', ph), { email: mailOf(ph), uid: user.uid }),
       ]);
-      setProfile({ name: nm, phone: ph });
+      pendReg.current = { ph, nm: nm.trim() };
+      setProfile({ name: nm.trim(), phone: ph });
+      release();
       toast('Аккаунт создан');
-    } catch (e: any) {
-      pendReg.current = null;
-      toast((e && e.code || '').includes('email-already') && em ? 'Этот email уже занят другим аккаунтом' : authMsg(e));
-    }
+    } catch (e) { await dropStray(); release(); throw e; }
   }
   async function ownerLogin(phIn: string, pw: string, firstTime: boolean) {
     const em = mailOf(phIn);
@@ -335,49 +349,33 @@ function useShopState() {
       } else await signInWithEmailAndPassword(auth, em, pw);
     } catch (e) { toast(authMsg(e)); }
   }
-  async function googleSignIn(idToken: string) {
-    try { await signInWithCredential(auth, GoogleAuthProvider.credential(idToken)); }
-    catch (e) { toast(authMsg(e)); }
-  }
-  async function finishPhone(nm: string, phIn: string) {
-    const ph = normPh(phIn), u = auth.currentUser;
-    if (!u || !phoneAsk) return;
-    if (ph.length < 11) { toast('Введите номер полностью'); return; }
+  // «Забыли пароль?» после кода из SMS
+  async function forgotSms(ph: string, vid: string, code: string): Promise<{ r: 'reset' | 'none' | 'old' | 'mail'; to?: string }> {
+    hold.current = true;
     try {
-      if ((await sha(mailOf(ph))) === OWNER_HASH) { toast('Это номер владельца'); return; }
-      const l = await lookup(ph);
-      if (l && l.uid !== u.uid) { toast('Этот номер уже зарегистрирован. Войдите по телефону и паролю'); return; }
-      await Promise.all([
-        setDoc(doc(db, 'users', u.uid), { name: nm, phone: ph }, { merge: true }),
-        setDoc(doc(db, 'logins', ph), { email: u.email || '', uid: u.uid }),
-      ]);
-      const r = phoneAsk.resolve; setPhoneAsk(null); r({ name: nm, phone: ph });
-    } catch (e) { cErr(e); }
+      const { user } = await signInWithCredential(auth, PhoneAuthProvider.credential(vid, code));
+      if (hasPw(user)) return { r: 'reset' };
+      const l = await lookup(ph).catch(() => null);
+      await dropStray(); release();
+      if (!l) return { r: 'none' };
+      if (l.email && !l.email.endsWith(FAKE)) { await sendPasswordResetEmail(auth, l.email); return { r: 'mail', to: l.email }; }
+      return { r: 'old' };
+    } catch (e) { await dropStray(); release(); throw e; }
   }
-  function cancelPhone() {
-    if (!phoneAsk) return;
-    const r = phoneAsk.resolve; setPhoneAsk(null); r(null); googleSignOut(); signOut(auth);
+  async function setNewPassword(pw: string) {
+    const u = auth.currentUser; if (!u) return false;
+    try { await updatePassword(u, pw.trim()); release(); toast('Пароль изменён, вы вошли в аккаунт'); return true; }
+    catch (e) { toast(authMsg(e)); return false; }
   }
-  async function forgot(phIn: string): Promise<{ ok: boolean; to?: string }> {
-    const x = await lookup(normPh(phIn)).catch(e => { toast(authMsg(e)); return undefined; });
-    if (x === undefined) return { ok: false };
-    const em = x && x.email;
-    if (em && !em.endsWith(FAKE)) { await sendPasswordResetEmail(auth, em); return { ok: true, to: em }; }
-    return { ok: false, to: '' };
+  async function cancelReset() { await signOut(auth).catch(() => {}); release(); }
+  // Подтвердить номер для аккаунтов, созданных до входа по SMS
+  async function linkPhone(vid: string, code: string) {
+    const u = auth.currentUser; if (!u) return;
+    await linkWithCredential(u, PhoneAuthProvider.credential(vid, code));
+    toast('Номер подтверждён. Пароль можно восстановить по SMS');
   }
-  async function setRecoveryEmail(em: string) {
-    const u = auth.currentUser; if (!u || !session) return false;
-    await setDoc(doc(db, 'logins', session.phone), { pend: em }, { merge: true }).catch(() => {});
-    try { await verifyBeforeUpdateEmail(u, em); return true; }
-    catch (e: any) {
-      const c = e && e.code || '';
-      toast(c.includes('recent-login') ? 'Выйдите и войдите снова, затем повторите' : c.includes('invalid-email') ? 'Проверьте email' : c.includes('already') ? 'Этот email уже занят' : authMsg(e));
-      return false;
-    }
-  }
-  const isGoogle = () => !!auth.currentUser && auth.currentUser.providerData.some(p => p.providerId === 'google.com');
-  const currentEmail = () => (auth.currentUser && auth.currentUser.email) || '';
-  async function logout() { await cancelRemind(); await setBadge(0); await googleSignOut(); await signOut(auth); toast('Вы вышли'); }
+  const hasPhone = () => !!auth.currentUser && auth.currentUser.providerData.some(p => p.providerId === 'phone');
+  async function logout() { await cancelRemind(); await setBadge(0); await signOut(auth); toast('Вы вышли'); }
 
   function cErr(e: any) { console.warn(e); toast(/permission/i.test(e && e.message) ? 'Нет прав на это действие' : 'Ошибка сети, попробуйте ещё раз'); }
 
@@ -531,11 +529,11 @@ function useShopState() {
   return {
     products, loaded, loadErr, settings, reels, sups, supOf,
     saveSupplier, deleteSupplier, waNum, waUrl, updateReel, deleteReel, uploadReel, reelParts, orders, session, profile, owner, authReady, cart, favs, addrs, recent, cartCount, nNew,
-    f, setF, ck, setCk, fCount, toastMsg, toast, phoneAsk,
+    f, setF, ck, setCk, fCount, toastMsg, toast,
     P, money, retail, unitFor, isNew, sold, promos, filtered, calc,
     toggleFav, setCart, removeFromCart, addRecent, delRecent, clearRecent, addAddr, delAddr,
     reviews, revsOf, rstat, myRev, boughtIn, saveReview, deleteReview,
-    login, register, ownerLogin, googleSignIn, finishPhone, cancelPhone, forgot, setRecoveryEmail, isGoogle, currentEmail, logout,
+    login, regCheck, registerSms, ownerLogin, forgotSms, setNewPassword, cancelReset, linkPhone, hasPhone, logout,
     placeOrder, setStatus, saveProduct, deleteProduct, saveSettings,
   };
 }

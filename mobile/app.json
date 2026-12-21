@@ -48,7 +48,6 @@
           "photosPermission": "Нужен доступ к фото, чтобы добавить фото товара."
         }
       ],
-      "@react-native-google-signin/google-signin",
       "expo-video"
     ]
   }
