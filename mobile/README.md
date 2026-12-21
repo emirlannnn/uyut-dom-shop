@@ -10,7 +10,7 @@
 - Поиск с историей и «Часто ищут», фильтры: категории, цена, сортировка, акции, новинки, в наличии
 - Карточка товара, оптовая цена от 10 шт (порог меняет владелец), избранное
 - Корзина и оформление по шагам: адрес, доставка, промокод, оплата
-- Вход покупателя по телефону и паролю, регистрация, «Забыли пароль?», email для восстановления, вход через Google
+- Вход только по телефону и паролю. Регистрация: пароль два раза и код из SMS. «Забыли пароль?» — код из SMS и новый пароль. Кнопка «Показать» у пароля
 - Скрытый вход владельца: неприметная ссылка «Вход для владельца» под «Забыли пароль?», флажок «Первый вход»
 - Панель владельца: сводка, товары и остатки (добавить, изменить, фото с телефона, удалить), заказы со сменой статуса, настройки, промокоды
 - Рилсы: лента коротких видео, ряд на главной, кнопка «Смотреть видео о товаре»; владелец загружает видео с телефона, меняет подпись и товар, удаляет
@@ -35,11 +35,19 @@
 
 Код в Expo Go обновляется сразу после сохранения файла на компьютере.
 
-## Своя сборка (APK для Android) и вход через Gmail
+## Вход по SMS
 
-В Expo Go вход через Google не работает: Google не пускает чужое приложение Expo Go.
-Он работает в собственной сборке приложения UiGo. Её собирает бесплатный облачный сервис EAS от Expo,
-компьютер с Android Studio не нужен.
+Firebase перед отправкой SMS требует проверку «я не робот» (reCAPTCHA). В React Native её нет,
+поэтому приложение открывает во встроенном окне страницу сайта `sms.html`
+(https://emirlannnn.github.io/uyut-dom-shop/sms.html): она отправляет SMS и возвращает приложению verificationId,
+а код из SMS приложение проверяет само. Работает и в Expo Go.
+
+В Firebase Console: Authentication → Sign-in method → включить **Phone**; Settings → SMS region policy — разрешить Кыргызстан.
+SMS работают только на тарифе Blaze и оплачиваются за каждое сообщение.
+
+## Своя сборка (APK для Android)
+
+Собирает бесплатный облачный сервис EAS от Expo, компьютер с Android Studio не нужен.
 
 **1. Аккаунт Expo.** Зарегистрируйтесь на expo.dev (бесплатно). Затем в папке `mobile`:
 ```bash
@@ -47,29 +55,12 @@ npx eas-cli login
 npx eas-cli init          # привяжет проект к вашему аккаунту
 ```
 
-**2. Первая сборка (ключ подписи).**
+**2. Сборка.**
 ```bash
 npx eas-cli build --profile preview --platform android
 ```
 На вопрос «Generate a new Android Keystore?» ответьте Yes. Через 10–20 минут придёт ссылка на APK.
-Потом посмотрите отпечаток ключа: `npx eas-cli credentials` → Android → preview → строка **SHA1 Fingerprint**.
-
-**3. Firebase: приложение Android.** Firebase Console → проект uigo-b6535 → ⚙ Project settings →
-Your apps → Add app → Android. Package name: `kg.uigo.shop`, SHA-1: из шага 2. Нажмите Register app
-(файл google-services.json скачивать не обязательно). Firebase сам создаст ключ OAuth для Android.
-
-**4. Web client ID.** Firebase Console → Authentication → Sign-in method → Google → Web SDK configuration →
-**Web client ID** (вида `123...-abc.apps.googleusercontent.com`). Впишите его в `GOOGLE.webClientId` в `src/config.ts`.
-
-**5. Новая сборка с кнопкой Google.**
-```bash
-npx eas-cli build --profile preview --platform android
-```
-Откройте ссылку на телефоне, скачайте APK и установите (Android попросит разрешить установку из этого источника).
-
-Для iPhone нужна платная учётная запись Apple Developer (99 $ в год). Тогда в Google Cloud Console создаётся
-OAuth client ID типа iOS для `kg.uigo.shop`, он вписывается в `GOOGLE.iosClientId`, а в `app.json` у плагина
-`@react-native-google-signin/google-signin` указывается `iosUrlScheme` (перевёрнутый iOS client ID).
+Откройте её на телефоне, скачайте APK и установите (Android попросит разрешить установку из этого источника).
 
 ## Уведомления
 

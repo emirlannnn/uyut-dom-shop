@@ -22,12 +22,22 @@ export const mask = (e: string) => {
 };
 export function authMsg(e: any) {
   const c: string = (e && e.code) || '';
+  const SMS: [string, string][] = [
+    ['invalid-verification-code', 'Неверный код из SMS'], ['code-expired', 'Код устарел, отправьте новый'],
+    ['invalid-phone-number', 'Проверьте номер телефона'], ['quota-exceeded', 'Слишком много SMS, попробуйте позже'],
+    ['billing-not-enabled', 'SMS не подключены: в Firebase нужен тариф Blaze'],
+    ['captcha-check-failed', 'Проверка «я не робот» не пройдена, попробуйте ещё раз'],
+    ['invalid-app-credential', 'Проверка «я не робот» не пройдена, попробуйте ещё раз'],
+    ['credential-already-in-use', 'Этот номер уже привязан к другому аккаунту'], ['provider-already-linked', 'Номер уже подтверждён'],
+    ['requires-recent-login', 'Выйдите и войдите снова, затем повторите'],
+    ['missing-verification-id', 'Сначала получите код по SMS'],
+  ];
+  for (const [k, m] of SMS) if (c.includes(k)) return m;
   if (c.includes('email-already')) return 'Этот телефон уже зарегистрирован';
   if (c.includes('invalid') || c.includes('wrong-password') || c.includes('user-not-found')) return 'Неверный телефон или пароль';
   if (c.includes('weak-password')) return 'Пароль — минимум 6 символов';
   if (c.includes('too-many')) return 'Слишком много попыток, подождите';
-  if (c.includes('operation-not-allowed')) return 'Этот способ входа не включён в Firebase';
-  if (c.includes('account-exists')) return 'Этот email уже используется другим способом входа';
+  if (c.includes('operation-not-allowed')) return 'Вход по SMS не включён в Firebase';
   if (c.includes('network')) return 'Нет соединения с интернетом';
   return 'Не получилось: ' + (c || String((e && e.message) || e));
 }

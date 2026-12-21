@@ -14,6 +14,7 @@ import { useShop } from '../store';
 const I: Record<string, string> = {
   back: '<path d="M15 5l-7 7 7 7"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   filter: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
   home: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/>',
   cart: '<path d="M3 4h2l2.4 11h10.8L21 8H7"/><circle cx="9" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/>',
@@ -189,6 +190,30 @@ export function Field({ label, style, ...p }: TextInputProps & { label?: string;
         style={{ minHeight: p.multiline ? 96 : 52, borderRadius: 14, backgroundColor: t.card, borderWidth: 1.5, borderColor: t.line, paddingHorizontal: 16, paddingVertical: p.multiline ? 14 : 0, fontSize: 16, color: t.ink, fontFamily: F.r, textAlignVertical: p.multiline ? 'top' : 'center' }} />
     </View>
   );
+}
+// Поле пароля с кнопкой «Показать». Открытый пароль — моноширинным шрифтом, чтобы не путать 0/O и l/1.
+export function PwField({ label = 'Пароль', ...p }: TextInputProps & { label?: string }) {
+  const t = useTheme();
+  const [show, setShow] = useState(false);
+  return (
+    <View style={{ gap: 6 }}>
+      <T m size={14}>{label}</T>
+      <View style={{ justifyContent: 'center' }}>
+        <TextInput placeholderTextColor={t.mute} autoCapitalize="none" autoCorrect={false} {...p} secureTextEntry={!show}
+          style={{ minHeight: 52, borderRadius: 14, backgroundColor: t.card, borderWidth: 1.5, borderColor: t.line, paddingLeft: 16, paddingRight: 128, fontSize: 16, color: t.ink, fontFamily: show ? F.mono : F.r, letterSpacing: show ? 1 : 0 }} />
+        <Pressable onPress={() => setShow(v => !v)} accessibilityRole="button" accessibilityLabel={show ? 'Скрыть пароль' : 'Показать пароль'}
+          style={{ position: 'absolute', right: 6, height: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: show ? NAVY : ACC, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Icon n="eye" size={16} sw={2.2} color={show ? ACC : NAVY} />
+          <Text style={{ fontFamily: F.eye, fontSize: 10.5, letterSpacing: 0.6, color: show ? ACC : NAVY }}>{show ? 'СКРЫТЬ' : 'ПОКАЗАТЬ'}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+// Подсказка под вторым паролем: совпадают или нет
+export function PwMatch({ a, b }: { a: string; b: string }) {
+  if (!b) return null;
+  return <T b size={13} color={a === b ? '#1a8a3a' : RED} style={{ marginTop: -6 }}>{a === b ? '✓ Пароли совпадают' : 'Пароли не совпадают'}</T>;
 }
 export function Check({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   const t = useTheme();

@@ -7,13 +7,15 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold } from '@expo-google-fonts/manrope';
+import { Unbounded_700Bold } from '@expo-google-fonts/unbounded';
+import { JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
 import { ShopProvider, useShop } from './src/store';
 import { F, RED, SHADOW, useTheme } from './src/theme';
 import { Icon, Toast } from './src/components/ui';
 import { Splash } from './src/components/Splash';
 import { Home, List, Search, ProductScreen, Favs } from './src/screens/Catalog';
 import { Cart, CheckoutScreen, AddrScreen, ShipScreen, PromoScreen, PayScreen } from './src/screens/Checkout';
-import { Orders, Profile, PhoneSheet } from './src/screens/Account';
+import { Orders, Profile } from './src/screens/Account';
 import { Admin } from './src/screens/Admin';
 import { Reels } from './src/screens/Reels';
 import { History } from './src/screens/Reviews';
@@ -90,7 +92,7 @@ function Root() {
 }
 
 export default function App() {
-  const [fonts] = useFonts({ Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold });
+  const [fonts] = useFonts({ Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold, Unbounded_700Bold, JetBrainsMono_700Bold });
   const [intro, setIntro] = useState(true);
   // Витрину монтируем чуть позже, когда заставка уже пошла: в Expo Go первая отрисовка тяжёлая,
   // и анимация заставки не успевала стартовать — было видно только конец.
@@ -106,7 +108,6 @@ export default function App() {
         <View style={{ flex: 1, backgroundColor: t.bg }}>
           <StatusBar style={intro ? 'light' : 'dark'} />
           {main && <Root />}
-          {main && <PhoneSheet />}
           <Toast />
           {intro && <Splash onStart={() => setTimeout(() => setMain(true), 700)} onDone={() => { setMain(true); setIntro(false); }} />}
         </View>
