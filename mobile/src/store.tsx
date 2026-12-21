@@ -14,7 +14,7 @@ import { auth, db, storage } from './firebase';
 import { deletePart, readPart, writePart } from './reelbytes';
 import { OWNER_HASH } from './config';
 import {
-  DEFAULT_SETTINGS, PAY, SHIP, STAT, SMSG, seedProducts, demoReels,
+  DEFAULT_SETTINGS, PAY, SHIP, STAT, SMSG, WA_DEF, isDemo,
   type Addr, type Order, type Review, type OrderItem, type Product, type Reel, type Settings, type Status, type Supplier,
 } from './data';
 import { FAKE, authMsg, mailOf, normPh, sha, uid as mkId } from './util';
@@ -465,12 +465,6 @@ function useShopState() {
 
   // ---- рилсы
   const reels = useMemo(() => [...reelsRaw].sort((a, b) => b.created - a.created), [reelsRaw]);
-  async function seedReels() {
-    const a = demoReels(productsRef.current).filter(r => !reelsRaw.some(x => x.id === r.id));
-    const b = writeBatch(db);
-    a.forEach(({ id, ...r }) => b.set(doc(db, 'reels', id), r));
-    try { await b.commit(); toast('Примеры добавлены'); } catch (e) { cErr(e); }
-  }
   async function updateReel(id: string, title: string, pid: string) {
     try { await updateDoc(doc(db, 'reels', id), { title, pid }); toast('Сохранено'); return true; } catch (e) { cErr(e); return false; }
   }
@@ -518,22 +512,31 @@ function useShopState() {
   async function saveSettings(s: Settings) {
     try { await setDoc(doc(db, 'meta', 'settings'), { ...s }); toast('Настройки сохранены'); } catch (e) { cErr(e); }
   }
-  async function seedCloud() {
+  // ---- WhatsApp поддержки
+  const waNum = () => { const d = normPh(settings.wa ?? WA_DEF); return d.length >= 10 ? d : ''; };
+  const waUrl = (text: string) => 'https://wa.me/' + waNum() + (text ? '?text=' + encodeURIComponent(text) : '');
+  // ---- демо-товары первой версии: удаляем из базы, когда входит владелец
+  const cleaned = useRef(false);
+  useEffect(() => {
+    if (!owner || !loaded || cleaned.current) return;
+    const a = products.filter(isDemo), r = reelsRaw.filter(x => String(x.id).startsWith('demo-'));
+    cleaned.current = true;
+    if (!a.length && !r.length) return;
     const b = writeBatch(db);
-    seedProducts().forEach(p => b.set(doc(collection(db, 'products')), clean(p)));
-    b.set(doc(db, 'meta', 'settings'), { ...settingsRef.current }, { merge: true });
-    try { await b.commit(); toast('Демо-товары загружены'); } catch (e) { cErr(e); }
-  }
+    a.forEach(p => b.delete(doc(db, 'products', p.id)));
+    r.forEach(x => b.delete(doc(db, 'reels', x.id)));
+    b.commit().then(() => toast('Демо-товары удалены: ' + a.length + ' шт')).catch(e => { cleaned.current = false; console.warn('clean', e); });
+  }, [owner, loaded, products, reelsRaw]);
 
   return {
     products, loaded, loadErr, settings, reels, sups, supOf,
-    saveSupplier, deleteSupplier, seedReels, updateReel, deleteReel, uploadReel, reelParts, orders, session, profile, owner, authReady, cart, favs, addrs, recent, cartCount, nNew,
+    saveSupplier, deleteSupplier, waNum, waUrl, updateReel, deleteReel, uploadReel, reelParts, orders, session, profile, owner, authReady, cart, favs, addrs, recent, cartCount, nNew,
     f, setF, ck, setCk, fCount, toastMsg, toast, phoneAsk,
     P, money, retail, unitFor, isNew, sold, promos, filtered, calc,
     toggleFav, setCart, removeFromCart, addRecent, delRecent, clearRecent, addAddr, delAddr,
     reviews, revsOf, rstat, myRev, boughtIn, saveReview, deleteReview,
     login, register, ownerLogin, googleSignIn, finishPhone, cancelPhone, forgot, setRecoveryEmail, isGoogle, currentEmail, logout,
-    placeOrder, setStatus, saveProduct, deleteProduct, saveSettings, seedCloud,
+    placeOrder, setStatus, saveProduct, deleteProduct, saveSettings,
   };
 }
 

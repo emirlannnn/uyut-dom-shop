@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ReviewsBlock, Stars } from './Reviews';
 import { plural } from '../data';
-import { Image, NativeScrollEvent, NativeSyntheticEvent, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Image, Linking, NativeScrollEvent, NativeSyntheticEvent, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import Svg, { Defs, LinearGradient as SvgGrad, Rect, Stop } from 'react-native-svg';
 import { HomeLogo, type HomeLogoRef } from '../components/HomeLogo';
@@ -263,6 +263,7 @@ export function ProductScreen({ route, navigation }: any) {
               </View>
             ))}
           </View>
+          {!!s.waNum() && !s.owner && <Btn kind="ghost" icon="chat" title="Спросить о товаре в WhatsApp" style={{ marginTop: 12 }} onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по товару «' + p.name + '»'))} />}
           <Hr />
           <Lbl style={{ marginTop: 0 }}>Описание</Lbl>
           <T mute>{p.desc}</T>

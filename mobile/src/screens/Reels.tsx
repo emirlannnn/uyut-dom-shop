@@ -151,7 +151,6 @@ export function Reels({ route, navigation }: any) {
         text={s.owner ? 'Загрузите короткое вертикальное видео о товаре. Покупатели увидят его здесь и на главной.' : 'Здесь будут короткие видео о наших товарах.'}>
         {s.owner && <View style={{ alignSelf: 'stretch', gap: 12, marginTop: 8 }}>
           <Btn icon="plus" title="Загрузить рилс" onPress={() => setForm('new')} />
-          <Btn kind="ghost" title="Добавить 4 примера" onPress={s.seedReels} />
         </View>}
       </Empty>
       {top}

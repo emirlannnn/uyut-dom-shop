@@ -1,6 +1,6 @@
 // Профиль, вход и регистрация покупателя, скрытый вход владельца, мои заказы
 import React, { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { NAVY, ACC, RED, WARN, useTheme } from '../theme';
 import { googleAvailable, googleIdToken } from '../google';
@@ -81,6 +81,7 @@ export function Login() {
           <Pressable onPress={() => { setFgPh(ph); setFg('ask'); }} style={{ alignSelf: 'center', padding: 6 }}><T size={14} style={{ textDecorationLine: 'underline' }}>Забыли пароль?</T></Pressable>
           {googleAvailable() && <GoogleButton />}
           <Pressable onPress={() => setMode('own')} style={{ alignSelf: 'center', paddingVertical: 2, opacity: 0.7 }}><T mute size={12}>Вход для владельца</T></Pressable>
+          {!!s.waNum() && <Btn kind="ghost" icon="chat" title="Написать в поддержку в WhatsApp" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по магазину ' + (s.settings.name || 'UiGo')))} />}
         </View>
       )}
       <Sheet visible={!!fg} onClose={() => setFg(null)}>
@@ -224,6 +225,7 @@ export function Profile({ navigation }: any) {
       <MenuRow icon="box" title="История покупок" onPress={() => navigation.navigate('History')} />
       <MenuRow icon="heart" title="Избранное" onPress={() => navigation.navigate('Favs')} />
       <MenuRow icon="pin" title="Мои адреса" onPress={() => navigation.navigate('Addr')} />
+      {!!s.waNum() && <MenuRow icon="chat" title="Поддержка в WhatsApp" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по магазину ' + (s.settings.name || 'UiGo')))} />}
       {!s.isGoogle() && <MenuRow icon="user" title="Email для восстановления" onPress={() => { setMail(real ? cur : ''); setEm('ask'); }} />}
       <MenuRow icon="logout" title="Выйти" chev={false} onPress={s.logout} />
       <NotifCard />

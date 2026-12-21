@@ -7,7 +7,7 @@ import { SvgXml } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { ACC, F, NAVY, RED, SHADOW, useTheme } from '../theme';
-import { PH, type Product } from '../data';
+import { type Product } from '../data';
 import { useShop } from '../store';
 
 // ---- иконки (те же контуры, что в веб-версии)
@@ -55,7 +55,7 @@ export function Glyph({ cat, size }: { cat: string; size: number }) {
   return <View style={{ opacity: 0.55 }}><SvgXml xml={`<svg viewBox="0 0 64 64">${G[cat] || G.decor}</svg>`} width={size} height={size} /></View>;
 }
 
-export const imgSource = (p: Product) => (p.img ? { uri: p.img } : PH[p.name] ?? null);
+export const imgSource = (p: Product) => (p.img ? { uri: p.img } : null);
 export function ProductImage({ p, style, radius = 20 }: { p: Product; style?: StyleProp<ViewStyle>; radius?: number }) {
   const t = useTheme();
   const src = imgSource(p);
