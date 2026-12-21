@@ -78,7 +78,7 @@ export function Login() {
           <Btn title="Войти" loading={busy} onPress={() => run(() => s.login(ph, pw.trim()))} />
           <Pressable onPress={() => { setFgPh(ph); setFg('ask'); }} style={{ alignSelf: 'center', padding: 6 }}><T size={14} style={{ textDecorationLine: 'underline' }}>Забыли пароль?</T></Pressable>
           <Pressable onPress={() => go('own')} style={{ alignSelf: 'center', paddingVertical: 2, opacity: 0.7 }}><T mute size={12}>Вход для владельца</T></Pressable>
-          {!!s.waNum() && <Btn kind="ghost" icon="chat" title="Написать в поддержку в WhatsApp" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по магазину ' + (s.settings.name || 'UiGo')))} />}
+          {!!s.waNum() && <Btn kind="ghost" icon="wa" title="Написать в поддержку в WhatsApp" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по магазину ' + (s.settings.name || 'UiGo')))} />}
         </View>
       )}
       <SmsSheet phone={sms ? sms.ph : null} onCode={onSmsCode} onCancel={() => setSms(null)} />
@@ -116,7 +116,7 @@ export function Login() {
         {fg === 'old' && <>
           <T b size={20} style={{ textAlign: 'center' }}>Номер ещё не подтверждён</T>
           <T mute style={{ textAlign: 'center' }}>Этот аккаунт создан до входа по SMS, и пароль по коду для него сменить нельзя. Напишите в магазин — вам помогут восстановить доступ.</T>
-          {!!s.waNum() && <Btn icon="chat" title="Написать в WhatsApp" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Не могу войти в аккаунт ' + fmtPh(normPh(fgPh))))} />}
+          {!!s.waNum() && <Btn icon="wa" title="Написать в WhatsApp" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Не могу войти в аккаунт ' + fmtPh(normPh(fgPh))))} />}
           <Btn kind="ghost" title="Понятно" onPress={() => setFg(null)} />
         </>}
       </Sheet>
@@ -226,7 +226,7 @@ export function Profile({ navigation }: any) {
       <MenuRow icon="box" title="История покупок" onPress={() => navigation.navigate('History')} />
       <MenuRow icon="heart" title="Избранное" onPress={() => navigation.navigate('Favs')} />
       <MenuRow icon="pin" title="Мои адреса" onPress={() => navigation.navigate('Addr')} />
-      {!!s.waNum() && <MenuRow icon="chat" title="Поддержка в WhatsApp" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по магазину ' + (s.settings.name || 'UiGo')))} />}
+      {!!s.waNum() && <MenuRow icon="wa" title="Поддержка в WhatsApp" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по магазину ' + (s.settings.name || 'UiGo')))} />}
       {!s.hasPhone() && <MenuRow icon="user" title="Подтвердить номер для восстановления" onPress={() => setSms(true)} />}
       <MenuRow icon="logout" title="Выйти" chev={false} onPress={s.logout} />
       <NotifCard />

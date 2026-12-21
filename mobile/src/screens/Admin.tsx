@@ -269,7 +269,7 @@ function SupInfo({ x, onEdit, onEditProduct, onClose }: { x: Supplier; onEdit: (
       </View>
       {!!x.phone && <View style={{ flexDirection: 'row', gap: 12 }}>
         <Btn kind="ghost" icon="phone" title="Позвонить" style={{ flex: 1 }} onPress={() => Linking.openURL('tel:+' + d)} />
-        <Btn kind="ghost" icon="chat" title="WhatsApp" style={{ flex: 1 }} onPress={() => Linking.openURL('https://wa.me/' + d)} />
+        <Btn kind="ghost" icon="wa" title="WhatsApp" style={{ flex: 1 }} onPress={() => Linking.openURL('https://wa.me/' + d)} />
       </View>}
       <T b size={16}>Товары от поставщика ({ps.length})</T>
       {ps.length ? ps.map(p => (
