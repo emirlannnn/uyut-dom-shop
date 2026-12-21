@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { OK, WARN, useTheme } from '../theme';
-import { PAY, SHIP } from '../data';
+import { DISTR, PAY, SHIP, STREETS, stFind } from '../data';
 import { useShop } from '../store';
 import { fmtPh } from '../util';
 import {
@@ -109,19 +109,55 @@ export function CheckoutScreen({ navigation }: any) {
 
 export function AddrScreen({ navigation }: any) {
   const s = useShop();
-  const [n, setN] = useState(''), [tx, setTx] = useState('');
+  const t = useTheme();
+  const [n, setN] = useState(''), [d, setD] = useState(''), [st, setSt] = useState(''), [h, setH] = useState(''), [ap, setAp] = useState(''), [c, setC] = useState(''), [sure, setSure] = useState(false);
   const sel = s.ck.addr || (s.addrs[0] && s.addrs[0].id);
+  const sug = st.trim() ? stFind(st).filter(x => x !== st) : [];
   return (
     <Screen foot={<Btn style={{ flex: 1 }} title="Готово" disabled={!s.addrs.length} onPress={() => navigation.goBack()} />}>
       <Bar title="Адрес доставки" />
-      {s.addrs.map(x => <OptRow key={x.id} icon="pin" title={x.name} sub={x.text} radio={sel === x.id} onPress={() => s.setCk({ ...s.ck, addr: x.id })} />)}
+      {s.addrs.map(x => (
+        <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ flex: 1 }}><OptRow icon="pin" title={x.name} sub={x.text} radio={sel === x.id} onPress={() => s.setCk({ ...s.ck, addr: x.id })} /></View>
+          <View style={{ marginBottom: 14 }}><IconBtn n="trash" label="Удалить адрес" onPress={() => s.delAddr(x.id)} /></View>
+        </View>
+      ))}
       <View style={{ gap: 14, marginTop: 8 }}>
         <T b size={16}>Новый адрес</T>
+        <View style={{ backgroundColor: t.tile, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', gap: 8 }}>
+          <Icon n="pin" size={18} /><T size={14} style={{ flex: 1 }}>Доставляем по Бишкеку. Начните вводить улицу или микрорайон и выберите из списка.</T>
+        </View>
         <Field label="Название" placeholder="Дом, Работа, Офис" value={n} onChangeText={setN} />
-        <Field label="Адрес" placeholder="Улица, дом, квартира" value={tx} onChangeText={setTx} />
+        <View style={{ gap: 6 }}>
+          <T m size={14}>Район</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {['', ...DISTR].map(x => (
+              <Pressable key={x || '-'} onPress={() => setD(x)} style={{ paddingHorizontal: 14, minHeight: 38, borderRadius: 999, justifyContent: 'center', backgroundColor: d === x ? t.btn : t.card, borderWidth: 1.5, borderColor: d === x ? t.btn : t.line }}>
+                <T b size={14} color={d === x ? t.btnInk : t.ink}>{x || 'Не знаю'}</T>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+        <View>
+          <Field label="Улица или микрорайон" placeholder="Например, Киевская или Джал" value={st} onChangeText={x => { setSt(x); setSure(false); }} autoCorrect={false} autoCapitalize="words" />
+          {sug.map(x => (
+            <Pressable key={x} onPress={() => { setSt(x); setSure(false); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 12, borderBottomWidth: 1, borderColor: t.line }}>
+              <Icon n="pin" size={18} color={t.btn} /><T b>{x}</T>
+            </Pressable>
+          ))}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <Field style={{ flex: 1 }} label="Дом" placeholder="120" value={h} onChangeText={setH} />
+          <Field style={{ flex: 1 }} label="Кв. / офис" placeholder="необязательно" value={ap} onChangeText={setAp} />
+        </View>
+        <Field label="Ориентир или комментарий" placeholder="Подъезд, этаж, рядом с…" value={c} onChangeText={setC} />
         <Btn kind="ghost" icon="plus" title="Добавить адрес" onPress={() => {
-          if (!n.trim() || !tx.trim()) { s.toast('Заполните название и адрес'); return; }
-          s.addAddr(n.trim(), tx.trim()); setN(''); setTx('');
+          const street = st.trim(), house = h.trim(), apt = ap.trim(), note = c.trim();
+          if (!n.trim() || !street || !house) { s.toast('Заполните название, улицу и дом'); return; }
+          if (!STREETS.some(x => x.toLowerCase() === street.toLowerCase()) && !sure) { setSure(true); s.toast('Такой улицы нет в списке Бишкека. Проверьте и нажмите ещё раз'); return; }
+          const text = 'г. Бишкек' + (d ? ', ' + d + ' р-н' : '') + ', ' + street + ', д. ' + house + (apt ? ', кв. ' + apt : '') + (note ? ' (' + note + ')' : '');
+          s.addAddr(n.trim(), text, { city: 'Бишкек', district: d, street, house, apt, note });
+          setN(''); setD(''); setSt(''); setH(''); setAp(''); setC(''); setSure(false);
         }} />
       </View>
     </Screen>

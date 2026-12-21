@@ -16,6 +16,7 @@ import { Cart, CheckoutScreen, AddrScreen, ShipScreen, PromoScreen, PayScreen } 
 import { Orders, Profile, PhoneSheet } from './src/screens/Account';
 import { Admin } from './src/screens/Admin';
 import { Reels } from './src/screens/Reels';
+import { History } from './src/screens/Reviews';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -79,6 +80,7 @@ function Root() {
         <Stack.Screen name="Search" component={Search} options={{ animation: 'fade' }} />
         <Stack.Screen name="Checkout" component={CheckoutScreen} />
         <Stack.Screen name="Addr" component={AddrScreen} />
+        <Stack.Screen name="History" component={History} />
         <Stack.Screen name="Ship" component={ShipScreen} />
         <Stack.Screen name="Promo" component={PromoScreen} />
         <Stack.Screen name="Pay" component={PayScreen} />

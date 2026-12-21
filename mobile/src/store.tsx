@@ -15,7 +15,7 @@ import { deletePart, readPart, writePart } from './reelbytes';
 import { OWNER_HASH } from './config';
 import {
   DEFAULT_SETTINGS, PAY, SHIP, STAT, SMSG, seedProducts, demoReels,
-  type Addr, type Order, type OrderItem, type Product, type Reel, type Settings, type Status, type Supplier,
+  type Addr, type Order, type Review, type OrderItem, type Product, type Reel, type Settings, type Status, type Supplier,
 } from './data';
 import { FAKE, authMsg, mailOf, normPh, sha, uid as mkId } from './util';
 import { buzz, notify, scheduleRemind, cancelRemind, setBadge } from './notify';
@@ -42,6 +42,7 @@ function useShopState() {
   const [loadErr, setLoadErr] = useState('');
   const [reelsRaw, setReels] = useState<Reel[]>([]);
   const [sups, setSups] = useState<Supplier[]>([]);
+  const [reviews, setReviews] = useState<Review[]>([]);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [orders, setOrders] = useState<Order[]>([]);
   const [session, setSession] = useState<Session>(null);
@@ -159,12 +160,39 @@ function useShopState() {
   };
   const delRecent = (i: number) => upd(l => { (l.recent[key] || []).splice(i, 1); });
   const clearRecent = () => upd(l => { l.recent[key] = []; });
-  const addAddr = (name: string, text: string) => {
-    const a = { id: mkId(), name, text };
+  const addAddr = (name: string, text: string, extra: Partial<Addr> = {}) => {
+    const a: Addr = { ...extra, id: mkId(), name, text };
     upd(l => { (l.addrs[key] || (l.addrs[key] = [])).push(a); });
     setCk(c => ({ ...c, addr: a.id }));
     toast('Адрес добавлен');
   };
+
+  const delAddr = (id: string) => {
+    upd(l => { l.addrs[key] = (l.addrs[key] || []).filter(a => a.id !== id); });
+    if (ck.addr === id) setCk(c => ({ ...c, addr: null }));
+    toast('Адрес удалён');
+  };
+
+  // ---- Отзывы и история покупок
+  const revsOf = (pid: string) => reviews.filter(r => r.pid === pid).sort((a, b) => b.date - a.date);
+  const rstat = (pid: string) => {
+    const a = reviews.filter(r => r.pid === pid), c = [0, 0, 0, 0, 0];
+    a.forEach(r => { if (r.stars >= 1 && r.stars <= 5) c[r.stars - 1]++; });
+    return { n: a.length, r: a.length ? a.reduce((x, r) => x + r.stars, 0) / a.length : 0, c };
+  };
+  const myRev = (pid: string) => (session && session.role === 'user' ? reviews.find(r => r.id === pid + '_' + session.uid) || null : null);
+  const boughtIn = (pid: string) => (session && session.role === 'user'
+    ? orders.filter(o => o.status === 'done' && (o.items || []).some(i => i.pid === pid)).sort((a, b) => b.date - a.date)[0] || null : null);
+  async function saveReview(pid: string, stars: number, text: string) {
+    const s = sessRef.current; if (!s || s.role !== 'user') { toast('Войдите, чтобы оставить отзыв'); return false; }
+    const o = boughtIn(pid), m = myRev(pid);
+    if (!o && !m) { toast('Оценить можно после доставки заказа'); return false; }
+    const r = { pid, uid: s.uid, name: String(profile.name || 'Покупатель').trim().split(/\s+/)[0].slice(0, 40), stars: Math.round(stars), text: text.trim().slice(0, 1000), date: Date.now(), oid: o ? o.id : (m && m.oid) || '' };
+    try { await setDoc(doc(db, 'reviews', pid + '_' + s.uid), r); toast(m ? 'Отзыв обновлён' : 'Спасибо за отзыв!'); return true; } catch (e) { cErr(e); return false; }
+  }
+  async function deleteReview(id: string) {
+    try { await deleteDoc(doc(db, 'reviews', id)); toast('Отзыв удалён'); } catch (e) { cErr(e); }
+  }
 
   // ---- Firebase: товары и настройки
   useEffect(() => {
@@ -174,11 +202,12 @@ function useShopState() {
       setLoaded(true); setLoadErr(''); clearTimeout(slow);
     }, e => { console.error(e); setLoaded(true); setLoadErr(String(e && (e as any).code || e)); clearTimeout(slow); });
     // рилсы читают все; если правила базы ещё не обновлены, раздел просто пуст
+    const u4 = onSnapshot(collection(db, 'reviews'), q => setReviews(q.docs.map(d => ({ ...(d.data() as any), id: d.id }))), e => console.warn('reviews', e));
     const u3 = onSnapshot(collection(db, 'reels'), q => setReels(q.docs.map(d => ({ ...(d.data() as any), id: d.id }))), e => console.warn('reels', e));
     const u2 = onSnapshot(doc(db, 'meta', 'settings'), d => {
       if (d.exists()) setSettings(s => { const n = { ...s, ...(d.data() as any) }; if (n.name === 'Уютный дом') n.name = 'UiGo'; return n; });
     }, () => {});
-    return () => { u1(); u2(); u3(); clearTimeout(slow); };
+    return () => { u1(); u2(); u3(); u4(); clearTimeout(slow); };
   }, []);
 
   // ---- уведомления владельцу: значок и ежечасное напоминание
@@ -501,7 +530,8 @@ function useShopState() {
     saveSupplier, deleteSupplier, seedReels, updateReel, deleteReel, uploadReel, reelParts, orders, session, profile, owner, authReady, cart, favs, addrs, recent, cartCount, nNew,
     f, setF, ck, setCk, fCount, toastMsg, toast, phoneAsk,
     P, money, retail, unitFor, isNew, sold, promos, filtered, calc,
-    toggleFav, setCart, removeFromCart, addRecent, delRecent, clearRecent, addAddr,
+    toggleFav, setCart, removeFromCart, addRecent, delRecent, clearRecent, addAddr, delAddr,
+    reviews, revsOf, rstat, myRev, boughtIn, saveReview, deleteReview,
     login, register, ownerLogin, googleSignIn, finishPhone, cancelPhone, forgot, setRecoveryEmail, isGoogle, currentEmail, logout,
     placeOrder, setStatus, saveProduct, deleteProduct, saveSettings, seedCloud,
   };

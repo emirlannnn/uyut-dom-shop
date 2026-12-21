@@ -5,6 +5,7 @@ import { ACC, INK, RED, SHADOW, useTheme } from '../theme';
 import type { Product } from '../data';
 import { useShop } from '../store';
 import { Icon, Pill, ProductImage, SupLine, T } from './ui';
+import { RatingLine } from '../screens/Reviews';
 
 export function ProductCard({ p }: { p: Product }) {
   const t = useTheme();
@@ -23,6 +24,7 @@ export function ProductCard({ p }: { p: Product }) {
         </View>
         <View style={{ paddingHorizontal: 4, gap: 6 }}>
         <T b numberOfLines={2} style={{ lineHeight: 20 }}>{p.name}</T>
+        <RatingLine pid={p.id} />
         <SupLine pid={p.id} />
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           {p.stock > 0 ? <T mute size={12}>в наличии {p.stock}</T> : <T size={12} color={RED}>нет в наличии</T>}
