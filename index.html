@@ -442,6 +442,10 @@ const ld=()=>{try{return JSON.parse(localStorage.getItem(K))||null}catch(e){retu
 const CFG=window.SHOP_FIREBASE||null,CLOUD=!!(CFG&&CFG.config&&CFG.config.apiKey);
 const digits=s=>String(s||'').replace(/\D/g,'');
 const normPh=ph=>{let d=digits(ph);if(d.length===10&&d[0]==='0')d='996'+d.slice(1);else if(d.length===9)d='996'+d;return d};
+const WA_DEF='+996880880882';
+const waNum=()=>{const d=normPh(S.settings.wa==null?WA_DEF:S.settings.wa);return d.length>=10?d:''};
+const waUrl=t=>'https://wa.me/'+waNum()+(t?'?text='+encodeURIComponent(t):'');
+const WAI='<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="fill:#25D366;stroke:none"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
 const fmtPh=p=>{const d=String(p||'');return /^996\d{9}$/.test(d)?'+996 '+d.slice(3,6)+' '+d.slice(6,9)+' '+d.slice(9):d};
 const mailOf=ph=>'p'+normPh(ph)+'@phone.uyut.app';
 const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
@@ -465,54 +469,26 @@ const G={
 const catOf=id=>CATS.find(c=>c.id===id)||CATS[0];
 const glyph=id=>`<svg class="g" viewBox="0 0 64 64" aria-hidden="true">${G[id]||G.decor}</svg>`;
 const daysAgo=d=>Date.now()-d*864e5;
-const beautySeed=P=>[
-   P('Крем для рук увлажняющий 75 мл','beauty',350,250,80,0,3,'С маслом ши и витамином E, быстро впитывается.'),
-   P('Шампунь для всех типов волос 400 мл','beauty',490,360,60,15,10,'Мягкое очищение без сульфатов.'),
-   P('Гель для душа 500 мл','beauty',420,300,70,0,25,'Свежий аромат, подходит для ежедневного использования.'),
-   P('Жидкое мыло 300 мл','beauty',220,150,120,10,40,'С дозатором, нейтральный pH.'),
-   P('Губная помада матовая','beauty',690,490,30,0,2,'Стойкая, не сушит губы.'),
-   P('Набор кистей для макияжа, 7 шт','beauty',1290,950,15,20,18,'Мягкий ворс, чехол в комплекте.')];
+/* названия демо-товаров из первой версии: их удаляем, если они остались в базе (у настоящих товаров есть своё фото) */
+const DEMO_NAMES=new Set(["Сковорода с антипригарным покрытием 26 см", "Набор кухонных ножей, 5 шт", "Кастрюля эмалированная 3 л", "Плед флисовый 150×200", "Комплект постельного белья, евро", "Полотенце махровое 70×140", "Контейнеры для продуктов, 6 шт", "Корзина плетёная с ручками", "Вакуумные пакеты для одежды, 5 шт", "Швабра с отжимом и ведром", "Губки для посуды, 10 шт", "Средство для стёкол 500 мл", "Ваза керамическая 25 см", "Настенные часы бесшумные", "Настольная LED-лампа", "Гирлянда тёплый свет 10 м", "Коврик для ванной противоскользящий", "Набор для ванной: дозатор и стакан", "Крем для рук увлажняющий 75 мл", "Шампунь для всех типов волос 400 мл", "Гель для душа 500 мл", "Жидкое мыло 300 мл", "Губная помада матовая", "Набор кистей для макияжа, 7 шт"]);
+const isDemo=p=>p&&DEMO_NAMES.has(p.name)&&!p.img;
 const SHIP=[{id:'pick',n:'Самовывоз',d:'Сегодня, из магазина',p:0},{id:'std',n:'Обычная доставка',d:'1–2 дня',p:150},{id:'exp',n:'Экспресс',d:'В течение 3 часов',p:350}];
 const PAY=[{id:'cash',n:'Наличными при получении'},{id:'card',n:'Картой курьеру'},{id:'transfer',n:'Переводом на карту'}];
 const seed=()=>{
- const P=(name,cat,price,whole,stock,disc,age,desc)=>({id:uid(),name,cat,price,whole,stock,disc,created:daysAgo(age),desc,img:''});
  return{settings:{name:'UiGo',cur:'сом',th:10,newDays:14,promos:'ДОМ10 10 Скидка 10% на первый заказ\nОПТ5 5 Дополнительно 5% для оптовиков'},
   owner:{login:'admin',pass:'admin123'},users:[{phone:'0555000111',name:'Айгерим',pass:'1234'}],
-  products:[
-   P('Сковорода с антипригарным покрытием 26 см','kitchen',1890,1490,42,15,40,'Подходит для всех плит, включая индукционные. Съёмная ручка.'),
-   P('Набор кухонных ножей, 5 шт','kitchen',2450,1990,18,0,5,'Нержавеющая сталь, подставка из бамбука.'),
-   P('Кастрюля эмалированная 3 л','kitchen',1350,1050,25,0,60,'Эмаль без сколов, крышка из стекла.'),
-   P('Плед флисовый 150×200','textile',1590,1190,60,20,30,'Мягкий и тёплый, не скатывается после стирки.'),
-   P('Комплект постельного белья, евро','textile',3290,2690,14,0,3,'Сатин, 100% хлопок. Наволочки 50×70.'),
-   P('Полотенце махровое 70×140','textile',590,420,120,0,80,'Плотность 450 г/м², хорошо впитывает.'),
-   P('Контейнеры для продуктов, 6 шт','storage',990,720,75,10,8,'Пищевой пластик, герметичные крышки.'),
-   P('Корзина плетёная с ручками','storage',1190,890,22,0,2,'Для белья, игрушек и пледов.'),
-   P('Вакуумные пакеты для одежды, 5 шт','storage',690,490,90,25,50,'Экономят до 75% места в шкафу.'),
-   P('Швабра с отжимом и ведром','clean',2190,1790,16,0,6,'Микрофибра, отжим ногой, ведро 10 л.'),
-   P('Губки для посуды, 10 шт','clean',190,120,300,0,90,'Двухсторонние, абразивный слой.'),
-   P('Средство для стёкол 500 мл','clean',240,170,140,15,70,'Без разводов, приятный запах.'),
-   P('Ваза керамическая 25 см','decor',1490,1150,12,0,1,'Матовая глазурь, ручная работа.'),
-   P('Настенные часы бесшумные','decor',1290,990,8,30,45,'Диаметр 30 см, плавный ход.'),
-   P('Настольная LED-лампа','light',1790,1390,20,0,4,'Три режима яркости, USB-зарядка.'),
-   P('Гирлянда тёплый свет 10 м','light',690,450,5,20,20,'100 светодиодов, 8 режимов.'),
-   P('Коврик для ванной противоскользящий','bath',790,560,34,0,12,'Быстро сохнет, можно стирать.'),
-   P('Набор для ванной: дозатор и стакан','bath',990,740,0,0,35,'Керамика, 3 предмета.'),
-   ...beautySeed(P)],orders:[],carts:{},favs:{},addrs:{},recent:{},session:null,v2:1,v3:1};
+  products:[],orders:[],carts:{},favs:{},addrs:{},recent:{},session:null,v2:1,v3:1};
 };
 let S=ld()||seed();
 if(!S.carts)S.carts={};
-if(!S.v2){if(!S.products.some(p=>p.cat==='beauty'))S.products.push(...beautySeed((name,cat,price,whole,stock,disc,age,desc)=>({id:uid(),name,cat,price,whole,stock,disc,created:daysAgo(age),desc,img:''})));S.v2=1}
 if(!S.v3){S.favs=S.favs||{};S.addrs=S.addrs||{};S.recent=S.recent||{};if(S.settings.promos==null)S.settings.promos='ДОМ10 10 Скидка 10% на первый заказ\nОПТ5 5 Дополнительно 5% для оптовиков';S.v3=1}
 if(!S.v4){if(S.settings.name==='Уютный дом')S.settings.name='UiGo';S.v4=1}
 if(!S.sups)S.sups=[];
 if(!S.reviews)S.reviews=[];
-if(!S.vSup){if(!CLOUD&&!S.sups.length){const ids=ns=>S.products.filter(p=>ns.includes(p.name)).map(p=>p.id);
- S.sups=[{id:uid(),name:'ОсОО «Кухня Плюс»',person:'Бакыт',phone:'0700123456',addr:'Бишкек, рынок «Дордой», контейнер 14',note:'Посуда и ножи. Заказ от 5 000 сом, привозят за 2 дня.',created:Date.now(),pids:ids(['Сковорода с антипригарным покрытием 26 см','Набор кухонных ножей, 5 шт','Кастрюля эмалированная 3 л'])},
-  {id:uid(),name:'Бьюти Опт',person:'Айпери',phone:'0555987654',addr:'Бишкек, ул. Киевская 120',note:'Косметика оптом, оплата переводом.',created:Date.now(),pids:ids(['Крем для рук увлажняющий 75 мл','Шампунь для всех типов волос 400 мл','Гель для душа 500 мл','Губная помада матовая'])}]}S.vSup=1}
+if(!S.vClean){S.products=(S.products||[]).filter(p=>!isDemo(p));S.reels=(S.reels||[]).filter(r=>!String(r.id).startsWith('demo-'));S.sups=S.sups.filter(x=>!['ОсОО «Кухня Плюс»','Бьюти Опт'].includes(x.name));S.v5=1;S.vSup=1;S.vClean=1}
 save();
 
-const PH={"Сковорода с антипригарным покрытием 26 см":{f:'img/pan.jpg'},"Набор кухонных ножей, 5 шт":{f:'img/knives.jpg'},"Кастрюля эмалированная 3 л":{f:'img/pot.jpg'},"Плед флисовый 150×200":{f:'img/blanket.jpg'},"Комплект постельного белья, евро":{f:'img/linen.jpg'},"Полотенце махровое 70×140":{f:'img/towel.jpg'},"Контейнеры для продуктов, 6 шт":{f:'img/containers.jpg'},"Корзина плетёная с ручками":{f:'img/basket.jpg'},"Вакуумные пакеты для одежды, 5 шт":{f:'img/vacuum.jpg'},"Швабра с отжимом и ведром":{f:'img/mop.jpg'},"Губки для посуды, 10 шт":{f:'img/sponge.jpg'},"Средство для стёкол 500 мл":{f:'img/glass.jpg'},"Ваза керамическая 25 см":{f:'img/vase.jpg'},"Настенные часы бесшумные":{f:'img/clock.jpg'},"Настольная LED-лампа":{f:'img/lamp.jpg'},"Гирлянда тёплый свет 10 м":{f:'img/garland.jpg'},"Коврик для ванной противоскользящий":{f:'img/bathmat.jpg'},"Набор для ванной: дозатор и стакан":{f:'img/bathset.jpg'},"Крем для рук увлажняющий 75 мл":{f:'img/cream.jpg'},"Шампунь для всех типов волос 400 мл":{f:'img/shampoo.jpg'},"Гель для душа 500 мл":{f:'img/gel.jpg'},"Жидкое мыло 300 мл":{f:'img/soap.jpg'},"Губная помада матовая":{f:'img/lipstick.jpg'},"Набор кистей для макияжа, 7 шт":{f:'img/brushes.jpg'}};
-const src=p=>p.img||(PH[p.name]&&PH[p.name].f)||'';
+const src=p=>p.img||'';
 const money=n=>Math.round(n).toLocaleString('ru-RU')+' '+S.settings.cur;
 const retail=p=>Math.round(p.price*(1-(p.disc||0)/100));
 const unitFor=(p,q)=>q>=S.settings.th&&p.whole>0?Math.min(p.whole,retail(p)):retail(p);
@@ -638,6 +614,7 @@ function detail(){
  <div class="meta"><span class="pill">${esc(catOf(p.cat).n)}</span>${s?`<span class="pill">продано ${s}</span>`:''}${p.disc?`<span class="pill" style="background:var(--red);color:#fff">−${p.disc}%</span>`:''}${isNew(p)?'<span class="pill">новинка</span>':''}<span>${p.stock>0?`в наличии ${p.stock} шт`:'нет в наличии'}</span></div>
  ${owner()?(()=>{const s=supOf(p.id);return`<div class="note" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span>${ic('truck')} Поставщик: <b style="color:var(--ink)">${s?esc(s.name):'нет, свой товар'}</b></span>${s?`<button class="sm" data-sup="${s.id}">Открыть</button>`:''}</div><div class="muted" style="font-size:12px;margin-top:4px">Видите только вы</div>`})():''}
  <div class="perks"><div>${ic('truck')}<b>Доставка</b>или самовывоз</div><div>${ic('box')}<b>Опт</b>от ${S.settings.th} шт</div><div>${ic('tag')}<b>Скидки</b>и промокоды</div></div>
+ ${waNum()&&!owner()?`<button class="btn ghost" data-wa="${p.id}" style="margin-top:12px">${WAI}Спросить о товаре в WhatsApp</button>`:''}
  <hr><div class="lbl" style="margin-top:0">Описание</div><p class="desc">${esc(p.desc)}</p>${reelsForProduct(p)}${revBlock(p)}
  <div class="lbl">Цена</div><div class="pr" style="font-size:20px">${money(r)}${p.disc?`<span class="old">${money(p.price)}</span>`:''}</div>
  ${w?`<div class="note">Оптовая цена <b>${money(w)}</b> за шт при заказе от ${S.settings.th} шт</div>`:''}
@@ -798,7 +775,7 @@ function profile(){
  <div class="menu"><button data-tabgo="adm">${ic('chart')}<span>Панель владельца</span>${ic('chev','i chev')}</button>${standalone()?'':`<button data-install>${ic('plus')}<span>Установить на телефон</span>${ic('chev','i chev')}</button>`}<button data-logout>${ic('logout')}<span>Выйти</span></button></div>`;
  const u=prof();
  return`<div class="bar"><h1>Профиль</h1></div><div style="display:grid;justify-items:center;gap:6px;margin:12px 0 20px"><div class="av">${esc((u.name||'?')[0])}</div><b style="font-size:20px">${esc(u.name)}</b><span class="muted">${esc(fmtPh(s.phone))}</span></div>
- <div class="menu"><button data-tabgo="orders">${ic('orders')}<span>Мои заказы</span>${ic('chev','i chev')}</button><button data-go="hist">${ic('box')}<span>История покупок</span>${ic('chev','i chev')}</button><button data-go="favs">${ic('heart')}<span>Избранное</span>${ic('chev','i chev')}</button><button data-go="addr">${ic('pin')}<span>Мои адреса</span>${ic('chev','i chev')}</button>${CLOUD&&!isG()?`<button data-recmail>${ic('user')}<span>Email для восстановления</span>${ic('chev','i chev')}</button>`:''}${standalone()?'':`<button data-install>${ic('plus')}<span>Установить на телефон</span>${ic('chev','i chev')}</button>`}<button data-logout>${ic('logout')}<span>Выйти</span></button></div>`;
+ <div class="menu"><button data-tabgo="orders">${ic('orders')}<span>Мои заказы</span>${ic('chev','i chev')}</button><button data-go="hist">${ic('box')}<span>История покупок</span>${ic('chev','i chev')}</button><button data-go="favs">${ic('heart')}<span>Избранное</span>${ic('chev','i chev')}</button><button data-go="addr">${ic('pin')}<span>Мои адреса</span>${ic('chev','i chev')}</button>${waNum()?`<button data-wa>${WAI}<span>Поддержка в WhatsApp</span>${ic('chev','i chev')}</button>`:''}${CLOUD&&!isG()?`<button data-recmail>${ic('user')}<span>Email для восстановления</span>${ic('chev','i chev')}</button>`:''}${standalone()?'':`<button data-install>${ic('plus')}<span>Установить на телефон</span>${ic('chev','i chev')}</button>`}<button data-logout>${ic('logout')}<span>Выйти</span></button></div>`;
 }
 const GSVG='<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 function login(){
@@ -807,13 +784,13 @@ function login(){
  if(st.lm==='own'&&CLOUD)return h+`<form class="form" id="fOwnC"><h2 style="font-size:26px">Вход для владельца</h2><label>Телефон владельца<input type="tel" id="oPh" inputmode="tel" autocomplete="username" required></label><label>Пароль<input type="password" id="oPw" autocomplete="current-password" minlength="6" required></label><label class="ck"><input type="checkbox" id="oFirst">Первый вход: создать пароль владельца</label><button class="btn">Войти</button><p class="muted">Аккаунт владельца один. Войти сюда можно только с номером владельца.</p></form>${back}`;
  if(st.lm==='own')return h+`<form class="form" id="fOwn"><h2 style="font-size:26px">Вход для владельца</h2><label>Логин<input type="text" id="oL" autocomplete="username" required></label><label>Пароль<input type="password" id="oP" autocomplete="current-password" required></label><button class="btn">Войти</button><p class="muted">Для демо: логин admin, пароль admin123. Смените их в панели → Настройки.</p></form>${back}`;
  if(st.lm==='reg')return h+seg+`<form class="form" id="fReg"><h2 style="font-size:26px">Создать аккаунт</h2><label>Имя<input type="text" id="rN" required></label><label>Телефон<input type="tel" id="rP" inputmode="tel" required></label><label>Пароль<input type="password" id="rW" minlength="${CLOUD?6:4}" required></label>${CLOUD?'<label>Email — необязательно, нужен чтобы восстановить пароль<input type="email" id="rE" autocomplete="email"></label>':''}<button class="btn">Зарегистрироваться</button>${CLOUD?`<div class="or"><span>или</span></div><button type="button" class="btn ghost gbtn" data-google>${GSVG}Войти через Google</button>`:''}</form>`;
- return h+seg+`<form class="form" id="fIn"><h2 style="font-size:26px">Вход в аккаунт</h2><label>Телефон<input type="tel" id="iP" inputmode="tel" autocomplete="username" required></label><label>Пароль<input type="password" id="iW" autocomplete="current-password" required></label><button class="btn">Войти</button>${CLOUD?'<button type="button" class="link" data-forgot>Забыли пароль?</button>':'<p class="muted">Для демо: телефон 0555000111, пароль 1234.</p>'}${CLOUD?`<div class="or"><span>или</span></div><button type="button" class="btn ghost gbtn" data-google>${GSVG}Войти через Google</button>`:''}<button type="button" class="link owl" data-lm="own">Вход для владельца</button></form>${standalone()?'':`<button type="button" class="link" data-install style="display:block;margin:10px auto">Установить приложение на телефон</button>`}`;
+ return h+seg+`<form class="form" id="fIn"><h2 style="font-size:26px">Вход в аккаунт</h2><label>Телефон<input type="tel" id="iP" inputmode="tel" autocomplete="username" required></label><label>Пароль<input type="password" id="iW" autocomplete="current-password" required></label><button class="btn">Войти</button>${CLOUD?'<button type="button" class="link" data-forgot>Забыли пароль?</button>':'<p class="muted">Для демо: телефон 0555000111, пароль 1234.</p>'}${CLOUD?`<div class="or"><span>или</span></div><button type="button" class="btn ghost gbtn" data-google>${GSVG}Войти через Google</button>`:''}<button type="button" class="link owl" data-lm="own">Вход для владельца</button></form>${waNum()?`<button type="button" class="btn ghost" data-wa style="margin-top:14px">${WAI}Написать в поддержку в WhatsApp</button>`:''}${standalone()?'':`<button type="button" class="link" data-install style="display:block;margin:10px auto">Установить приложение на телефон</button>`}`;
 }
 
 function admin(){
  if(!owner())return login();
  const seg=`<div class="bar"><h1>Панель владельца</h1></div><div class="seg">${[['sum','Сводка'],['prod','Товары'],['ord','Заказы'],['sup','Поставщики'],['set','Настройки']].map(([k,t])=>`<button data-adm="${k}" class="${st.adm===k?'on':''}">${t}${k==='ord'&&S.orders.some(o=>o.status==='new')?' •':''}</button>`).join('')}</div>`;
- if(st.adm==='prod')return seg+(CLOUD&&!S.products.length?`<button class="btn ghost" data-seedcloud style="margin-bottom:12px">Загрузить демо-товары (${seed().products.length} шт)</button>`:'')+`<button class="btn" data-newp>${ic('plus')}Добавить товар</button><div class="sbox" style="margin:14px 0 4px">${ic('search')}<input id="aq" type="search" placeholder="Найти товар" value="${esc(st.aq||'')}"></div><div id="alist">${admList()}</div>`;
+ if(st.adm==='prod')return seg+`<button class="btn" data-newp>${ic('plus')}Добавить товар</button><div class="sbox" style="margin:14px 0 4px">${ic('search')}<input id="aq" type="search" placeholder="Найти товар" value="${esc(st.aq||'')}"></div><div id="alist">${admList()}</div>`;
  if(st.adm==='sup'){const a=sups(),fromS=S.products.filter(p=>supOf(p.id)).length;
   return seg+`<button class="btn" data-newsup>${ic('plus')}Добавить поставщика</button><p class="muted" style="font-size:13px;margin:10px 0 4px">Этот раздел видите только вы, покупатели поставщиков не видят.</p>
   ${a.length?`<div class="kpis" style="margin:10px 0 6px"><div class="kpi"><b>${a.length}</b><span>поставщиков</span></div><div class="kpi"><b>${fromS}</b><span>товаров от них</span></div></div>`+a.map(supRow).join(''):`<div class="empty">${ic('truck')}<h3>Поставщиков пока нет</h3><p>Добавьте фирму или человека, у которого берёте товары.</p></div>`}`}
@@ -822,9 +799,10 @@ function admin(){
  if(st.adm==='set'){const s=S.settings;
   return seg+`<form class="form" id="fSet"><label>Название магазина<input type="text" id="sN" value="${esc(s.name)}" required></label><label>Валюта<input type="text" id="sC" value="${esc(s.cur)}" required></label>
   <div class="f2"><label>Опт от (шт)<input type="number" id="sT" min="2" value="${s.th}" required></label><label>Новинка (дней)<input type="number" id="sD" min="1" value="${s.newDays}" required></label></div>
+  <label>WhatsApp для поддержки (номер, например 0700 123 456)<input type="tel" id="sW" inputmode="tel" value="${esc(s.wa==null?WA_DEF:s.wa)}" placeholder="Пусто — кнопка поддержки скрыта"></label>${waNum()?`<a class="link" href="${waUrl('')}" target="_blank" rel="noopener" style="display:block;margin:-4px 0 6px">Ссылка: ${waUrl('')}</a>`:''}
   <label>Промокоды (по одному в строке: КОД процент описание)<textarea id="sPr">${esc(s.promos||'')}</textarea></label>
   ${CLOUD?'':`<label>Логин владельца<input type="text" id="sL" value="${esc(S.owner.login)}" required></label><label>Новый пароль<input type="password" id="sP" placeholder="Оставьте пустым, чтобы не менять"></label>`}
-  <button class="btn">Сохранить</button>${CLOUD?'':'<button type="button" class="btn ghost" data-reset>Вернуть демо-данные</button>'}</form>`}
+  <button class="btn">Сохранить</button>${CLOUD?'':'<button type="button" class="btn ghost" data-reset>Очистить все данные</button>'}</form>`}
  const act=S.orders.filter(o=>o.status!=='cancel'),rev=act.reduce((a,o)=>a+o.total,0),low=S.products.filter(p=>p.stock<10).sort((a,b)=>a.stock-b.stock);
  const top=S.products.map(p=>[p,sold(p.id)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,5),mx=top[0]?top[0][1]:1;
  return seg+notifCard()+`<div class="kpis"><div class="kpi"><b>${S.orders.filter(o=>o.status==='new').length}</b><span>новых заказов</span></div><div class="kpi"><b>${act.length}</b><span>заказов всего</span></div><div class="kpi"><b>${money(rev)}</b><span>выручка</span></div><div class="kpi"><b>${S.products.length}</b><span>товаров</span></div></div>
@@ -865,8 +843,6 @@ function admList(){const q=(st.aq||'').toLowerCase();return S.products.filter(p=
 /* рилсы */
 Object.assign(I,{play:'<path d="M8 5v14l11-7z"/>',vol:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',mute:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>',film:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/>'});
 const REEL_MAX_ST=200*1048576,REEL_MAX_FS=40*1048576,PART=950000;
-const DEMO_REELS=[['lamp','Настольная LED-лампа: три режима яркости','Настольная LED-лампа'],['pan','Сковорода, на которой ничего не пригорает','Сковорода с антипригарным покрытием 26 см'],['towel','Махровое полотенце 70×140 вблизи','Полотенце махровое 70×140'],['vase','Керамическая ваза ручной работы','Ваза керамическая 25 см']];
-const demoReels=prods=>DEMO_REELS.map(([f,title,pn],i)=>({id:'demo-'+f,title,pid:(prods.find(p=>p.name===pn)||{}).id||'',url:'reels/demo-'+f+'.mp4',poster:'reels/demo-'+f+'.jpg',created:Date.now()-(i+1)*36e5}));
 const reels=()=>(S.reels||[]).slice().sort((a,b)=>b.created-a.created);
 const rsig=()=>reels().map(r=>r.id+'|'+r.title+'|'+r.pid+(P(r.pid)?'+':'')+'|'+(r.url||r.parts||r.local||'')).join(';')+(owner()?'o':'');
 const rIdx=id=>Math.max(0,reels().findIndex(r=>r.id===id));
@@ -889,7 +865,7 @@ function reelsForProduct(p){const a=reels().filter(r=>r.pid===p.id);if(!a.length
 function reelsView(){
  const a=reels(),o=owner();st.rSig=rsig();
  const top=`<div class="rtop"><h1>Рилсы</h1>${o?`<button class="rbtn" data-rnew>${ic('plus')}Загрузить</button>`:''}</div>`;
- if(!a.length)return`<div class="rvw">${top}<div class="rempty">${ic('film','i')}<h3>${o?'Пока нет ни одного рилса':'Скоро здесь появятся видео'}</h3><p>${o?'Загрузите короткое вертикальное видео о товаре. Покупатели увидят его здесь и на главной.':'Здесь будут короткие видео о наших товарах.'}</p>${o?`<button class="rbtn" data-rnew>${ic('plus')}Загрузить рилс</button><button class="rbtn ghost2" data-rseed>Добавить 4 примера</button>`:''}</div></div>`;
+ if(!a.length)return`<div class="rvw">${top}<div class="rempty">${ic('film','i')}<h3>${o?'Пока нет ни одного рилса':'Скоро здесь появятся видео'}</h3><p>${o?'Загрузите короткое вертикальное видео о товаре. Покупатели увидят его здесь и на главной.':'Здесь будут короткие видео о наших товарах.'}</p>${o?`<button class="rbtn" data-rnew>${ic('plus')}Загрузить рилс</button>`:''}</div></div>`;
  return`<div class="rvw">${top}<div class="rv" id="rv">${a.map((r,i)=>{const p=r.pid&&P(r.pid),rt=p?retail(p):0;
   return`<section class="rs" data-ri="${i}" data-rid="${r.id}"><video playsinline loop muted preload="none" ${r.poster?`poster="${esc(r.poster)}"`:''}></video>
   <button class="rtap" data-rtap aria-label="Пауза или воспроизведение"></button><div class="rpi">${ic('play')}</div><div class="rld"></div>
@@ -958,7 +934,6 @@ async function rDelete(r){delete rc[r.id];
  if(r.path){try{if(!firebase.storage)await loadJs('https://cdn.jsdelivr.net/npm/firebase@13.4.0/firebase-storage-compat.js');await firebase.storage().ref(r.path).delete()}catch(e){console.warn(e)}}
  await d.delete()}
 
-if(!S.v5){S.reels=demoReels(S.products);S.v5=1;save()}
 /* шторки */
 const L=document.getElementById('layer');
 const sheet=h=>{L.innerHTML=`<div class="modal" id="mbg"><div class="sheet">${h}</div></div>`};
@@ -1030,8 +1005,7 @@ document.addEventListener('click',e=>{
  if(d.redit){const r=reels().find(x=>x.id===d.redit);if(r&&owner())rFormSheet(r);return}
  if(d.rdel){if(!t.dataset.sure){t.dataset.sure='1';t.textContent='Нажмите ещё раз, чтобы удалить';return}const r=reels().find(x=>x.id===d.rdel);if(!r)return;t.disabled=true;
   rDelete(r).then(()=>{S.reels=(S.reels||[]).filter(x=>x.id!==r.id);save();closeS();st.ri=Math.max(0,(st.ri||0)-1);render();toast('Рилс удалён')}).catch(e=>{t.disabled=false;cErr(e)});return}
- if('rseed' in d){if(!owner())return;const a=demoReels(S.products).filter(r=>!(S.reels||[]).some(x=>x.id===r.id));
-  if(CLOUD){const b=FB.db.batch();a.forEach(({id,...r})=>b.set(FB.db.collection('reels').doc(id),r));b.commit().then(()=>toast('Примеры добавлены')).catch(cErr)}else{S.reels=[...(S.reels||[]),...a];save();render();toast('Примеры добавлены')}return}
+ if('wa' in d){if(!waNum())return;const p=d.wa&&P(d.wa);window.open(waUrl(p?'Здравствуйте! Вопрос по товару «'+p.name+'»':'Здравствуйте! Вопрос по магазину '+(S.settings.name||'UiGo')),'_blank','noopener');return}
  if(d.tab){tab(d.tab);return}
  if(d.tabgo){closeS();tab(d.tabgo);return}
  if('back' in d){back();return}
@@ -1073,7 +1047,6 @@ document.addEventListener('click',e=>{
  if(d.myf){st.myF=d.myf;render();return}
  if(d.lm){st.lm=d.lm;render();return}
  if('logout' in d){if(CLOUD){FB&&pushOff().then(()=>FB.auth.signOut());return}S.session=null;save();tab('home');toast('Вы вышли');return}
- if('seedcloud' in d){cloudSeed();return}
  if('install' in d){installApp();return}
  if('google' in d){googleIn();return}
  if('gcancel' in d){st.lock=false;closeS();const r=gPend;gPend=null;r&&r(null);FB.auth.signOut();return}
@@ -1089,7 +1062,7 @@ document.addEventListener('click',e=>{
  if(d.esup){const s=(S.sups||[]).find(x=>x.id===d.esup);if(s&&owner())supForm(s);return}
  if(d.dsup){if(t.dataset.sure){S.sups=(S.sups||[]).filter(x=>x.id!==d.dsup);if(CLOUD)FB.db.collection('suppliers').doc(d.dsup).delete().catch(cErr);save();closeS();render();toast('Поставщик удалён. Товары остались в магазине.')}else{t.dataset.sure='1';t.textContent='Нажмите ещё раз, чтобы удалить'}return}
  if(d.del){if(t.dataset.sure){if(CLOUD)FB.db.collection('products').doc(d.del).delete().catch(cErr);S.products=S.products.filter(p=>p.id!==d.del);linkSup(d.del,'');for(const k in S.carts)delete S.carts[k][d.del];save();closeS();render();toast('Товар удалён')}else{t.dataset.sure='1';t.textContent='Нажмите ещё раз, чтобы удалить'}return}
- if('reset' in d){if(t.dataset.sure){S=seed();save();tab('home');toast('Демо-данные восстановлены')}else{t.dataset.sure='1';t.textContent='Нажмите ещё раз: все заказы и товары сбросятся'}return}
+ if('reset' in d){if(t.dataset.sure){S=seed();save();tab('home');toast('Все данные очищены')}else{t.dataset.sure='1';t.textContent='Нажмите ещё раз: все заказы и товары удалятся'}return}
 });
 document.addEventListener('click',e=>{if(e.target.id==='mbg'&&!st.lock)closeS()});
 
@@ -1161,7 +1134,7 @@ document.addEventListener('submit',e=>{
   const a={id:uid(),name:v('aN'),text,city:'Бишкек',district:d,street,house:h,apt:ap,note:c};addrs().push(a);st.ck.addr=a.id;save();render();toast('Адрес добавлен');return}
  if(f.id==='fRev'){revSave(f.dataset.pid);return}
  if(f.id==='fPromo'){document.querySelector('[data-promoapply]').click();return}
- if(f.id==='fSet'){const s=S.settings;s.name=v('sN');s.cur=v('sC');s.th=Math.max(2,+v('sT')||10);s.newDays=Math.max(1,+v('sD')||14);s.promos=document.getElementById('sPr').value;if(CLOUD){FB.db.collection('meta').doc('settings').set({...s}).catch(cErr)}else{S.owner.login=v('sL');if(v('sP'))S.owner.pass=v('sP')}save();render();toast('Настройки сохранены');return}
+ if(f.id==='fSet'){const s=S.settings;s.name=v('sN');s.cur=v('sC');s.th=Math.max(2,+v('sT')||10);s.newDays=Math.max(1,+v('sD')||14);s.promos=document.getElementById('sPr').value;s.wa=v('sW');if(CLOUD){FB.db.collection('meta').doc('settings').set({...s}).catch(cErr)}else{S.owner.login=v('sL');if(v('sP'))S.owner.pass=v('sP')}save();render();toast('Настройки сохранены');return}
  if(f.id==='fRl'){const u=st.rup;if(!u||!u.file){toast('Выберите видео');return}if(u.busy)return;u.busy=true;st.lock=true;
   const go=document.getElementById('rlGo'),pg=document.getElementById('rlPg'),cx=document.getElementById('rlCx'),pb=document.getElementById('rlPb'),pt=document.getElementById('rlPt');
   go.disabled=true;go.textContent='Загружаем…';cx.style.display='none';pg.style.display='grid';
@@ -1229,7 +1202,9 @@ function cErr(e){console.error(e);toast(/permission/i.test(e&&e.message)?'Нет
 function authMsg(e){const c=(e&&e.code)||'';return c.includes('email-already')?'Этот телефон уже зарегистрирован':c.includes('invalid')||c.includes('wrong-password')||c.includes('user-not-found')?'Неверный телефон или пароль':c.includes('weak-password')?'Пароль — минимум 6 символов':c.includes('too-many')?'Слишком много попыток, подождите':c.includes('unauthorized-domain')?'Вход через Google не настроен: добавьте домен сайта в Firebase':c.includes('operation-not-allowed')?'Вход через Google не включён в Firebase':c.includes('account-exists')?'Этот email уже используется другим способом входа':c.includes('network')?'Нет соединения с интернетом':'Не получилось: '+c}
 const clean=p=>{const o={...p};delete o.id;return JSON.parse(JSON.stringify(o))};
 function refresh(){if(cur().v==='reels'&&st.rSig===rsig())return;const a=document.activeElement;if(a&&A.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='sq'){a.addEventListener('blur',()=>render(),{once:true});return}render()}
-function cloudSeed(){const b=FB.db.batch();seed().products.forEach(p=>b.set(FB.db.collection('products').doc(),clean(p)));b.set(FB.db.collection('meta').doc('settings'),{...S.settings},{merge:true});b.commit().then(()=>toast('Демо-товары загружены')).catch(cErr)}
+function cloudClean(){const a=S.products.filter(isDemo),r=(S.reels||[]).filter(x=>String(x.id).startsWith('demo-'));if(!a.length&&!r.length)return;
+ const b=FB.db.batch();a.forEach(p=>b.delete(FB.db.collection('products').doc(p.id)));r.forEach(x=>b.delete(FB.db.collection('reels').doc(x.id)));
+ b.commit().then(()=>toast('Демо-товары удалены: '+a.length+' шт')).catch(e=>console.error('clean',e))}
 function cloudPlace(k,a){
  const db=FB.db,u=prof(),ref=db.collection('orders').doc(),num=String(Date.now()).slice(-6);
  db.runTransaction(async tr=>{
@@ -1268,6 +1243,7 @@ const em=user.email||'';
   try{S.profile={name:x.name||'',phone};
    S.favs[phone]=[...new Set([...(x.favs||[]),...(S.favs.guest||[])])];S.addrs[phone]=x.addrs||[];S.recent[phone]=x.recent||[];
    const g=S.carts.guest||{},c=S.carts[phone]||(S.carts[phone]={});for(const k in g)c[k]=(c[k]||0)+g[k];delete S.carts.guest;delete S.favs.guest}catch(e){console.error(e)}
+  if(isO)setTimeout(cloudClean,1500);
   if(isO)unsubS=FB.db.collection('suppliers').onSnapshot(q=>{S.sups=q.docs.map(d=>({...d.data(),id:d.id}));refresh()},e=>console.error(e));
   const oq=isO?FB.db.collection('orders'):FB.db.collection('orders').where('uid','==',user.uid);
   let first=true;
