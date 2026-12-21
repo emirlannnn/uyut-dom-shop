@@ -263,7 +263,7 @@ export function ProductScreen({ route, navigation }: any) {
               </View>
             ))}
           </View>
-          {!!s.waNum() && !s.owner && <Btn kind="ghost" icon="chat" title="Спросить о товаре в WhatsApp" style={{ marginTop: 12 }} onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по товару «' + p.name + '»'))} />}
+          {!!s.waNum() && !s.owner && <Btn kind="ghost" icon="wa" title="Спросить о товаре в WhatsApp" style={{ marginTop: 12 }} onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по товару «' + p.name + '»'))} />}
           <Hr />
           <Lbl style={{ marginTop: 0 }}>Описание</Lbl>
           <T mute>{p.desc}</T>
