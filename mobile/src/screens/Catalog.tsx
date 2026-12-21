@@ -1,5 +1,7 @@
 // Витрина: главная, список с фильтрами, поиск, карточка товара, избранное
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ReviewsBlock, Stars } from './Reviews';
+import { plural } from '../data';
 import { Image, NativeScrollEvent, NativeSyntheticEvent, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import Svg, { Defs, LinearGradient as SvgGrad, Rect, Stop } from 'react-native-svg';
@@ -245,6 +247,7 @@ export function ProductScreen({ route, navigation }: any) {
               <Icon n="heart" size={26} fill={fav ? t.ink : 'none'} />
             </Pressable>
           </View>
+          {(() => { const x = s.rstat(p.id); return x.n ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 }}><Stars v={x.r} /><T b size={14}>{x.r.toFixed(1)}</T><T mute size={14}>{x.n} {plural(x.n, 'отзыв', 'отзыва', 'отзывов')}</T></View> : null; })()}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
             <Pill>{catOf(p.cat).n}</Pill>
             {!!sold && <Pill>продано {sold}</Pill>}
@@ -264,6 +267,7 @@ export function ProductScreen({ route, navigation }: any) {
           <Lbl style={{ marginTop: 0 }}>Описание</Lbl>
           <T mute>{p.desc}</T>
           <ReelButton p={p} />
+          <ReviewsBlock p={p} />
           <Lbl>Цена</Lbl>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
             <T xb size={20}>{s.money(r)}</T>{!!p.disc && <T mute size={13} style={{ textDecorationLine: 'line-through' }}>{s.money(p.price)}</T>}
