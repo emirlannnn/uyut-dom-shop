@@ -7,7 +7,8 @@ import { useShop } from '../store';
 import { fmtPh, mask, normPh } from '../util';
 import { SmsSheet } from '../components/Sms';
 import { askPermission, permission, type Perm } from '../notify';
-import { Bar, Btn, card, Check, Empty, Field, Icon, Logo, OptRow, PwField, PwMatch, Screen, Seg, Sheet, T } from '../components/ui';
+import { Bar, Btn, card, Check, Empty, Field, Icon, OptRow, PwField, PwMatch, Screen, Seg, Sheet, T } from '../components/ui';
+import { HomeLogo } from '../components/HomeLogo';
 import { RateButtons, ReviewSheet } from './Reviews';
 
 export function Login() {
@@ -22,7 +23,7 @@ export function Login() {
   const run = async (fn: () => Promise<any>) => { setBusy(true); try { await fn(); } finally { setBusy(false); } };
   // на iPhone новое окно нельзя открыть, пока закрывается предыдущее
   const later = (fn: () => void) => setTimeout(fn, 450);
-  const head = <View style={{ alignItems: 'center', paddingTop: 14, paddingBottom: 10 }}><Logo h={84} /></View>;
+  const head = <View style={{ alignItems: 'center', paddingTop: 14, paddingBottom: 10 }}><HomeLogo h={92} /></View>;
   const go = (m: 'in' | 'reg' | 'own') => { setMode(m); setPw(''); setPw2(''); };
 
   if (mode === 'own') return (
@@ -161,7 +162,26 @@ export function OrderCard({ o, children, admin }: { o: Order; children?: React.R
       <T size={14}>{o.items.map(i => `${i.name} — ${i.qty} шт × ${s.money(i.unit)}${i.opt ? ' (опт)' : ''}`).join('\n')}</T>
       {!!o.promo && <T mute size={14}>Промокод {o.promo}: −{s.money(o.disc || 0)}</T>}
       <T xb>Итого: {s.money(o.total)}</T>
+      {!admin && <Steps status={o.status} />}
       {children}
+    </View>
+  );
+}
+
+// Шкала заказа для покупателя: где он сейчас
+const STEPS: [string, string][] = [['new', 'Принят'], ['work', 'Собирается'], ['ship', 'В пути'], ['done', 'Доставлен']];
+function Steps({ status }: { status: string }) {
+  const t = useTheme();
+  const at = STEPS.findIndex(x => x[0] === status);
+  if (at < 0 || status === 'done') return null;
+  return (
+    <View style={{ flexDirection: 'row', gap: 4, marginTop: 6 }}>
+      {STEPS.map(([k, n], i) => (
+        <View key={k} style={{ flex: 1, gap: 6 }}>
+          <View style={{ height: 5, borderRadius: 3, backgroundColor: i <= at ? RED : t.tile }} />
+          <T m size={11} color={i <= at ? t.ink : t.mute} numberOfLines={1} style={{ textAlign: 'center' }}>{n}</T>
+        </View>
+      ))}
     </View>
   );
 }
@@ -193,8 +213,8 @@ export function Orders({ navigation }: any) {
 function MenuRow({ icon, title, onPress, chev = true }: { icon: string; title: string; onPress: () => void; chev?: boolean }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, borderBottomWidth: 1, borderColor: t.line }}>
-      <Icon n={icon} /><T m style={{ flex: 1 }}>{title}</T>{chev && <Icon n="chev" color={t.mute} />}
+    <Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, borderBottomWidth: chev ? 1 : 0, borderColor: t.line }}>
+      <Icon n={icon} color={icon === 'wa' ? undefined : RED} /><T m style={{ flex: 1 }}>{title}</T>{chev && <Icon n="chev" color={t.mute} />}
     </Pressable>
   );
 }
@@ -209,9 +229,11 @@ export function Profile({ navigation }: any) {
     <Screen>
       <Bar noBack title="Профиль" />
       <View style={{ alignItems: 'center', gap: 8, marginTop: 12, marginBottom: 20 }}>{av(<Icon n="chart" color={ACC} size={30} />)}<T b size={20}>Владелец</T><T mute size={14}>{s.settings.name}</T></View>
-      <MenuRow icon="chart" title="Панель владельца" onPress={() => navigation.navigate('Adm')} />
-      {!s.hasPhone() && <MenuRow icon="user" title="Подтвердить номер для восстановления" onPress={() => setSms(true)} />}
-      <MenuRow icon="logout" title="Выйти" chev={false} onPress={s.logout} />
+      <View style={[card(t), { paddingHorizontal: 16, paddingVertical: 4 }]}>
+        <MenuRow icon="chart" title="Панель владельца" onPress={() => navigation.navigate('Adm')} />
+        {!s.hasPhone() && <MenuRow icon="user" title="Подтвердить номер для восстановления" onPress={() => setSms(true)} />}
+        <MenuRow icon="logout" title="Выйти" chev={false} onPress={s.logout} />
+      </View>
       <SmsSheet phone={sms && s.session ? s.session.phone : null} title="Подтвердить номер" onCode={async (v, c) => { await s.linkPhone(v, c); setSms(false); }} onCancel={() => setSms(false)} />
     </Screen>
   );
@@ -222,13 +244,15 @@ export function Profile({ navigation }: any) {
         {av(<T xb size={28} color={ACC}>{(s.profile.name || '?')[0]}</T>)}
         <T b size={20}>{s.profile.name}</T><T mute size={14}>{fmtPh(s.session.phone)}</T>
       </View>
-      <MenuRow icon="orders" title="Мои заказы" onPress={() => navigation.navigate('Orders')} />
-      <MenuRow icon="box" title="История покупок" onPress={() => navigation.navigate('History')} />
-      <MenuRow icon="heart" title="Избранное" onPress={() => navigation.navigate('Favs')} />
-      <MenuRow icon="pin" title="Мои адреса" onPress={() => navigation.navigate('Addr')} />
-      {!!s.waNum() && <MenuRow icon="wa" title="Поддержка в WhatsApp" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по магазину ' + (s.settings.name || 'UiGo')))} />}
-      {!s.hasPhone() && <MenuRow icon="user" title="Подтвердить номер для восстановления" onPress={() => setSms(true)} />}
-      <MenuRow icon="logout" title="Выйти" chev={false} onPress={s.logout} />
+      <View style={[card(t), { paddingHorizontal: 16, paddingVertical: 4 }]}>
+        <MenuRow icon="orders" title="Мои заказы" onPress={() => navigation.navigate('Orders')} />
+        <MenuRow icon="box" title="История покупок" onPress={() => navigation.navigate('History')} />
+        <MenuRow icon="heart" title="Избранное" onPress={() => navigation.navigate('Favs')} />
+        <MenuRow icon="pin" title="Мои адреса" onPress={() => navigation.navigate('Addr')} />
+        {!!s.waNum() && <MenuRow icon="wa" title="Поддержка в WhatsApp" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по магазину ' + (s.settings.name || 'UiGo')))} />}
+        {!s.hasPhone() && <MenuRow icon="user" title="Подтвердить номер для восстановления" onPress={() => setSms(true)} />}
+        <MenuRow icon="logout" title="Выйти" chev={false} onPress={s.logout} />
+      </View>
       <NotifCard />
       <SmsSheet phone={sms && s.session ? s.session.phone : null} title="Подтвердить номер" onCode={async (v, c) => { await s.linkPhone(v, c); setSms(false); }} onCancel={() => setSms(false)} />
     </Screen>

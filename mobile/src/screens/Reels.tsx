@@ -9,7 +9,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as VideoThumbnails from 'expo-video-thumbnails';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { File, Paths } from 'expo-file-system';
-import { ACC, INK, NAVY, useTheme } from '../theme';
+import { ACC, INK, NAVY, RED, useTheme } from '../theme';
 import { abs, type Product, type Reel } from '../data';
 import { useShop } from '../store';
 import { Btn, Empty, Field, Glyph, Icon, imgSource, T, Sheet } from '../components/ui';
@@ -276,7 +276,7 @@ export function ReelsRow() {
     <>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 24, marginBottom: 12 }}>
         <T b size={18}>Рилсы</T>
-        <Pressable onPress={() => nav.navigate('Reels')} hitSlop={8} style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 4 }}><T b size={14}>Все</T></Pressable>
+        <Pressable onPress={() => nav.navigate('Reels')} hitSlop={8} style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 4 }}><T b size={14} color={RED}>Все</T></Pressable>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 10 }}>
         {a.map(r => (

@@ -112,7 +112,7 @@ export function CheckoutScreen({ navigation }: any) {
       <OptRow icon="tag" title={k.pr ? `${k.pr.code} · −${k.pr.pct}%` : 'Ввести промокод'} sub={k.pr ? k.pr.d : 'Скидка на товары'} right={<Icon n="chev" color={t.mute} />} onPress={() => navigation.navigate('Promo')} />
       <View style={[card(t), { padding: 16, gap: 10, marginVertical: 14 }]}>
         {sumRow('Товары', s.money(k.goods))}
-        {sumRow('Доставка', k.ship ? s.money(k.ship) : '0')}
+        {sumRow('Доставка', k.ship ? s.money(k.ship) : 'Бесплатно')}
         {!!k.disc && sumRow('Промокод', '−' + s.money(k.disc))}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderColor: t.line, paddingTop: 10 }}><T xb size={17}>Итого</T><T xb size={17}>{s.money(k.total)}</T></View>
       </View>
@@ -183,7 +183,7 @@ export function ShipScreen({ navigation }: any) {
     <Screen foot={<Btn style={{ flex: 1 }} title="Применить" onPress={() => navigation.goBack()} />}>
       <Bar title="Способ доставки" />
       {SHIP.map(x => <OptRow key={x.id} icon={x.id === 'pick' ? 'box' : 'truck'} title={x.n} sub={x.d} radio={s.ck.ship === x.id}
-        right={<T b>{x.p ? s.money(x.p) : '0'}</T>} onPress={() => s.setCk({ ...s.ck, ship: x.id })} />)}
+        right={<T b>{x.p ? s.money(x.p) : 'Бесплатно'}</T>} onPress={() => s.setCk({ ...s.ck, ship: x.id })} />)}
     </Screen>
   );
 }
