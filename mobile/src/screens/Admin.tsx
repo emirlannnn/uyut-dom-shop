@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { ACC, F, NAVY, RED, WARN, useTheme } from '../theme';
+import { ACC, F, NAVY, OK, RED, WARN, useTheme } from '../theme';
 import { CATS, STAT, initials, plural, type Order, type Product, type Settings, type Status, type Supplier, WA_DEF } from '../data';
 import { useShop } from '../store';
 import { daysAgo, fmtPh, normPh } from '../util';
@@ -30,6 +30,7 @@ export function Admin({ navigation, route }: any) {
         <SupLine pid={p.id} />
         <T b size={12} color={p.stock === 0 ? RED : p.stock < 10 ? WARN : t.ink}>Остаток: {p.stock} шт</T>
         <T mute size={12}>{s.money(s.retail(p))}{p.whole ? ` · опт ${s.money(p.whole)}` : ''}{p.disc ? ` · −${p.disc}%` : ''}</T>
+        <CostLine p={p} />
       </View>
       <Pressable onPress={() => setEdit(p)} style={{ borderWidth: 2, borderColor: t.ink, borderRadius: 999, paddingHorizontal: 14, minHeight: 36, justifyContent: 'center' }}><T b size={13}>Изменить</T></Pressable>
     </View>
@@ -75,6 +76,7 @@ export function Admin({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', gap: 12 }}>{kpi(s.orders.filter(o => o.status === 'new').length, 'новых заказов')}{kpi(act.length, 'заказов всего')}</View>
         <View style={{ flexDirection: 'row', gap: 12 }}>{kpi(s.money(rev), 'выручка')}{kpi(s.products.length, 'товаров')}</View>
       </View>
+      <ProfitCard />
       <Sec title="Заканчиваются" more="Все товары" onMore={() => setTab('prod')} />
       {low.length ? low.map(row) : <T mute size={14}>Все товары в достатке.</T>}
       <Sec title="Продаётся лучше всего" />
@@ -92,6 +94,47 @@ export function Admin({ navigation, route }: any) {
       <EditSheet p={edit} onClose={() => setEdit(null)} />
     </Screen>
   );
+}
+
+// ---- себестоимость и прибыль: видит только владелец
+const markup = (price: number, cost: number) => (cost > 0 ? (price / cost - 1) * 100 : 0);
+const r1 = (n: number) => Math.round(n * 10) / 10;
+const sign = (n: number) => (n < 0 ? RED : OK);
+function CostLine({ p }: { p: Product }) {
+  const s = useShop();
+  const c = s.costOf(p.id);
+  if (!c) return <T size={12} color={WARN}>Себестоимость не указана</T>;
+  const a = s.retail(p) - c, w = s.wholeOf(p);
+  return <>
+    <T mute size={12}>Себестоимость: <T b size={12}>{s.money(c)}</T></T>
+    <T mute size={12}>Прибыль: <T b size={12} color={sign(a)}>{s.money(a)}</T>{!!w && <> · опт <T b size={12} color={sign(w - c)}>{s.money(w - c)}</T></>}</T>
+  </>;
+}
+function CalcBox({ title, rows, total, after, style }: { title?: string; rows: [string, string][]; total: number; after?: [string, string]; style?: any }) {
+  const s = useShop();
+  const t = useTheme();
+  const line = (l: string, v: string, big?: boolean) => (
+    <View key={l} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 8 }}>
+      <T mute size={13}>{l}</T><T b={!big} xb={big} size={big ? 18 : 14} color={big ? sign(total) : undefined}>{v}</T>
+    </View>
+  );
+  return (
+    <View style={[{ backgroundColor: t.tile, borderRadius: 16, padding: 14, gap: 6 }, style]}>
+      {!!title && <T b size={14}>{title}</T>}
+      {rows.map(([l, v]) => line(l, v))}
+      {line('Прибыль', s.money(total), true)}
+      {after && line(after[0], after[1])}
+    </View>
+  );
+}
+function ProfitCard() {
+  const s = useShop();
+  const x = s.profitSum();
+  return <>
+    <Sec title="Прибыль" />
+    <CalcBox rows={[['Продано товаров на', s.money(x.rev)], ['Себестоимость', s.money(x.cost)]]} total={x.profit} />
+    <T mute size={12} style={{ marginTop: 8 }}>Со скидками по промокодам, без доставки и отменённых заказов.{x.no ? ` Не посчитано: ${s.money(x.miss)} — у ${x.no} ${plural(x.no, 'товара', 'товаров', 'товаров')} не указана себестоимость.` : ''}</T>
+  </>;
 }
 
 function OrderWarn({ o }: { o: Order }) {
@@ -139,14 +182,36 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
   const [d, setD] = useState({ name: '', cat: 'kitchen', price: '', whole: '', stock: '', disc: '0', desc: '', img: '' });
   const [neu, setNeu] = useState(false), [sure, setSure] = useState(false), [busy, setBusy] = useState(false);
   const [sup, setSup] = useState('');
+  // m — проценты наценки; by помнит, что владелец ввёл сам: процент (m) или цену (p)
+  const [c, setC] = useState({ cost: '', price: '', whole: '' });
+  const [cost0, setCost0] = useState('');
+  const [by, setBy] = useState<{ price: 'm' | 'p'; whole: 'm' | 'p' }>({ price: 'p', whole: 'p' });
   useEffect(() => {
     if (!p) return;
     setSure(false);
     setSup(base ? (s.supOf(base.id)?.id || '') : '');
+    const c0 = base ? s.costOf(base.id) : 0;
+    const m0 = (v: number) => (c0 && v > 0 ? String(r1(markup(v, c0))) : '');
+    setCost0(c0 ? String(c0) : ''); setBy({ price: 'p', whole: 'p' });
+    setC({ cost: c0 ? String(c0) : '', price: base ? m0(base.price) : '', whole: base ? m0(base.whole) : '' });
     if (base) { setD({ name: base.name, cat: base.cat, price: String(base.price), whole: base.whole ? String(base.whole) : '', stock: String(base.stock), disc: String(base.disc || 0), desc: base.desc || '', img: base.img || '' }); setNeu(s.isNew(base)); }
     else setD({ name: '', cat: 'kitchen', price: '', whole: '', stock: '', disc: '0', desc: '', img: '' });
   }, [p]);
   const num = (x: string) => x.replace(/\D/g, '');
+  const dec = (x: string) => x.replace(',', '.').replace(/[^\d.-]/g, '');
+  type K = 'price' | 'whole';
+  const priceBy = (cost: string, m: string) => String(Math.max(0, Math.round(+cost * (1 + (+m || 0) / 100))));
+  const mBy = (cost: string, v: string) => (+cost > 0 && +v > 0 ? String(r1(markup(+v, +cost))) : '');
+  function setPrice(k: K, v: string) { setBy(b => ({ ...b, [k]: 'p' })); setD(x => ({ ...x, [k]: v })); setC(x => ({ ...x, [k]: mBy(x.cost, v) })); }
+  function setM(k: K, m: string) {
+    setBy(b => ({ ...b, [k]: m === '' ? 'p' : 'm' })); setC(x => ({ ...x, [k]: m }));
+    if (m !== '' && +c.cost > 0) setD(x => ({ ...x, [k]: priceBy(c.cost, m) }));
+  }
+  function setCost(v: string) {
+    const nc = { ...c, cost: v }, nd = { ...d };
+    (['price', 'whole'] as K[]).forEach(k => { if (by[k] === 'm') { if (+v > 0) nd[k] = priceBy(v, c[k]); } else nc[k] = mBy(v, d[k]); });
+    setC(nc); setD(nd);
+  }
   async function pick() {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
     if (r.canceled || !r.assets[0]) return;
@@ -169,7 +234,7 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
       if (!neu && was) data.created = daysAgo(s.settings.newDays + 1);
     }
     setBusy(true);
-    const ok = await s.saveProduct(base ? base.id : null, data, sup);
+    const ok = await s.saveProduct(base ? base.id : null, data, sup, c.cost !== cost0 ? Math.max(0, +c.cost || 0) : undefined);
     setBusy(false);
     if (ok) onClose();
   }
@@ -179,14 +244,29 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
       <Field label="Название" value={d.name} onChangeText={x => setD({ ...d, name: x })} />
       <T m size={14}>Категория</T>
       <Chips wrap>{CATS.map(c => <Chip key={c.id} title={c.n} on={d.cat === c.id} onPress={() => setD({ ...d, cat: c.id })} />)}</Chips>
+      <Field label="Себестоимость за 1 шт" keyboardType="decimal-pad" placeholder="Сколько вы платите за товар" value={c.cost} onChangeText={x => setCost(dec(x))} />
+      <T mute size={12}>Видите только вы. Введите процент наценки, и цена посчитается сама. Или введите цену, и посчитается процент.</T>
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Field style={{ flex: 1 }} label="Цена" keyboardType="number-pad" value={d.price} onChangeText={x => setD({ ...d, price: num(x) })} />
-        <Field style={{ flex: 1 }} label="Опт. цена" keyboardType="number-pad" placeholder={`от ${s.settings.th} шт`} value={d.whole} onChangeText={x => setD({ ...d, whole: num(x) })} />
+        <Field style={{ flex: 1 }} label="Наценка розница, %" keyboardType="decimal-pad" placeholder="Например, 50" value={c.price} onChangeText={x => setM('price', dec(x))} />
+        <Field style={{ flex: 1 }} label="Розничная цена" keyboardType="number-pad" value={d.price} onChangeText={x => setPrice('price', num(x))} />
+      </View>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <Field style={{ flex: 1 }} label="Наценка опт, %" keyboardType="decimal-pad" placeholder="Например, 25" value={c.whole} onChangeText={x => setM('whole', dec(x))} />
+        <Field style={{ flex: 1 }} label="Оптовая цена" keyboardType="number-pad" placeholder={`от ${s.settings.th} шт`} value={d.whole} onChangeText={x => setPrice('whole', num(x))} />
       </View>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Field style={{ flex: 1 }} label="Остаток, шт" keyboardType="number-pad" value={d.stock} onChangeText={x => setD({ ...d, stock: num(x) })} />
         <Field style={{ flex: 1 }} label="Скидка, %" keyboardType="number-pad" value={d.disc} onChangeText={x => setD({ ...d, disc: num(x) })} />
       </View>
+      {+c.cost > 0 && (+d.price > 0 || +d.whole > 0) && (() => {
+        const cost = +c.cost, disc = Math.min(90, +d.disc || 0), rp = Math.round(+d.price * (1 - disc / 100)), w = +d.whole > 0 ? Math.min(+d.whole, rp) : 0;
+        const box = (title: string, v: number) => <CalcBox style={{ flex: 1 }} title={title} rows={[['Цена', s.money(v)], ['Себестоимость', s.money(cost)]]} total={v - cost} after={['Наценка', r1(markup(v, cost)).toLocaleString('ru-RU') + '%']} />;
+        return <>
+          <T b size={16}>Прибыль с 1 шт</T>
+          <View style={{ flexDirection: 'row', gap: 12 }}>{+d.price > 0 && box('Розница' + (disc ? ` (−${disc}%)` : ''), rp)}{!!w && box('Опт', w)}</View>
+          {((+d.price > 0 && rp < cost) || (!!w && w < cost)) && <T size={13} color={RED}>Цена ниже себестоимости: вы продаёте в убыток.</T>}
+        </>;
+      })()}
       <T m size={14}>Поставщик</T>
       <Chips wrap>
         <Chip title="Свой товар" on={!sup} onPress={() => setSup('')} />
