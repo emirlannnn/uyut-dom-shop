@@ -90,12 +90,12 @@ export function Btn({ title, onPress, icon, kind = 'main', disabled, style, load
   return (
     <Pressable onPress={onPress} disabled={disabled || loading} accessibilityRole="button"
       style={({ pressed }) => [{
-        backgroundColor: bg, borderRadius: 999, minHeight: 56, paddingHorizontal: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+        backgroundColor: bg, borderRadius: 999, minHeight: 56, paddingHorizontal: kind === 'ghost' ? 14 : 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
         opacity: disabled ? 0.4 : 1, transform: [{ scale: pressed ? 0.98 : 1 }],
         ...(kind === 'outline' ? { borderWidth: 1.5, borderColor: t.line } : {}),
         ...(kind === 'main' ? { shadowColor: NAVY, shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 4 } : {}),
       }, style]}>
-      {loading ? <ActivityIndicator color={fg} /> : <>{left}{icon && <Icon n={icon} color={icon === 'wa' && kind !== 'main' && kind !== 'red' ? WA_GREEN : fg} />}<T b size={16} color={fg}>{title}</T></>}
+      {loading ? <ActivityIndicator color={fg} /> : <>{left}{icon && <Icon n={icon} color={icon === 'wa' && kind !== 'main' && kind !== 'red' ? WA_GREEN : fg} />}<T b size={kind === 'ghost' ? 15 : 16} color={fg}>{title}</T></>}
     </Pressable>
   );
 }
@@ -141,7 +141,7 @@ export function Foot({ children }: { children: React.ReactNode }) {
   const t = useTheme();
   const ins = useSafeAreaInsets();
   return (
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(255,255,255,.97)', ...SHADOW, shadowOpacity: 0.1, shadowOffset: { width: 0, height: -8 }, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14 + ins.bottom, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.card, ...SHADOW, shadowOpacity: 0.1, shadowOffset: { width: 0, height: -8 }, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14 + ins.bottom, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
       {children}
     </View>
   );
@@ -177,7 +177,7 @@ export function Empty({ icon, title, text, children }: { icon?: string; title: s
   const t = useTheme();
   return (
     <View style={{ alignItems: 'center', paddingVertical: 40, paddingHorizontal: 16, gap: 10 }}>
-      {icon && <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: t.tile, alignItems: 'center', justifyContent: 'center' }}><Icon n={icon} size={44} color={t.mute} /></View>}
+      {icon && <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: t.tile, alignItems: 'center', justifyContent: 'center' }}><Icon n={icon} size={44} color={RED} sw={1.6} /></View>}
       <T b size={20} style={{ textAlign: 'center' }}>{title}</T>
       {text && <T mute style={{ textAlign: 'center' }}>{text}</T>}
       {children}
@@ -248,7 +248,7 @@ export function Seg({ items, value, onChange, scroll }: { items: [string, string
 export function OptRow({ icon, title, sub, right, radio, onPress }: { icon: string; title: string; sub?: string; right?: React.ReactNode; radio?: boolean; onPress?: () => void }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [card(t), { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, marginBottom: 14, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+    <Pressable onPress={onPress} style={({ pressed }) => [card(t), { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, marginBottom: 14, borderWidth: 2, borderColor: radio ? RED : 'transparent', transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
       <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: t.tile, alignItems: 'center', justifyContent: 'center' }}>
         <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.btn, alignItems: 'center', justifyContent: 'center' }}><Icon n={icon} size={18} color={t.btnInk} /></View>
       </View>
@@ -314,12 +314,6 @@ export function Toast() {
       {!!txt && <View style={{ backgroundColor: t.btn, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 12 }}><T m size={14} color={t.btnInk} style={{ textAlign: 'center' }}>{txt}</T></View>}
     </Animated.View>
   );
-}
-
-// ---- логотип
-export function Logo({ h = 46 }: { h?: number }) {
-  const t = useTheme();
-  return <Image source={require('../../assets/icons/logo-light.png')} style={{ height: h, width: h * 240 / 161 }} accessibilityLabel="UiGo" />;
 }
 
 // Поставщик товара — показывается только владельцу

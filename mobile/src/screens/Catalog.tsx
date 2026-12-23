@@ -5,7 +5,7 @@ import { plural } from '../data';
 import { Image, Linking, NativeScrollEvent, NativeSyntheticEvent, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import Svg, { Defs, LinearGradient as SvgGrad, Rect, Stop } from 'react-native-svg';
-import { HomeLogo, type HomeLogoRef } from '../components/HomeLogo';
+import { HomeLogo } from '../components/HomeLogo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACC, F, INK, NAVY, OK, RED, SHADOW, useTheme } from '../theme';
 import { CATS, catOf } from '../data';
@@ -13,7 +13,7 @@ import { EMPTY_F, useShop, type Filters } from '../store';
 import { Grid } from '../components/ProductCard';
 import { ReelButton, ReelsRow } from './Reels';
 import {
-  Bar, Btn, Chip, Chips, Empty, Foot, Glyph, Hr, Icon, IconBtn, imgSource, Lbl, Logo, Pill, ProductImage, Qty, Screen, Sec, Sheet, T, Field,
+  Bar, Btn, card, Chip, Chips, Empty, Foot, Glyph, Hr, Icon, IconBtn, imgSource, Lbl, Pill, ProductImage, Qty, Screen, Sec, Sheet, T, Field,
 } from '../components/ui';
 
 export function Home({ navigation }: any) {
@@ -22,8 +22,6 @@ export function Home({ navigation }: any) {
   const ins = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [slide, setSlide] = useState(0);
-  const logo = useRef<HomeLogoRef>(null);
-  const lastY = useRef(0);
   const sale = s.products.filter(p => p.disc > 0 && p.stock > 0).sort((a, b) => b.disc - a.disc).slice(0, 4);
   const neu = s.products.filter(s.isNew).sort((a, b) => b.created - a.created);
   const pop = [...s.products].sort((a, b) => s.sold(b.id) - s.sold(a.id) || +(b.stock > 0) - +(a.stock > 0));
@@ -36,23 +34,15 @@ export function Home({ navigation }: any) {
   };
   const imgOf = (cat: string) => { const q = s.products.find(p => p.cat === cat && imgSource(p)); return q ? imgSource(q) : null; };
   const u = s.session && s.session.role === 'user' ? s.profile : null;
-  // как на сайте: вниз — лампа качается, вверх — мигает
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const y = e.nativeEvent.contentOffset.y, d = y - lastY.current;
-    if (Math.abs(d) < 6) return;
-    lastY.current = y;
-    if (y < 0) return; // «оттягивание» вверху на iPhone не считаем
-    logo.current?.kick(d > 0 ? 'down' : 'up');
-  };
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView stickyHeaderIndices={[0]} onScroll={onScroll} scrollEventThrottle={32} contentContainerStyle={{ paddingBottom: 32 }}>
+      <ScrollView stickyHeaderIndices={[0]} contentContainerStyle={{ paddingBottom: 32 }}>
         {/* шапка: желтоватая, полупрозрачная, с размытием под ней — прилипает сверху */}
         <View style={{ overflow: 'hidden' }}>
           <BlurView intensity={40} tint="light" style={StyleSheet.absoluteFill} />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,224,130,.38)' }]} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: ins.top + 6, paddingBottom: 6, paddingHorizontal: 20, minHeight: 58 + ins.top }}>
-            <HomeLogo ref={logo} />
+            <HomeLogo />
             {u && !!u.name && <View style={{ flexShrink: 1 }}><T mute size={13}>Добрый день</T><T b size={18} numberOfLines={1}>{u.name}</T></View>}
           </View>
         </View>
@@ -66,12 +56,12 @@ export function Home({ navigation }: any) {
           {s.loaded && !s.loadErr && !s.products.length && <Empty icon="box" title="Товаров пока нет" text="Скоро здесь появятся товары." />}
           {sale.length > 0 && <>
             <Sec title="Специальные предложения" more="Все" onMore={() => open('sale')} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={banW + 12} decelerationRate="fast" style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12, paddingBottom: 14 }}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={banW + 12} decelerationRate="fast" style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12, paddingBottom: 26 }}
               onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => setSlide(Math.round(e.nativeEvent.contentOffset.x / (banW + 12)))} scrollEventThrottle={32}>
               {sale.map(p => {
                 const src = imgSource(p);
                 return (
-                  <Pressable key={p.id} onPress={() => navigation.navigate('Product', { id: p.id })} style={{ width: banW, minHeight: 180, backgroundColor: RED, borderRadius: 28, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 8, overflow: 'hidden', shadowColor: RED, shadowOpacity: 0.3, shadowRadius: 15, shadowOffset: { width: 0, height: 10 }, elevation: 5 }}>
+                  <Pressable key={p.id} onPress={() => navigation.navigate('Product', { id: p.id })} style={{ width: banW, minHeight: 180, backgroundColor: RED, borderRadius: 28, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 8, overflow: 'hidden', shadowColor: RED, shadowOpacity: 0.24, shadowRadius: 9, shadowOffset: { width: 0, height: 8 }, elevation: 5 }}>
                     <View style={{ position: 'absolute', right: -50, top: -60, width: 220, height: 220, borderRadius: 110, backgroundColor: 'rgba(255,255,255,.08)' }} />
                     <View style={{ flex: 1 }}>
                       <T xb size={42} color={ACC} style={{ lineHeight: 46, textShadowColor: 'rgba(120,20,10,.25)', textShadowOffset: { width: 0, height: 3 }, textShadowRadius: 0 }}>{p.disc}%</T>
@@ -86,8 +76,8 @@ export function Home({ navigation }: any) {
                 );
               })}
             </ScrollView>
-            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 0 }}>
-              {sale.map((_, i) => <View key={i} style={{ width: i === slide ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === slide ? RED : t.line }} />)}
+            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: -10 }}>
+              {sale.map((_, i) => <View key={i} style={{ width: i === slide ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === slide ? RED : 'rgba(229,62,47,.25)' }} />)}
             </View>
           </>}
           <Sec title="Категории" />
@@ -243,8 +233,8 @@ export function ProductScreen({ route, navigation }: any) {
         <View style={{ paddingHorizontal: 20 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start', marginTop: 18, marginBottom: 8 }}>
             <T xb size={24} style={{ flex: 1, lineHeight: 28 }}>{p.name}</T>
-            <Pressable onPress={() => s.toggleFav(p.id)} accessibilityLabel="В избранное" hitSlop={6} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon n="heart" size={26} fill={fav ? t.ink : 'none'} />
+            <Pressable onPress={() => s.toggleFav(p.id)} accessibilityLabel="В избранное" hitSlop={6} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.card, alignItems: 'center', justifyContent: 'center', ...SHADOW, shadowRadius: 6, shadowOffset: { width: 0, height: 4 } }}>
+              <Icon n="heart" size={24} color={RED} fill={fav ? RED : 'none'} />
             </Pressable>
           </View>
           {(() => { const x = s.rstat(p.id); return x.n ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 }}><Stars v={x.r} /><T b size={14}>{x.r.toFixed(1)}</T><T mute size={14}>{x.n} {plural(x.n, 'отзыв', 'отзыва', 'отзывов')}</T></View> : null; })()}
@@ -254,6 +244,19 @@ export function ProductScreen({ route, navigation }: any) {
             {!!p.disc && <Pill bg={RED} color="#fff">−{p.disc}%</Pill>}
             {s.isNew(p) && <Pill>новинка</Pill>}
             <T mute size={12}>{p.stock > 0 ? `в наличии ${p.stock} шт` : 'нет в наличии'}</T>
+          </View>
+          {/* цена и количество — сразу под названием, чтобы не искать их под отзывами */}
+          <View style={[card(t), { padding: 16, marginTop: 14, gap: 10 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 6 }}>
+                  <T xb size={24}>{s.money(r)}</T>{!!p.disc && <T mute size={14} style={{ textDecorationLine: 'line-through' }}>{s.money(p.price)}</T>}
+                </View>
+                {!!w && <T mute size={13}>от {s.settings.th} шт — <T b size={13} color={OK}>{s.money(w)}</T> за шт</T>}
+              </View>
+              <Qty value={q} onChange={n => { const mx = p.stock > 0 ? p.stock : 1; if (n > mx) s.toast(`На складе только ${mx} шт`); setQ(Math.max(1, Math.min(mx, n))); }} />
+            </View>
+            {!!p.whole && <T mute size={13} style={{ borderTopWidth: 1, borderColor: t.line, paddingTop: 10 }}>{left > 0 ? `Ещё ${left} шт — и цена станет ${s.money(w)} за шт` : `Применена оптовая цена: ${s.money(u)} за шт`}</T>}
           </View>
           {s.owner && <SupNote pid={p.id} />}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
@@ -269,16 +272,6 @@ export function ProductScreen({ route, navigation }: any) {
           <T mute>{p.desc}</T>
           <ReelButton p={p} />
           <ReviewsBlock p={p} />
-          <Lbl>Цена</Lbl>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-            <T xb size={20}>{s.money(r)}</T>{!!p.disc && <T mute size={13} style={{ textDecorationLine: 'line-through' }}>{s.money(p.price)}</T>}
-          </View>
-          {!!w && <View style={{ backgroundColor: t.tile, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, marginTop: 12 }}>
-            <T size={14}>Оптовая цена <T b size={14} color={OK}>{s.money(w)}</T> за шт при заказе от {s.settings.th} шт</T>
-          </View>}
-          <Lbl>Количество</Lbl>
-          <View style={{ flexDirection: 'row' }}><Qty value={q} onChange={n => { const mx = p.stock > 0 ? p.stock : 1; if (n > mx) s.toast(`На складе только ${mx} шт`); setQ(Math.max(1, Math.min(mx, n))); }} /></View>
-          {!!p.whole && <T mute size={14} style={{ marginTop: 8 }}>{left > 0 ? `Ещё ${left} шт — и цена станет ${s.money(w)} за шт` : `Применена оптовая цена: ${s.money(u)} за шт`}</T>}
         </View>
       </ScrollView>
       <View style={{ position: 'absolute', left: 20, top: ins.top + 8 }}>
