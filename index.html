@@ -216,7 +216,7 @@ nav.tabs button.on::before{content:"";position:absolute;top:0;left:30%;right:30%
 @keyframes spDust{0%{opacity:0;transform:translate(0,0)}40%{opacity:.9}100%{opacity:0;transform:translate(14px,-46px)}}
 @media(prefers-reduced-motion:reduce){#splash.play *{animation:none!important}#splash.play #spLamp,#splash.play .sp-l{transform:none;opacity:1}#splash.play #spCone,#splash.play #spHalo{opacity:1}#splash.play #spBulb{fill:#FFF3CF}}
 /* рилсы */
-.rrow{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:2px 0;scroll-snap-type:x proximity}
+.reelrow{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:2px 20px;scroll-snap-type:x proximity;scroll-padding:0 20px}
 .rtile{flex:0 0 112px;aspect-ratio:9/16;border-radius:16px;overflow:hidden;position:relative;background:var(--navy);scroll-snap-align:start;text-align:left}
 .rtile img{width:100%;height:100%;object-fit:cover;display:block}
 .rtile::after{content:'';position:absolute;left:0;right:0;bottom:0;height:60%;background:linear-gradient(transparent,rgba(0,0,0,.72))}
@@ -296,7 +296,7 @@ body{background:#EFE8DC}
 .ph{border-radius:18px;background:var(--tile)}
 .card .nm{font-size:14px;font-weight:700}
 .srow{display:inline-flex;gap:1px;color:#E3D9C6;font-size:16px;line-height:1}.srow i{font-style:normal}.srow i.on{color:#F5B52E}.srow i.half{background:linear-gradient(90deg,#F5B52E 50%,#E3D9C6 50%);-webkit-background-clip:text;background-clip:text;color:transparent}.srow.ss{font-size:14px}
-.rtop{display:flex;align-items:center;gap:6px;margin:-4px 0 10px;font-size:14px}.rtop span{color:var(--mute);text-decoration:underline}
+.prate{display:flex;align-items:center;gap:6px;margin:-2px 0 10px;font-size:14px;min-height:32px}.prate>span:last-child{color:var(--mute);text-decoration:underline}
 .rsum{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;background:#fff;border-radius:18px;padding:14px 16px;margin-bottom:12px;box-shadow:0 2px 12px rgba(0,0,0,.05)}
 .rsum .big{display:grid;justify-items:center;gap:4px}.rsum .big b{font-size:34px;font-weight:800;line-height:1}.rsum .big small{color:var(--mute);font-size:12px}
 .rsum .bars{display:grid;gap:4px;font-size:12px;color:var(--mute)}.rsum .bars div{display:grid;grid-template-columns:10px 1fr 22px;gap:8px;align-items:center}.rsum .bars i{height:6px;border-radius:3px;background:var(--tile);overflow:hidden}.rsum .bars u{display:block;height:100%;background:#F5B52E}
@@ -335,8 +335,7 @@ nav.tabs button.on svg.i{background:var(--acc);color:var(--navy);border-radius:1
 .foot .in{background:rgba(255,255,255,.97);border-top:0;box-shadow:0 -8px 28px rgba(80,60,30,.1)}
 .foot .btn{background:var(--acc);color:var(--navy);box-shadow:0 10px 22px rgba(255,199,63,.45);font-weight:800}
 .qty{background:#fff;box-shadow:0 3px 10px rgba(80,60,30,.07)}
-.rrow>*{border-radius:22px!important}
-.sec+.rrow{border-bottom:0}
+.reelrow>*{border-radius:22px}
 
 /* ===== Дизайн v5: красно-жёлтые цвета ===== */
 :root{--bg:#FFFBF1;--tile:#FFF1CC;--line:#F6E6BE;--ink:#2A1D18;--mute:#8C7A6B;--btn:#E53E2F;--btnInk:#fff;--navy:#E53E2F;--acc:#FFC72C;--red:#E53E2F}
@@ -387,21 +386,77 @@ input[type=text],input[type=tel],input[type=password],input[type=number],input[t
 .sbox{background:#f1f3f8;border-radius:14px;box-shadow:none;height:52px}
 .app>.bar .logo{height:46px}
 
-/* лампа в логотипе на главной: качается при прокрутке вниз, мигает при прокрутке вверх */
-.hlogo{position:relative;display:block;flex:none;height:46px;aspect-ratio:240/161}
+/* лампа в логотипе: всё время качается и время от времени мигает.
+   --t — сдвиг по часам страницы, чтобы движение не начиналось заново при каждой перерисовке экрана */
+.hlogo{position:relative;display:block;flex:none;height:52px;aspect-ratio:240/161}
+.hlogo.big{height:92px}
 .hlogo img{position:absolute;inset:0;width:100%;height:100%}
-.hl-lamp{position:absolute;inset:0;transform-origin:35% 0}
-.hlogo.swing .hl-lamp{animation:hlSwing 1.1s ease-out}
-.hlogo.blink .hl-glow{animation:hlBlink .7s steps(1,end)}
-.hlogo.blink .hl-lamp img:first-child{animation:hlDim .7s steps(1,end)}
-@keyframes hlDim{0%{filter:none}15%{filter:brightness(.7) saturate(.6)}30%{filter:none}45%{filter:brightness(.7) saturate(.6)}60%,100%{filter:none}}
-@keyframes hlSwing{0%{transform:rotate(0)}18%{transform:rotate(11deg)}40%{transform:rotate(-8deg)}60%{transform:rotate(5deg)}80%{transform:rotate(-2deg)}100%{transform:rotate(0)}}
-@keyframes hlBlink{0%{opacity:1}15%{opacity:.1}30%{opacity:1}45%{opacity:.1}60%,100%{opacity:1}}
-@media(prefers-reduced-motion:reduce){.hlogo .hl-lamp,.hlogo .hl-glow{animation:none!important}}
+.hl-lamp{position:absolute;inset:0;transform-origin:35% 0;animation:hlSwing 2.4s ease-in-out var(--t,0s) infinite;will-change:transform}
+.hl-shade{animation:hlDim 7s linear var(--t,0s) infinite}
+.hl-glow{animation:hlBlink 7s linear var(--t,0s) infinite}
+@keyframes hlSwing{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(9deg)}}
+@keyframes hlBlink{0%,70%{opacity:1}71%,73%{opacity:.08}74.5%,79%{opacity:1}80%,84%{opacity:.08}85.5%,100%{opacity:1}}
+@keyframes hlDim{0%,70%{filter:none}71%,73%{filter:brightness(.68) saturate(.6)}74.5%,79%{filter:none}80%,84%{filter:brightness(.68) saturate(.6)}85.5%,100%{filter:none}}
+@media(prefers-reduced-motion:reduce){.hl-lamp,.hl-shade,.hl-glow{animation:none}}
 
 /* шапка с логотипом на главной: желтоватая и полупрозрачная */
 .bar.hbar{margin:0 -20px;padding:6px 20px 6px;background:rgba(255,224,130,.38);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4)}
 .bar.hbar+.sbox{margin-top:10px}
+
+/* ===== Доработка дизайна, цвета прежние ===== */
+/* карточки в сетке: ровные ряды, цена на одной линии, «+» кладёт товар в корзину */
+.card>.cbody{display:flex;flex-direction:column;gap:6px;text-align:left;height:100%;padding:0 4px}
+.cbody>.ph{width:calc(100% + 8px);flex:none}
+.cbody .nm{min-height:2.6em}
+.cbody .pr{margin-top:auto;padding-top:2px}
+.cbody .pr,.buy .pr{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px}.cbody .old,.buy .old{margin-left:0}
+.cbody .meta{gap:2px 6px}.cbody .meta .pill{background:none;box-shadow:none;padding:0;font-weight:500;color:var(--mute)}.cbody .meta .pill::before{content:"· "}
+.qa{position:absolute;top:8px;left:8px;right:8px;aspect-ratio:1;pointer-events:none;z-index:2}
+.qa .addc{pointer-events:auto;right:8px;bottom:8px;width:44px;height:44px;font-weight:800;font-size:16px}
+.addc.in{background:var(--acc);color:var(--ink);box-shadow:0 6px 14px rgba(255,199,44,.45)}
+/* ленты уходят за край экрана, тени не обрезаются */
+.banners{padding-bottom:30px;margin-bottom:-26px;scroll-padding:0 20px}
+.ban{box-shadow:0 8px 18px rgba(229,62,47,.24)}
+.dots{position:relative}.dots i:not(.on){background:rgba(229,62,47,.25)}
+.colls{padding-bottom:16px;margin-bottom:-12px}
+.chips:not([style*="wrap"]){margin-left:-20px;margin-right:-20px;padding:4px 20px 10px}
+.sheet .chips{margin-left:0;margin-right:0;padding:2px 0}
+/* белые карточки на тёплом фоне, как у товаров */
+.row,.opt-row,.sum,.ord{background:#fff;box-shadow:0 4px 16px rgba(160,90,0,.08)}
+.sheet .row{background:none}
+.opt-row:has(.radio.on){box-shadow:inset 0 0 0 2px var(--red),0 4px 16px rgba(160,90,0,.08)}
+/* страница товара */
+.buy{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;align-items:center;background:#fff;border-radius:22px;padding:14px 16px;margin-top:14px;box-shadow:0 4px 16px rgba(160,90,0,.08)}
+.buy .pr{font-size:24px;line-height:1.2}.buy .old{font-size:14px}
+.buy .opt{font-size:13px;margin-top:2px}.buy .opt b{color:var(--ok)}
+.buy .qty{background:var(--tile);box-shadow:none}
+.buy #dqn{grid-column:1/-1;font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:10px}.buy #dqn:empty{display:none}
+/* шкала заказа */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px;font-size:11px;font-weight:600;color:var(--mute);text-align:center}
+.steps span::before{content:"";display:block;height:5px;border-radius:3px;background:var(--tile);margin-bottom:6px}
+.steps .on{color:var(--ink)}.steps .on::before{background:var(--red)}
+/* профиль: одна карточка со строками */
+.menu{background:#fff;border-radius:24px;padding:4px 16px;box-shadow:0 4px 16px rgba(160,90,0,.08)}
+.menu button:last-child{border-bottom:0}
+.menu button>svg.i:first-child{color:var(--red)}
+/* пустые экраны: значок в круге */
+.empty>svg.i{width:96px;height:96px;padding:26px;border-radius:50%;background:var(--tile);color:var(--red);stroke-width:1.6}
+/* нижнее меню: подписи на одной линии */
+nav.tabs .in,.foot .in{background:#fff}
+nav.tabs button svg.i{width:34px;height:28px;padding:4px;box-sizing:border-box;border-radius:12px;transition:background .2s,color .2s}
+.cnt{top:6px;left:calc(50% + 6px);box-shadow:0 0 0 2px #fff}
+/* сообщения в одну строку, поиск, загрузка файла */
+.toast{width:max-content;text-align:center}
+.sbox button{width:32px;height:44px;display:grid;place-items:center;flex:none}
+input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none}
+input[type=file]{font-size:13px;color:var(--mute);width:100%}
+input[type=file]::file-selector-button{font:700 14px Manrope,system-ui,sans-serif;border:0;border-radius:999px;background:var(--tile);color:var(--ink);padding:12px 18px;margin-right:12px}
+.link.owl{min-height:36px}
+.btn.ghost{font-size:15px;padding:0 14px;box-shadow:none}
+.btn:not(.ghost):not(.red){box-shadow:0 8px 18px rgba(229,62,47,.28)}
+:is(input,select,textarea):focus{box-shadow:inset 0 0 0 2px var(--red)!important}
+.sbox input:focus,.qty input:focus{box-shadow:none!important}
+@media(prefers-reduced-motion:no-preference){.addc:active,.heart:active,.cat:active i,.coll:active,.ban:active,.chip:active{transform:scale(.95)}.addc,.heart,.cat i,.coll,.ban,.chip{transition:transform .15s}}
 </style>
 </head>
 <body>
@@ -548,22 +603,24 @@ const bar=(title,right='')=>`<div class="bar"><button class="ib" data-back aria-
 const stars=p=>{const x=rstat(p.id);return x.n?`<div class="stars"><em>★</em><b>${x.r.toFixed(1)}</b><span>(${x.n})</span></div>`:''};
 function card(p){
  const r=retail(p),f=favs().includes(p.id),s=sold(p.id);
- return`<div class="card"><button data-open="${p.id}" style="display:grid;gap:6px;text-align:left" aria-label="${esc(p.name)}">
- <div class="ph">${src(p)?`<img src="${esc(src(p))}" alt="" loading="lazy">`:glyph(p.cat)}${p.disc?`<span class="badge">−${p.disc}%</span>`:isNew(p)?'<span class="badge n">Новинка</span>':sold(p.id)>5?'<span class="badge hit">Хит</span>':''}<span class="addc">${ic('plus')}</span></div>
+ return`<div class="card"><button class="cbody" data-open="${p.id}" aria-label="${esc(p.name)}">
+ <div class="ph">${src(p)?`<img src="${esc(src(p))}" alt="" loading="lazy">`:glyph(p.cat)}${p.disc?`<span class="badge">−${p.disc}%</span>`:isNew(p)?'<span class="badge n">Новинка</span>':sold(p.id)>5?'<span class="badge hit">Хит</span>':''}</div>
  <div class="nm">${esc(p.name)}</div>${stars(p)}${supLine(p)}
  <div class="meta">${p.stock>0?`<span>в наличии ${p.stock}</span>`:'<span style="color:var(--red)">нет в наличии</span>'}${s?`<span class="pill">продано ${s}</span>`:''}</div>
  <div class="pr">${money(r)}${p.disc?`<span class="old">${money(p.price)}</span>`:''}</div>
  ${p.whole?`<div class="opt">от ${S.settings.th} шт — ${money(Math.min(p.whole,r))}</div>`:''}</button>
- <button class="heart ${f?'on':''}" data-fav="${p.id}" aria-label="В избранное">${ic('heart')}</button></div>`;
+ ${p.stock>0&&!owner()?`<div class="qa">${addBtn(p.id)}</div>`:''}<button class="heart ${f?'on':''}" data-fav="${p.id}" aria-label="В избранное">${ic('heart')}</button></div>`;
 }
+const addBtn=id=>{const n=cart()[id]||0;return`<button class="addc ${n?'in':''}" data-add="${id}" aria-label="${n?`В корзине ${n} шт, добавить ещё`:'Добавить в корзину'}">${n||ic('plus')}</button>`};
 const grid=a=>a.length?`<div class="grid">${a.map(card).join('')}</div>`:'';
 
+const hLogo=(c='')=>`<span class="hlogo ${c}" role="img" aria-label="UiGo" style="--t:-${Math.round(performance.now())}ms"><img src="icons/hl-text.png" alt=""><span class="hl-lamp"><img class="hl-shade" src="icons/hl-shade.png" alt=""><img class="hl-glow" src="icons/hl-glow.png" alt=""></span></span>`;
 function home(){
  const s=me(),u=s&&s.role==='user'?prof():null;
  const sale=S.products.filter(p=>p.disc>0&&p.stock>0).sort((a,b)=>b.disc-a.disc).slice(0,4);
  const neu=S.products.filter(isNew).sort((a,b)=>b.created-a.created);
  const pop=[...S.products].sort((a,b)=>sold(b.id)-sold(a.id)||(b.stock>0)-(a.stock>0));
- return`<div class="bar hbar"><div style="display:flex;gap:10px;align-items:center;min-width:0"><span class="hlogo" id="hlogo" role="img" aria-label="UiGo"><img src="icons/hl-text.png" alt=""><span class="hl-lamp"><img src="icons/hl-shade.png" alt=""><img class="hl-glow" src="icons/hl-glow.png" alt=""></span></span>${u?`<div class="hello"><small>Добрый день</small><b>${esc(u.name)}</b></div>`:''}</div></div>
+ return`<div class="bar hbar"><div style="display:flex;gap:10px;align-items:center;min-width:0">${hLogo()}${u?`<div class="hello"><small>Добрый день</small><b>${esc(u.name)}</b></div>`:''}</div></div>
  <button class="sbox" data-go="search">${ic('search')}<span style="flex:1">Поиск товаров</span>${ic('filter')}</button>
  ${sale.length?`<div class="sec"><h2>Специальные предложения</h2><button class="more" data-list="sale">Все</button></div>
  <div class="banners" id="bans">${sale.map(p=>`<button class="ban" data-open="${p.id}"><div><b>${p.disc}%</b><h3>${esc(catOf(p.cat).n)}</h3><p>${esc(p.name)}</p><span class="shop">Смотреть</span></div>${src(p)?`<img src="${esc(src(p))}" alt="">`:glyph(p.cat)}</button>`).join('')}</div>
@@ -612,16 +669,14 @@ function detail(){
  return`<div class="bar" style="position:absolute;left:20px;right:20px;background:none"><button class="ib" data-back aria-label="Назад" style="background:var(--bg)">${ic('back')}</button></div>
  <div class="hero">${src(p)?`<img src="${esc(src(p))}" alt="">`:glyph(p.cat)}</div>
  <div class="dt"><h2>${esc(p.name)}</h2><button class="heart ${f?'on':''}" data-fav="${p.id}" aria-label="В избранное">${ic('heart')}</button></div>
- ${(()=>{const x=rstat(p.id);return x.n?`<button class="rtop" data-torev>${starRow(x.r)}<b>${x.r.toFixed(1)}</b><span>${x.n} ${plural(x.n,'отзыв','отзыва','отзывов')}</span></button>`:''})()}
+ ${(()=>{const x=rstat(p.id);return x.n?`<button class="prate" data-torev>${starRow(x.r)}<b>${x.r.toFixed(1)}</b><span>${x.n} ${plural(x.n,'отзыв','отзыва','отзывов')}</span></button>`:''})()}
  <div class="meta"><span class="pill">${esc(catOf(p.cat).n)}</span>${s?`<span class="pill">продано ${s}</span>`:''}${p.disc?`<span class="pill" style="background:var(--red);color:#fff">−${p.disc}%</span>`:''}${isNew(p)?'<span class="pill">новинка</span>':''}<span>${p.stock>0?`в наличии ${p.stock} шт`:'нет в наличии'}</span></div>
+ <div class="buy"><div><div class="pr">${money(r)}${p.disc?`<span class="old">${money(p.price)}</span>`:''}</div>${w?`<div class="opt">от ${S.settings.th} шт — <b>${money(w)}</b> за шт</div>`:''}</div>
+ <div class="qty"><button data-dq="-1" aria-label="Меньше">−</button><input id="dq" type="number" inputmode="numeric" value="${inC||1}" min="1" aria-label="Количество"><button data-dq="1" aria-label="Больше">+</button></div><div id="dqn"></div></div>
  ${owner()?(()=>{const s=supOf(p.id);return`<div class="note" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span>${ic('truck')} Поставщик: <b style="color:var(--ink)">${s?esc(s.name):'нет, свой товар'}</b></span>${s?`<button class="sm" data-sup="${s.id}">Открыть</button>`:''}</div><div class="muted" style="font-size:12px;margin-top:4px">Видите только вы</div>`})():''}
  <div class="perks"><div>${ic('truck')}<b>Доставка</b>или самовывоз</div><div>${ic('box')}<b>Опт</b>от ${S.settings.th} шт</div><div>${ic('tag')}<b>Скидки</b>и промокоды</div></div>
  ${waNum()&&!owner()?`<button class="btn ghost" data-wa="${p.id}" style="margin-top:12px">${WAI}Спросить о товаре в WhatsApp</button>`:''}
- <hr><div class="lbl" style="margin-top:0">Описание</div><p class="desc">${esc(p.desc)}</p>${reelsForProduct(p)}${revBlock(p)}
- <div class="lbl">Цена</div><div class="pr" style="font-size:20px">${money(r)}${p.disc?`<span class="old">${money(p.price)}</span>`:''}</div>
- ${w?`<div class="note">Оптовая цена <b>${money(w)}</b> за шт при заказе от ${S.settings.th} шт</div>`:''}
- <div class="lbl">Количество</div><div class="qty"><button data-dq="-1" aria-label="Меньше">−</button><input id="dq" type="number" inputmode="numeric" value="${inC||1}" min="1" aria-label="Количество"><button data-dq="1" aria-label="Больше">+</button></div>
- <div id="dqn" class="muted" style="margin-top:8px"></div>
+ <hr><div class="lbl" style="margin-top:0">Описание</div><p class="desc">${esc(p.desc)}</p>${reelsForProduct(p)}${revBlock(p)}<div style="height:24px"></div>
  <div class="foot"><div class="in"><div class="tot"><small>Итого</small><b id="dqt"></b></div><button class="btn" data-addq="${p.id}" ${p.stock>0?'':'disabled'}>${ic('cart')}${p.stock>0?(inC?'Обновить':'В корзину'):'Нет в наличии'}</button></div></div>`;
 }
 function revBlock(p){
@@ -706,7 +761,7 @@ function checkout(){
  <button class="opt-row" data-go="ship"><div class="ico"><span>${ic('truck')}</span></div><div class="tx"><b>${k.sh.n}</b><small>${k.sh.d} · ${k.sh.p?money(k.sh.p):'бесплатно'}</small></div>${ic('chev','i chev')}</button>
  <div class="lbl">Промокод</div>
  <button class="opt-row" data-go="promo"><div class="ico"><span>${ic('tag')}</span></div><div class="tx">${k.pr?`<b>${esc(k.pr.code)} · −${k.pr.pct}%</b><small>${esc(k.pr.d)}</small>`:'<b>Ввести промокод</b><small>Скидка на товары</small>'}</div>${ic('chev','i chev')}</button>
- <div class="sum"><div><span>Товары</span><b>${money(k.goods)}</b></div><div><span>Доставка</span><b>${k.ship?money(k.ship):'0'}</b></div>${k.disc?`<div><span>Промокод</span><b>−${money(k.disc)}</b></div>`:''}<div class="big"><span style="color:var(--ink)">Итого</span><b>${money(k.total)}</b></div></div>
+ <div class="sum"><div><span>Товары</span><b>${money(k.goods)}</b></div><div><span>Доставка</span><b>${k.ship?money(k.ship):'Бесплатно'}</b></div>${k.disc?`<div><span>Промокод</span><b>−${money(k.disc)}</b></div>`:''}<div class="big"><span style="color:var(--ink)">Итого</span><b>${money(k.total)}</b></div></div>
  <div style="height:80px"></div><div class="foot"><div class="in"><button class="btn" data-go="pay" ${k.items.length?'':'disabled'}>К оплате ${ic('arrow')}</button></div></div>`;
 }
 function addrView(){
@@ -724,7 +779,7 @@ function addrView(){
  <div style="height:90px"></div><div class="foot"><div class="in"><button class="btn" data-back ${a.length?'':'disabled'}>Готово</button></div></div>`;
 }
 function shipView(){
- return bar('Способ доставки')+SHIP.map(s=>`<button class="opt-row" data-ship="${s.id}"><div class="ico"><span>${ic(s.id==='pick'?'box':'truck')}</span></div><div class="tx"><b>${s.n}</b><small>${s.d}</small></div><b>${s.p?money(s.p):'0'}</b><span class="radio ${st.ck.ship===s.id?'on':''}"></span></button>`).join('')+
+ return bar('Способ доставки')+SHIP.map(s=>`<button class="opt-row" data-ship="${s.id}"><div class="ico"><span>${ic(s.id==='pick'?'box':'truck')}</span></div><div class="tx"><b>${s.n}</b><small>${s.d}</small></div><b>${s.p?money(s.p):'Бесплатно'}</b><span class="radio ${st.ck.ship===s.id?'on':''}"></span></button>`).join('')+
  `<div class="foot"><div class="in"><button class="btn" data-back>Применить</button></div></div>`;
 }
 function promoView(){
@@ -756,6 +811,7 @@ function ordCard(o,adm){
  <div style="font-size:14px">${o.items.map(i=>`${esc(i.name)} — ${i.qty} шт × ${money(i.unit)}${i.opt?' (опт)':''}`).join('<br>')}</div>
  ${o.promo?`<div class="muted">Промокод ${esc(o.promo)}: −${money(o.disc||0)}</div>`:''}
  <div style="font-weight:800">Итого: ${money(o.total)}</div>
+ ${!adm&&['new','work','ship'].includes(o.status)?`<div class="steps">${[['new','Принят'],['work','Собирается'],['ship','В пути'],['done','Доставлен']].map(([k,n],i,a)=>`<span class="${i<=a.findIndex(x=>x[0]===o.status)?'on':''}">${n}</span>`).join('')}</div>`:''}
  ${!adm&&o.status==='done'?`<div class="hbtn">${(o.items||[]).filter(i=>P(i.pid)).map(i=>{const rv=myRev(i.pid);return`<button class="sm ${rv?'':'hl'}" data-rev="${i.pid}">${rv?'★ '+rv.stars:'★ Оценить'}: ${esc(i.name.length>22?i.name.slice(0,22)+'…':i.name)}</button>`}).join('')}</div>`:''}
  ${adm?ordWarn(o):''}
  ${adm?`<label>Статус<select data-ost="${o.id}">${Object.entries(STAT).map(([k,t])=>`<option value="${k}" ${o.status===k?'selected':''}>${t}</option>`).join('')}</select></label>`:''}</div>`;
@@ -787,7 +843,7 @@ const pw2=(a,b,min)=>pwF('Пароль',a,'new-password',min)+pwF('Повтор�
 function pwOk(a,b,min){const x=document.getElementById(a).value.trim(),y=document.getElementById(b).value.trim();if(x.length<min){toast('Пароль — минимум '+min+' символов');return null}if(x!==y){toast('Пароли не совпадают');return null}return x}
 function login(){
  const seg=`<div class="seg"><button data-lm="in" class="${st.lm==='in'?'on':''}">Вход</button><button data-lm="reg" class="${st.lm==='reg'?'on':''}">Регистрация</button></div>`,back=`<button type="button" class="link" data-lm="in" style="display:block;margin:6px auto">← Вход для покупателей</button>`;
- const h=`<div class="bar" style="justify-content:center;padding:14px 0 10px"><img class="logo big lg-l" src="icons/logo-light.png" alt="UiGo"><img class="logo big lg-d" src="icons/logo-dark.png" alt="UiGo"></div>`;
+ const h=`<div class="bar" style="justify-content:center;padding:14px 0 10px">${hLogo('big')}</div>`;
  if(st.lm==='own'&&CLOUD)return h+`<form class="form" id="fOwnC"><h2 style="font-size:26px">Вход для владельца</h2><label>Телефон владельца<input type="tel" id="oPh" inputmode="tel" autocomplete="username" required></label>${pwF('Пароль','oPw','current-password',6)}<div id="oP2w" hidden>${pwF('Повторите пароль','oPw2','new-password',6,false)}</div><label class="ck"><input type="checkbox" id="oFirst">Первый вход: создать пароль владельца</label><button class="btn">Войти</button><p class="muted">Аккаунт владельца один. Войти сюда можно только с номером владельца.</p></form>${back}`;
  if(st.lm==='own')return h+`<form class="form" id="fOwn"><h2 style="font-size:26px">Вход для владельца</h2><label>Логин<input type="text" id="oL" autocomplete="username" required></label>${pwF('Пароль','oP','current-password')}<button class="btn">Войти</button><p class="muted">Для демо: логин admin, пароль admin123. Смените их в панели → Настройки.</p></form>${back}`;
  if(st.lm==='reg')return h+seg+`<form class="form" id="fReg"><h2 style="font-size:26px">Создать аккаунт</h2><label>Имя<input type="text" id="rN" required></label><label>Телефон<input type="tel" id="rP" inputmode="tel" required></label>${pw2('rW','rW2',CLOUD?6:4)}<button class="btn">Получить код по SMS</button><p class="muted">На этот номер придёт SMS с кодом подтверждения. По нему же можно будет восстановить пароль.</p></form>`;
@@ -866,7 +922,7 @@ function rUrl(r){if(rc[r.id])return rc[r.id];
   return''})().catch(e=>{delete rc[r.id];throw e})}
 const rTile=r=>`<button class="rtile" data-reel="${r.id}" aria-label="${esc(r.title||'Видео')}">${r.poster?`<img src="${esc(r.poster)}" alt="" loading="lazy">`:''}<i class="pl">${ic('play')}</i><span>${esc(r.title||'')}</span></button>`;
 function reelsHome(){const a=reels();if(!a.length)return'';
- return`<div class="sec"><h2>Рилсы</h2><button class="more" data-tab="reels">Все</button></div><div class="rrow">${a.slice(0,12).map(rTile).join('')}</div>`}
+ return`<div class="sec"><h2>Рилсы</h2><button class="more" data-tab="reels">Все</button></div><div class="reelrow">${a.slice(0,12).map(rTile).join('')}</div>`}
 function reelsForProduct(p){const a=reels().filter(r=>r.pid===p.id);if(!a.length)return'';
  return`<button class="vbtn" data-reel="${a[0].id}">${a[0].poster?`<img src="${esc(a[0].poster)}" alt="">`:''}${ic('play')}<span style="flex:1">Смотреть видео о товаре${a.length>1?' ('+a.length+')':''}</span>${ic('chev')}</button>`}
 function reelsView(){
@@ -976,12 +1032,6 @@ function tabs(){
 }
 const V={home,list,search,product:detail,cart:cartView,checkout,addr:addrView,ship:shipView,promo:promoView,pay:payView,orders:()=>owner()?(st.adm='ord',admin()):ordersView(),favs:favsView,hist:histView,me:profile,adm:admin,reels:reelsView};
 
-// лампа в логотипе: вниз — качается, вверх — мигает
-(function(){let y=scrollY,busy=0;
- addEventListener('scroll',()=>{const n=scrollY,d=n-y;if(Math.abs(d)<6)return;y=n;
-  const el=document.getElementById('hlogo');if(!el||busy)return;
-  const c=d>0?'swing':'blink';el.classList.remove('swing','blink');void el.offsetWidth;el.classList.add(c);
-  busy=1;setTimeout(()=>{busy=0},d>0?1100:700)},{passive:true})})();
 function render(){
  const v=cur().v;
  A.innerHTML=V[v]();
@@ -1018,6 +1068,7 @@ document.addEventListener('click',e=>{
  if(d.tabgo){closeS();tab(d.tabgo);return}
  if('back' in d){back();return}
  if(d.fav){const f=favs(),i=f.indexOf(d.fav);if(i>=0)f.splice(i,1);else f.push(d.fav);save();t.classList.toggle('on');toast(i>=0?'Убрано из избранного':'Добавлено в избранное');if(cur().v==='favs')render();return}
+ if(d.add){const n=cart()[d.add]||0,p=P(d.add);if(!p)return;if(setCart(d.add,n+1)){toast('Добавлено в корзину');tabs();document.querySelectorAll(`[data-add="${CSS.escape(d.add)}"]`).forEach(b=>{b.outerHTML=addBtn(d.add)})}return}
  if(d.open){push('product',{id:d.open});return}
  if(d.st){const i=document.getElementById('aS');i.value=d.st;document.getElementById('aSL').innerHTML='';const f=document.getElementById('fAddr');if(f)delete f.dataset.sure;document.getElementById('aH').focus();return}
  if(d.adel){const a=addrs(),i=a.findIndex(x=>x.id===d.adel);if(i>=0){a.splice(i,1);if(st.ck.addr===d.adel)st.ck.addr=null;save();render();toast('Адрес удалён')}return}
