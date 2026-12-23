@@ -7,7 +7,7 @@ import {
   sendPasswordResetEmail, signInWithCredential, signInWithEmailAndPassword, signOut, updatePassword, type User,
 } from 'firebase/auth';
 import {
-  collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, runTransaction, setDoc, updateDoc, where, writeBatch,
+  collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocs, onSnapshot, query, runTransaction, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, ref as sref, uploadBytesResumable } from 'firebase/storage';
 import { auth, db, storage } from './firebase';
@@ -32,6 +32,10 @@ type Local = {
 
 const LKEY = 'uigo_mobile_v1';
 export const EMPTY_F: Filters = { cats: [], min: '', max: '', sort: 'pop', sale: false, neu: false, stock: false };
+// Себестоимость видит только владелец: служебный документ в закрытой коллекции suppliers (как на сайте, см. index.html).
+// costs[id товара] = {время: цена}: новая закупочная цена не меняет прибыль старых заказов.
+const COSTS = 'costs-book', DAY = 864e5;
+type Costs = Record<string, Record<string, number>>;
 const clean = (p: Partial<Product>) => { const o: any = { ...p }; delete o.id; return JSON.parse(JSON.stringify(o)); };
 
 function useShopState() {
@@ -40,6 +44,7 @@ function useShopState() {
   const [loadErr, setLoadErr] = useState('');
   const [reelsRaw, setReels] = useState<Reel[]>([]);
   const [sups, setSups] = useState<Supplier[]>([]);
+  const [costs, setCosts] = useState<Costs>({});
   const [reviews, setReviews] = useState<Review[]>([]);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -228,7 +233,7 @@ function useShopState() {
     const handler = async (user: User | null) => {
       if (unsubO) { unsubO(); unsubO = null; }
       if (unsubS) { unsubS(); unsubS = null; }
-      setOrders([]); setSups([]);
+      setOrders([]); setSups([]); setCosts({});
       if (!user) { setSession(null); setProfile({ name: '', phone: '' }); setAuthReady(true); setBadge(0); cancelRemind(); return; }
       const em = user.email || '';
       const isO = (await sha(em)) === OWNER_HASH;
@@ -255,7 +260,10 @@ function useShopState() {
       });
       setSession({ role: isO ? 'owner' : 'user', phone, uid: user.uid });
       setAuthReady(true);
-      if (isO) unsubS = onSnapshot(collection(db, 'suppliers'), q => setSups(q.docs.map(d => ({ ...(d.data() as any), id: d.id }))), e => console.warn('suppliers', e));
+      if (isO) unsubS = onSnapshot(collection(db, 'suppliers'), q => {
+        const a = q.docs.map(d => ({ ...(d.data() as any), id: d.id }));
+        setSups(a.filter(x => x.id !== COSTS)); setCosts(a.find(x => x.id === COSTS)?.costs || {});
+      }, e => console.warn('suppliers', e));
       const oq = isO ? collection(db, 'orders') : query(collection(db, 'orders'), where('uid', '==', user.uid));
       let first = true;
       const sk = 'uigo_st_' + user.uid;
@@ -420,18 +428,45 @@ function useShopState() {
     });
     try { await b.commit(); toast('Статус: ' + STAT[st]); } catch (e) { cErr(e); }
   }
-  async function saveProduct(id: string | null, data: Omit<Product, 'id' | 'created'> & { created?: number }, supId?: string) {
+  async function saveProduct(id: string | null, data: Omit<Product, 'id' | 'created'> & { created?: number }, supId?: string, cost?: number) {
     const ref = id ? doc(db, 'products', id) : doc(collection(db, 'products'));
     const prev = id ? P(id) : null;
     const p = { ...(prev || {}), created: prev ? prev.created : Date.now(), ...data };
     try {
       await setDoc(ref, clean(p));
       if (supId !== undefined) await linkSup(ref.id, supId);
+      if (cost !== undefined) await saveCost(ref.id, cost);
       toast(id ? 'Товар сохранён' : 'Товар добавлен'); return true;
     } catch (e) { cErr(e); return false; }
   }
   async function deleteProduct(id: string) {
     try { await deleteDoc(doc(db, 'products', id)); await linkSup(id, ''); upd(l => { for (const k in l.carts) delete l.carts[k][id]; }); toast('Товар удалён'); } catch (e) { cErr(e); }
+  }
+
+  // ---- себестоимость и прибыль (видит только владелец)
+  const costOf = (pid: string) => { const h = costs[pid], k = h ? Object.keys(h).map(Number) : []; return k.length ? h[Math.max(...k)] : 0; };
+  const costAt = (pid: string, t: number) => {
+    const h = costs[pid]; if (!h) return 0;
+    let c = 0;
+    for (const x of Object.keys(h).map(Number).sort((a, b) => a - b)) if (!c || x <= t) c = h[x];
+    return c;
+  };
+  async function saveCost(pid: string, c: number) {
+    if (c === costOf(pid)) return;
+    const h = { ...(costs[pid] || {}) }, now = Date.now(), last = Math.max(0, ...Object.keys(h).map(Number));
+    // исправление в течение суток заменяет прошлую запись, а не создаёт новую
+    if (c) h[last && now - last < DAY ? last : now] = c;
+    await setDoc(doc(db, 'suppliers', COSTS), { name: 'Себестоимость (служебное)', pids: [], costs: { [pid]: c ? h : deleteField() } }, { mergeFields: ['name', 'pids', new FieldPath('costs', pid)] });
+  }
+  const wholeOf = (p: Product) => (p.whole > 0 ? Math.min(p.whole, retail(p)) : 0);
+  // Выручка за товары без доставки, себестоимость и прибыль. Товары без себестоимости в прибыль не входят.
+  function profitSum() {
+    let rev = 0, cost = 0, miss = 0; const no = new Set<string>();
+    orders.filter(o => o.status !== 'cancel').forEach(o => {
+      const k = o.goods > 0 ? 1 - (o.disc || 0) / o.goods : 1;
+      (o.items || []).forEach(i => { const c = costAt(i.pid, o.date), v = i.unit * i.qty * k; if (c) { rev += v; cost += c * i.qty; } else { miss += v; no.add(i.pid); } });
+    });
+    return { rev, cost, profit: rev - cost, miss, no: no.size };
   }
 
   // ---- поставщики (видит только владелец; в товарах поставщик не хранится)
@@ -527,7 +562,7 @@ function useShopState() {
   }, [owner, loaded, products, reelsRaw]);
 
   return {
-    products, loaded, loadErr, settings, reels, sups, supOf,
+    products, loaded, loadErr, settings, reels, sups, supOf, costOf, wholeOf, profitSum,
     saveSupplier, deleteSupplier, waNum, waUrl, updateReel, deleteReel, uploadReel, reelParts, orders, session, profile, owner, authReady, cart, favs, addrs, recent, cartCount, nNew,
     f, setF, ck, setCk, fCount, toastMsg, toast,
     P, money, retail, unitFor, isNew, sold, promos, filtered, calc,
