@@ -1,0 +1,3 @@
+# Правила с настоящим адресом владельца создаются из firestore.rules.example (см. README)
+firestore.rules
+*.log
