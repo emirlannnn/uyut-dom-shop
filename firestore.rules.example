@@ -153,19 +153,5 @@ service cloud.firestore {
       allow create, update: if signedIn() && okReview(request.resource.data);
       allow delete: if isOwner() || (signedIn() && resource.data.uid == request.auth.uid);
     }
-
-    // Связка «телефон → email для входа» (нужна для «Забыли пароль?»).
-    // Читает и создаёт только тот, кто подтвердил этот номер по SMS или вошёл в аккаунт этого номера.
-    match /logins/{phone} {
-      function myPhone() {
-        return signedIn() && (request.auth.token.get('phone_number', '') == '+' + phone
-          || request.auth.token.get('email', '') == 'p' + phone + '@phone.uyut.app');
-      }
-      allow get: if myPhone() || (signedIn() && resource.data.uid == request.auth.uid);
-      allow create: if myPhone() && request.resource.data.uid == request.auth.uid;
-      allow update: if signedIn() && request.resource.data.uid == request.auth.uid
-        && (resource.data.uid == request.auth.uid
-          || request.auth.token.get('phone_number', '') == '+' + phone);
-    }
   }
 }
