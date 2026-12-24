@@ -10,7 +10,8 @@ const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height
 const clamp=x=>x<0?0:x>1?1:x;
 
 function read(im){
- const k=Math.min(1,WORK/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.max(1,Math.round(im.naturalWidth*k)),h=Math.max(1,Math.round(im.naturalHeight*k));
+ const W=im.naturalWidth||im.width,H=im.naturalHeight||im.height; // фото или canvas
+ const k=Math.min(1,WORK/Math.max(W,H)),w=Math.max(1,Math.round(W*k)),h=Math.max(1,Math.round(H*k));
  const c=canvas(w,h),g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0,w,h);
  return{w,h,c,d:g.getImageData(0,0,w,h).data};
 }
