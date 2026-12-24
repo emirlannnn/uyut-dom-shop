@@ -3,10 +3,14 @@ rules_version = '2';
 // Видео рилсов: смотрят все, загружает и удаляет только владелец.
 service firebase.storage {
   match /b/{bucket}/o {
+    // uid владельца записан в Firestore, в документе meta/owner
+    function isOwner() {
+      return request.auth != null && request.auth.uid == firestore.get(/databases/(default)/documents/meta/owner).data.uid;
+    }
     match /reels/{file} {
       allow read: if true;
-      allow delete: if request.auth != null && request.auth.token.email == 'OWNER_EMAIL';
-      allow create, update: if request.auth != null && request.auth.token.email == 'OWNER_EMAIL'
+      allow delete: if isOwner();
+      allow create, update: if isOwner()
         && request.resource.size < 200 * 1024 * 1024
         && request.resource.contentType.matches('video/.*');
     }

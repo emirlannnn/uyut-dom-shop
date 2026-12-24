@@ -1,5 +1,5 @@
 // Настройки Firebase. Эти ключи публичные: доступ к данным ограничивают правила Firestore.
-// ownerHash — SHA-256 от служебного email владельца (сам номер в коде не хранится).
+// ownerHash — SHA-256 от старого служебного email владельца. Нужен один раз, чтобы записать его uid в meta/owner.
 window.SHOP_FIREBASE={
   ownerHash:'c4ed8fb95cb9da4f28b89aac096e515eeec89115d6c30bb12cef1428484045c7',
   config:{
