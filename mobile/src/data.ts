@@ -2,9 +2,20 @@
 export type Product = {
   id: string; name: string; cat: string; price: number; whole: number; stock: number;
   disc: number; created: number; desc: string; img: string;
+  colors?: string[]; // названия цветов; нет списка — товар без выбора цвета
 };
 export type Settings = { name: string; cur: string; th: number; newDays: number; promos: string; wa?: string };
-export type OrderItem = { pid: string; name: string; qty: number; unit: number; opt: boolean };
+export type OrderItem = { pid: string; name: string; qty: number; unit: number; opt: boolean; colors?: { n: string; q: number }[] };
+// Цвета, как на сайте. Остаток, оптовая цена и строка заказа общие на товар: правила базы проверяют заказ по товарам.
+export const COLORS: [string, string][] = [['Белый', '#ffffff'], ['Чёрный', '#1b1b1b'], ['Серый', '#9a9a9a'], ['Бежевый', '#e3cfae'], ['Коричневый', '#7a4a2b'], ['Красный', '#d92d20'], ['Бордовый', '#7d1328'], ['Розовый', '#f59bb8'], ['Оранжевый', '#f5821f'], ['Жёлтый', '#fdd017'], ['Зелёный', '#2f9e44'], ['Голубой', '#7cc4f0'], ['Синий', '#2257c4'], ['Фиолетовый', '#7b3fb5'], ['Золотой', '#c9a227'], ['Серебристый', '#c6cbd1']];
+export const MAX_COL = 20;
+export const colorsOf = (p?: { colors?: string[] } | null): string[] => (p && Array.isArray(p.colors) ? p.colors.filter(c => c && typeof c === 'string') : []);
+// Ключ в корзине: «товар» или «товар|цвет»
+export const pidOf = (k: string) => k.split('|')[0];
+export const colOf = (k: string) => k.slice(pidOf(k).length + 1);
+export const keyOf = (pid: string, c?: string) => (c ? pid + '|' + c : pid);
+export const cardKey = (p: Product) => { const c = colorsOf(p); return keyOf(p.id, c.length === 1 ? c[0] : ''); };
+export const colTx = (i: OrderItem) => (i.colors?.length ? 'Цвет: ' + (i.colors.length === 1 ? i.colors[0].n : i.colors.map(c => `${c.n} ${c.q} шт`).join(', ')) : '');
 export type Order = {
   id: string; num: string; uid: string; phone: string; name: string; contact: string; addr: string;
   items: OrderItem[]; goods: number; ship: number; shipName: string; promo: string; disc: number;

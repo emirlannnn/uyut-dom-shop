@@ -7,13 +7,14 @@ import { BlurView } from 'expo-blur';
 import { HomeLogo } from '../components/HomeLogo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACC, F, OK, RED, useTheme } from '../theme';
-import { CATS, catOf, SHIP } from '../data';
+import { CATS, catOf, colorsOf, keyOf, SHIP } from '../data';
 import { countF, EMPTY_F, hit, useShop, type Filters } from '../store';
 import { Grid } from '../components/ProductCard';
 import { ReelButton, ReelsRow } from './Reels';
 import {
   Bar, Btn, card, Chip, Chips, Empty, Foot, Glyph, Hr, Icon, IconBtn, imgSource, Lbl, OptCard, OptLine, Pill, ProductImage, Qty, Screen, Sec, Sheet, T, Field,
 } from '../components/ui';
+import { ColorChips } from '../components/Colors';
 
 const hi = () => { const h = new Date().getHours(); return h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер'; };
 // Пока товары загружаются, показываем пустые карточки, а не «товаров нет»
@@ -230,11 +231,15 @@ export function ProductScreen({ route, navigation }: any) {
   const t = useTheme();
   const ins = useSafeAreaInsets();
   const p = s.P(route.params.id);
-  const inC = p ? s.cart[p.id] || 0 : 0;
+  const cs = colorsOf(p);
+  const [col, setCol] = useState(''), color = cs.length === 1 ? cs[0] : cs.includes(col) ? col : '';
+  const ready = !cs.length || !!color; // цвет выбран или не нужен
+  const ck = p && ready ? keyOf(p.id, color) : null, inC = ck ? s.cart[ck] || 0 : 0, oth = p ? s.inCart(p.id, ck) : 0;
   const [q, setQ] = useState(inC || 1);
   if (!p) return <Screen><Bar /><Empty icon="box" title="Товар не найден" text="Возможно, его удалили." /></Screen>;
   const r = s.retail(p), w = p.whole ? Math.min(p.whole, r) : 0, fav = s.favs.includes(p.id), sold = s.sold(p.id);
-  const u = s.unitFor(p, q), left = s.settings.th - q;
+  const u = s.unitFor(p, q + oth), left = s.settings.th - q - oth;
+  const choose = (c: string) => { const n = s.cart[keyOf(p.id, c)]; if (n || inC) setQ(n || 1); setCol(c); };
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 130 }}>
@@ -254,6 +259,10 @@ export function ProductScreen({ route, navigation }: any) {
             {s.isNew(p) && <Pill>новинка</Pill>}
             <T mute size={12}>{p.stock > 0 ? `в наличии ${p.stock} шт` : 'нет в наличии'}</T>
           </View>
+          {cs.length > 0 && <>
+            <Lbl>{'Цвет' + (color ? ': ' + color : '')}</Lbl>
+            <ColorChips colors={cs} on={color ? [color] : []} note={c => { const n = s.cart[keyOf(p.id, c)]; return n && !s.owner ? ` · ${n} шт` : ''; }} onPress={choose} />
+          </>}
           {/* цена и количество — сразу под названием, чтобы не искать их под отзывами */}
           <View style={[card(t), { padding: 16, marginTop: 14, gap: 10 }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -263,9 +272,9 @@ export function ProductScreen({ route, navigation }: any) {
                 </View>
                 {!!w && <T mute size={13}>от {s.settings.th} шт — <T b size={13} color={OK}>{s.money(w)}</T> за шт</T>}
               </View>
-              <Qty value={q} onChange={n => { const mx = p.stock > 0 ? p.stock : 1; if (n > mx) s.toast(`На складе только ${mx} шт`); setQ(Math.max(1, Math.min(mx, n))); }} />
+              <Qty value={q} onChange={n => { const mx = Math.max(1, p.stock - oth); if (n > mx) s.toast(`На складе только ${mx} шт`); setQ(Math.max(1, Math.min(mx, n))); }} />
             </View>
-            {!!p.whole && <T mute size={13} style={{ borderTopWidth: 1, borderColor: t.line, paddingTop: 10 }}>{left > 0 ? `Ещё ${left} шт — и цена станет ${s.money(w)} за шт` : `Применена оптовая цена: ${s.money(u)} за шт`}</T>}
+            {!!p.whole && <T mute size={13} style={{ borderTopWidth: 1, borderColor: t.line, paddingTop: 10 }}>{left > 0 ? `Ещё ${left} шт — и цена станет ${s.money(w)} за шт${cs.length > 1 ? ', цвета можно смешивать' : ''}` : `Применена оптовая цена: ${s.money(u)} за шт`}</T>}
           </View>
           {s.owner && <SupNote pid={p.id} />}
           {!s.owner && <View style={{ gap: 10, marginTop: 16 }}>
@@ -284,8 +293,8 @@ export function ProductScreen({ route, navigation }: any) {
       </View>
       <Foot>
         <View><T mute size={12}>Итого</T><T xb size={22}>{s.money(u * q)}</T></View>
-        {!s.owner && <Btn style={{ flex: 1 }} disabled={p.stock <= 0} title={p.stock <= 0 ? 'Нет в наличии' : !inC ? 'В корзину' : inC === q ? 'Перейти в корзину' : `Изменить на ${q} шт`}
-          onPress={() => { if (inC && inC === q) { navigation.popToTop(); navigation.navigate('Tabs', { screen: 'Cart' }); } else if (s.setCart(p.id, q)) s.toast(inC ? 'Количество изменено' : 'Добавлено в корзину'); }} />}
+        {!s.owner && <Btn style={{ flex: 1 }} disabled={p.stock <= 0} title={p.stock <= 0 ? 'Нет в наличии' : !ready ? 'Выберите цвет' : !inC ? 'В корзину' : inC === q ? 'Перейти в корзину' : `Изменить на ${q} шт`}
+          onPress={() => { if (!ck) { s.toast('Выберите цвет'); return; } if (inC && inC === q) { navigation.popToTop(); navigation.navigate('Tabs', { screen: 'Cart' }); } else if (s.setCart(ck, q)) s.toast(inC ? 'Количество изменено' : 'Добавлено в корзину'); }} />}
       </Foot>
     </View>
   );

@@ -2,53 +2,60 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { OK, RED, WARN, useTheme } from '../theme';
-import { DISTR, PAY, SHIP, STREETS, stFind } from '../data';
+import { colorsOf, colTx, DISTR, PAY, SHIP, STREETS, stFind } from '../data';
 import { useShop } from '../store';
 import { fmtPh } from '../util';
 import {
   Bar, Btn, card, Chip, Chips, Empty, Field, Icon, IconBtn, Lbl, OptCard, OptLine, OptRow, ProductImage, Qty, Screen, Sheet, T,
 } from '../components/ui';
+import { ColorChips, ColorName } from '../components/Colors';
 
 export function Cart({ navigation }: any) {
   const s = useShop();
   const t = useTheme();
-  const ids = Object.keys(s.cart).filter(s.P);
   const head = <Bar noBack title="Корзина" right={<IconBtn n="search" label="Поиск" onPress={() => navigation.navigate('Search')} />} />;
-  if (!ids.length) return (
+  if (!s.lines.length) return (
     <Screen>{head}<Empty icon="cart" title="Корзина пуста" text="Нажмите «+» на товаре, и он окажется здесь.">
       <Btn title="За покупками" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => navigation.navigate('Home')} />
     </Empty></Screen>
   );
   let tot = 0;
-  const rows = ids.map(id => {
-    const p = s.P(id)!, q = Math.min(s.cart[id], Math.max(0, p.stock));
+  const rows = s.lines.map(({ k, p, col, pick, q }) => {
+    const id = p.id;
     if (q <= 0) return (
-      <View key={id} style={[card(t), { flexDirection: 'row', gap: 12, padding: 12, marginBottom: 10, alignItems: 'center' }]}>
+      <View key={k} style={[card(t), { flexDirection: 'row', gap: 12, padding: 12, marginBottom: 10, alignItems: 'center' }]}>
         <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 88 }}><ProductImage p={p} radius={12} /></Pressable>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
             <T b onPress={() => navigation.navigate('Product', { id })} style={{ flex: 1, lineHeight: 20 }}>{p.name}</T>
-            <IconBtn n="trash" size={32} label="Удалить" onPress={() => s.removeFromCart(id)} />
+            <IconBtn n="trash" size={32} label="Удалить" onPress={() => s.removeFromCart(k)} />
           </View>
-          <T size={12} color={RED}>Закончился, в заказ не попадёт</T>
+          {pick && p.stock > 0 ? <>
+            <T size={12} color={RED} style={{ marginBottom: 6 }}>{col ? `Цвета «${col}» больше нет, выберите другой` : 'Выберите цвет'}</T>
+            <ColorChips colors={colorsOf(p)} onPress={c => s.pickColor(k, c)} />
+          </> : <>
+            {!!col && <ColorName n={col} />}
+            <T size={12} color={RED}>Закончился, в заказ не попадёт</T>
+          </>}
         </View>
       </View>
     );
-    const u = s.unitFor(p, q), opt = q >= s.settings.th && !!p.whole && u < s.retail(p), left = s.settings.th - q;
+    const all = s.inCart(id), u = s.unitFor(p, all), opt = all >= s.settings.th && !!p.whole && u < s.retail(p), left = s.settings.th - all;
     tot += u * q;
     return (
-      <View key={id} style={[card(t), { flexDirection: 'row', gap: 12, padding: 12, marginBottom: 10, alignItems: 'center' }]}>
+      <View key={k} style={[card(t), { flexDirection: 'row', gap: 12, padding: 12, marginBottom: 10, alignItems: 'center' }]}>
         <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 88 }}><ProductImage p={p} radius={12} /></Pressable>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
             <T b onPress={() => navigation.navigate('Product', { id })} style={{ flex: 1, lineHeight: 20 }}>{p.name}</T>
-            <IconBtn n="trash" size={32} label="Удалить" onPress={() => s.removeFromCart(id)} />
+            <IconBtn n="trash" size={32} label="Удалить" onPress={() => s.removeFromCart(k)} />
           </View>
+          {!!col && <ColorName n={col} />}
           <T mute size={12}>{s.money(u)} за шт{opt ? <T b size={12} color={OK}> · опт</T> : null}</T>
           {!opt && !!p.whole && left > 0 && left <= 5 && <T m size={12} color={WARN}>Ещё {left} шт до оптовой цены</T>}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, flexWrap: 'wrap', gap: 8 }}>
             <T xb size={16}>{s.money(u * q)}</T>
-            <Qty small value={q} onChange={n => (n <= 0 ? s.removeFromCart(id) : s.setCart(id, n))} />
+            <Qty small value={q} onChange={n => (n <= 0 ? s.removeFromCart(k) : s.setCart(k, n))} />
           </View>
         </View>
       </View>
@@ -57,7 +64,8 @@ export function Cart({ navigation }: any) {
   return (
     <Screen foot={<>
       <View><T mute size={12}>Итого</T><T xb size={22}>{s.money(tot)}</T></View>
-      <Btn style={{ flex: 1 }} title="Оформить" disabled={tot <= 0} onPress={() => {
+      <Btn style={{ flex: 1 }} title="Оформить" disabled={tot <= 0 && !s.lines.some(l => l.pick && l.p.stock > 0)} onPress={() => {
+        if (s.needColor()) return;
         if (!s.session) { s.toCart.current = true; s.toast('Войдите, чтобы оформить заказ'); navigation.navigate('Me'); return; }
         if (s.owner) { s.toast('Владелец не оформляет заказы. Войдите как покупатель.'); return; }
         navigation.navigate('Checkout');
@@ -101,7 +109,7 @@ export function CheckoutScreen({ navigation }: any) {
           {k.items.map(i => (
             <View key={i.pid} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderColor: t.line }}>
               <View style={{ width: 48 }}><ProductImage p={s.P(i.pid)!} radius={10} /></View>
-              <View style={{ flex: 1 }}><T size={14}>{i.name}</T><T mute size={13}>{i.qty} шт × {s.money(i.unit)}{i.opt ? ', опт' : ''}</T></View>
+              <View style={{ flex: 1 }}><T size={14}>{i.name}</T><T mute size={13}>{i.qty} шт × {s.money(i.unit)}{i.opt ? ', опт' : ''}</T>{!!colTx(i) && <T mute size={13}>{colTx(i)}</T>}</View>
               <T b size={14}>{s.money(i.qty * i.unit)}</T>
             </View>
           ))}

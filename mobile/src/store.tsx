@@ -12,7 +12,7 @@ import { deleteObject, getDownloadURL, ref as sref, uploadBytesResumable } from 
 import { auth, db, storage } from './firebase';
 import { deletePart, readPart, writePart } from './reelbytes';
 import { OWNER_HASH } from './config';
-import { catOf,
+import { catOf, cardKey, colOf, colorsOf, keyOf, pidOf,
   DEFAULT_SETTINGS, PAY, SHIP, STAT, SMSG, WA_DEF, isDemo,
   type Addr, type Order, type Review, type OrderItem, type Product, type Reel, type Settings, type Status, type Supplier,
 } from './data';
@@ -33,7 +33,7 @@ const LKEY = 'uigo_mobile_v1';
 // Поиск: все слова запроса, «ё» = «е», последняя буква длинных слов не важна («пледы» найдёт «плед»)
 const nrm = (x: string) => String(x || '').toLowerCase().replace(/ё/g, 'е');
 const words = (q: string) => nrm(q).split(/[\s,.]+/).filter(Boolean).map(w => (w.length > 4 ? w.slice(0, -1) : w));
-export const hit = (p: Product, q: string) => { const t = nrm(p.name + ' ' + p.desc + ' ' + catOf(p.cat).n); return words(q).every(w => t.includes(w)); };
+export const hit = (p: Product, q: string) => { const t = nrm(p.name + ' ' + p.desc + ' ' + catOf(p.cat).n + ' ' + colorsOf(p).join(' ')); return words(q).every(w => t.includes(w)); };
 export const countF = (f: Filters) => (f.cats.length > 1 ? f.cats.length : 0) + [f.sale, f.neu, f.stock, f.min !== '', f.max !== ''].filter(Boolean).length;
 export const EMPTY_F: Filters = { cats: [], min: '', max: '', sort: 'pop', sale: false, neu: false, stock: false };
 // Себестоимость видит только владелец: служебный документ в закрытой коллекции suppliers (как на сайте, см. index.html).
@@ -115,7 +115,20 @@ function useShopState() {
   const sold = (id: string) => soldMap[id] || 0;
   const promos = useMemo(() => String(settings.promos || '').split('\n').map(l => l.trim().match(/^(\S+)\s+(\d+)\s*(.*)$/)).filter(Boolean)
     .map(m => ({ code: m![1].toUpperCase(), pct: Math.min(90, +m![2]), d: m![3] || '' })), [settings.promos]);
-  const cartCount = Object.keys(cart).filter(P).reduce((a, k) => a + Math.min(cart[k], Math.max(0, P(k)!.stock)), 0);
+  // Строки корзины. q — сколько войдёт в заказ с учётом общего остатка; pick — цвет не выбран или его больше нет
+  const left0: Record<string, number> = {};
+  const lines = Object.keys(cart).filter(k => P(pidOf(k))).map(k => {
+    const p = P(pidOf(k))!, cs = colorsOf(p), col = colOf(k), pick = cs.length > 0 && !cs.includes(col);
+    if (!(p.id in left0)) left0[p.id] = Math.max(0, Math.floor(p.stock));
+    const q = pick ? 0 : Math.max(0, Math.min(Math.floor(cart[k]) || 0, left0[p.id]));
+    left0[p.id] -= q;
+    return { k, p, col: cs.length ? col : '', pick, q };
+  });
+  // сколько товара в корзине, кроме строки except (все цвета вместе)
+  const inCart = (pid: string, except?: string | null) => lines.filter(l => l.p.id === pid && l.k !== except).reduce((a, l) => a + l.q, 0);
+  const cartCount = lines.reduce((a, l) => a + (l.pick ? Math.min(cart[l.k], Math.max(0, l.p.stock)) : l.q), 0);
+  // Цвет не выбран: оформить нельзя, выбрать можно прямо в корзине
+  const needColor = () => { const l = lines.find(x => x.pick && x.p.stock > 0); if (l) toast('Выберите цвет: ' + l.p.name); return !!l; };
 
   function filtered(q: string, fl: Filters = f) {
     const a = products.filter(p => (!fl.cats.length || fl.cats.includes(p.cat)) && (!fl.sale || p.disc > 0) && (!fl.neu || isNew(p)) && (!fl.stock || p.stock > 0)
@@ -133,13 +146,14 @@ function useShopState() {
   const fCount = countF(f);
 
   function calc() {
-    let goods = 0; const items: OrderItem[] = [];
-    for (const id in cart) {
-      const p = P(id); if (!p) continue;
-      const q = Math.floor(Math.min(cart[id], p.stock)); if (!(q > 0)) continue;
-      const u = unitFor(p, q); goods += u * q;
-      items.push({ pid: id, name: p.name, qty: q, unit: u, opt: q >= settings.th && p.whole > 0 && u < retail(p) });
-    }
+    let goods = 0; const items: OrderItem[] = [], by: Record<string, OrderItem> = {};
+    // одна строка на товар, цвета внутри неё
+    lines.forEach(({ p, col, q }) => {
+      if (!(q > 0)) return;
+      let i = by[p.id]; if (!i) items.push(i = by[p.id] = { pid: p.id, name: p.name, qty: 0, unit: 0, opt: false });
+      i.qty += q; if (col) (i.colors || (i.colors = [])).push({ n: col, q });
+    });
+    items.forEach(i => { const p = P(i.pid)!; i.unit = unitFor(p, i.qty); i.opt = i.qty >= settings.th && p.whole > 0 && i.unit < retail(p); goods += i.unit * i.qty; });
     const sh = SHIP.find(s => s.id === ck.ship) || SHIP[1], pr = promos.find(x => x.code === ck.promo);
     goods = Math.round(goods); const disc = pr ? Math.round(goods * pr.pct / 100) : 0;
     const ship = sh.id === 'pick' ? 0 : sh.p;
@@ -153,14 +167,21 @@ function useShopState() {
     upd(l => { const a = l.favs[key] || (l.favs[key] = []); const i = a.indexOf(id); if (i >= 0) a.splice(i, 1); else a.push(id); });
     toast(had ? 'Убрано из избранного' : 'Добавлено в избранное');
   };
+  // id — ключ корзины: товар или товар|цвет
   const setCart = (id: string, q: number) => {
-    const p = P(id); if (!p) return false;
+    const p = P(pidOf(id)); if (!p) return false;
     if (owner) { toast('Владелец не оформляет заказы. Войдите как покупатель.'); return false; }
     q = Math.floor(q) || 0; oidRef.current = '';
-    const nq = Math.max(0, Math.min(Math.floor(p.stock), q));
+    const oth = inCart(p.id, id), mx = Math.max(0, Math.floor(p.stock) - oth), nq = Math.max(0, Math.min(mx, q));
     upd(l => { const c = l.carts[key] || (l.carts[key] = {}); if (nq <= 0) delete c[id]; else c[id] = nq; });
-    if (q > p.stock) { toast(`На складе только ${p.stock} шт`); return false; }
+    if (q > mx) { toast(`На складе только ${p.stock} шт${oth ? `, других цветов в корзине ${oth}` : ''}`); return false; }
     return true;
+  };
+  const pickColor = (k: string, col: string) => {
+    const p = P(pidOf(k)), n = cart[k]; if (!p || !n) return;
+    const nk = keyOf(p.id, col), q = Math.min((cart[nk] || 0) + n, Math.floor(p.stock) - inCart(p.id, nk));
+    oidRef.current = '';
+    upd(l => { const c = l.carts[key] || (l.carts[key] = {}); delete c[k]; if (q > 0) c[nk] = q; });
   };
   // Убираем сразу, без лишнего вопроса: в сообщении есть «Вернуть»
   const removeFromCart = (id: string) => {
@@ -173,7 +194,10 @@ function useShopState() {
     const have = (o.items || []).filter(i => { const p = P(i.pid); return p && p.stock > 0; });
     if (!have.length) { toast('Этих товаров сейчас нет в наличии'); return false; }
     oidRef.current = '';
-    upd(l => { const c = l.carts[key] || (l.carts[key] = {}); have.forEach(i => { c[i.pid] = Math.min(Math.floor(P(i.pid)!.stock), (c[i.pid] || 0) + i.qty); }); });
+    upd(l => { const c = l.carts[key] || (l.carts[key] = {}); have.forEach(i => {
+      const p = P(i.pid)!;
+      (i.colors?.length && colorsOf(p).length ? i.colors : [{ n: '', q: i.qty }]).forEach(x => { const k = x.n ? keyOf(p.id, x.n) : cardKey(p); c[k] = Math.min(Math.floor(p.stock), (c[k] || 0) + x.q); });
+    }); });
     toast(have.length < o.items.length ? 'Добавили в корзину, кроме закончившихся' : 'Товары из заказа в корзине');
     return true;
   };
@@ -386,6 +410,7 @@ function useShopState() {
   async function placeOrder(): Promise<string | null> {
     const a = ck.ship === 'pick' ? { id: '', name: 'Самовывоз', text: 'покупатель заберёт сам' } : addrs.find(x => x.id === ck.addr) || addrs[0];
     if (!a) { toast('Добавьте адрес доставки'); return null; }
+    if (needColor()) return null;
     const k = calc(); if (!k.items.length) { toast('Товаров нет в наличии'); return null; }
     if (!session) return null;
     if (placing.current) return null;
@@ -499,7 +524,7 @@ function useShopState() {
     } catch (e) { cErr(e); return false; }
   }
   async function deleteProduct(id: string) {
-    try { await deleteDoc(doc(db, 'products', id)); await linkSup(id, ''); upd(l => { for (const k in l.carts) delete l.carts[k][id]; }); toast('Товар удалён'); } catch (e) { cErr(e); }
+    try { await deleteDoc(doc(db, 'products', id)); await linkSup(id, ''); upd(l => { for (const k in l.carts) for (const x of Object.keys(l.carts[k])) if (pidOf(x) === id) delete l.carts[k][x]; }); toast('Товар удалён'); } catch (e) { cErr(e); }
   }
 
   // ---- себестоимость и прибыль (видит только владелец)
@@ -625,7 +650,7 @@ function useShopState() {
     saveSupplier, deleteSupplier, waNum, waUrl, updateReel, deleteReel, uploadReel, reelParts, orders, session, profile, owner, authReady, cart, favs, addrs, recent, cartCount, nNew,
     f, setF, ck, setCk, fCount, toastMsg, toast,
     P, money, retail, unitFor, isNew, sold, promos, filtered, calc,
-    toggleFav, setCart, removeFromCart, repeatOrder, toCart, addRecent, delRecent, clearRecent, addAddr, delAddr,
+    lines, inCart, needColor, pickColor, toggleFav, setCart, removeFromCart, repeatOrder, toCart, addRecent, delRecent, clearRecent, addAddr, delAddr,
     reviews, revsOf, rstat, myRev, boughtIn, saveReview, deleteReview,
     login, register, safe, logout,
     placeOrder, setStatus, saveProduct, deleteProduct, saveSettings,

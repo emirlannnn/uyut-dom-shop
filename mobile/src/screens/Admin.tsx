@@ -4,10 +4,11 @@ import { Image, Linking, Pressable, ScrollView, TextInput, View } from 'react-na
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { ACC, F, NAVY, OK, RED, WARN, useTheme } from '../theme';
-import { CATS, STAT, initials, plural, type Order, type Product, type Settings, type Status, type Supplier, WA_DEF } from '../data';
+import { CATS, COLORS, MAX_COL, STAT, colorsOf, initials, plural, type Order, type Product, type Settings, type Status, type Supplier, WA_DEF } from '../data';
 import { useShop } from '../store';
 import { daysAgo, fmtPh, normPh, okQty } from '../util';
 import { Bar, Btn, Check, Chip, Chips, Empty, Field, Icon, imgSource, ProductImage, Screen, Sec, Seg, Sheet, SupLine, T } from '../components/ui';
+import { ColorChips } from '../components/Colors';
 import { NotifCard, OrderCard } from './Account';
 import { SmallBtn } from './Reviews';
 
@@ -34,6 +35,7 @@ export function Admin({ navigation, route }: any) {
         <SupLine pid={p.id} />
         <T b size={12} color={p.stock === 0 ? RED : p.stock < 10 ? WARN : t.ink}>Остаток: {p.stock} шт</T>
         <T mute size={12}>{s.money(s.retail(p))}{p.whole ? ` · опт ${s.money(p.whole)}` : ''}{p.disc ? ` · −${p.disc}%` : ''}</T>
+        {colorsOf(p).length > 0 && <T mute size={12}>Цвета: {colorsOf(p).join(', ')}</T>}
         <CostLine p={p} />
       </View>
       <Pressable onPress={() => setEdit(p)} style={{ borderWidth: 1, borderColor: t.line, backgroundColor: t.card, borderRadius: 10, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center' }}><T b size={13}>Изменить</T></Pressable>
@@ -154,6 +156,7 @@ function OrderWarn({ o }: { o: Order }) {
   const low = (o.items || []).filter(i => { const p = s.P(i.pid); return p && i.unit < s.unitFor(p, i.qty) - 1; });
   if (low.length) w.push('цена ниже текущей: ' + low.map(i => i.name).join(', '));
   if ((o.items || []).some(i => !okQty(i.qty))) w.push('странное количество товара');
+  if ((o.items || []).some(i => i.colors?.length && i.colors.reduce((a, c) => a + c.q, 0) !== i.qty)) w.push('количество по цветам не сходится');
   if (!['done', 'cancel'].includes(o.status)) { const no = (o.items || []).filter(i => !s.P(i.pid)); if (no.length) w.push('таких товаров нет в магазине: ' + no.map(i => i.name).join(', ')); }
   if (!o.promo && (o.disc || 0) > 0) w.push('скидка ' + s.money(o.disc) + ' без промокода');
   if (o.promo) { const pr = s.promos.find(x => x.code === o.promo); if (!pr) w.push('промокода ' + o.promo + ' нет в настройках'); else if ((o.disc || 0) > Math.round(o.goods * pr.pct / 100) + 1) w.push('скидка больше, чем даёт промокод'); }
@@ -194,6 +197,7 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
   const [d, setD] = useState({ name: '', cat: 'kitchen', price: '', whole: '', stock: '', disc: '0', desc: '', img: '' });
   const [neu, setNeu] = useState(false), [sure, setSure] = useState(false), [busy, setBusy] = useState(false);
   const [sup, setSup] = useState('');
+  const [cols, setCols] = useState<string[]>([]), [own, setOwn] = useState('');
   // m — проценты наценки; by помнит, что владелец ввёл сам: процент (m) или цену (p)
   const [c, setC] = useState({ cost: '', price: '', whole: '' });
   const [cost0, setCost0] = useState('');
@@ -201,6 +205,7 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
   useEffect(() => {
     if (!p) return;
     setSure(false);
+    setCols(colorsOf(base)); setOwn('');
     setSup(base ? (s.supOf(base.id)?.id || '') : '');
     const c0 = base ? s.costOf(base.id) : 0;
     const m0 = (v: number) => (c0 && v > 0 ? String(r1(markup(v, c0))) : '');
@@ -239,9 +244,17 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
       s.toast('Новое фото загружено');
     } catch { s.toast('Не удалось открыть фото'); }
   }
+  // Свой цвет из поля ввода: «|» занят под ключ корзины, регистр не важен
+  function withOwn() {
+    let x = own.replace(/\|/g, ' ').replace(/\s+/g, ' ').trim(); if (!x) return cols;
+    x = x[0].toUpperCase() + x.slice(1);
+    const low = (v: string) => v.toLowerCase().replace(/ё/g, 'е');
+    x = [...COLORS.map(v => v[0]), ...cols].find(v => low(v) === low(x)) || x;
+    return cols.includes(x) || cols.length >= MAX_COL ? cols : [...cols, x];
+  }
   async function save() {
     if (!d.name.trim() || !(+d.price > 0) || d.stock === '') { s.toast('Заполните название, цену и остаток'); return; }
-    const data: any = { name: d.name.trim(), cat: d.cat, price: +d.price, whole: +d.whole || 0, stock: Math.max(0, +d.stock || 0), disc: Math.min(90, Math.max(0, +d.disc || 0)), desc: d.desc.trim(), img: d.img };
+    const data: any = { name: d.name.trim(), cat: d.cat, price: +d.price, whole: +d.whole || 0, stock: Math.max(0, +d.stock || 0), disc: Math.min(90, Math.max(0, +d.disc || 0)), desc: d.desc.trim(), img: d.img, colors: withOwn() };
     if (base) {
       const was = s.isNew(base);
       if (neu && !was) data.created = Date.now();
@@ -287,6 +300,14 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
         {[...s.sups].sort((a, b) => a.name.localeCompare(b.name, 'ru')).map(x => <Chip key={x.id} title={x.name} on={sup === x.id} onPress={() => setSup(x.id)} />)}
       </Chips>
       {!s.sups.length && <T mute size={12}>Поставщиков можно добавить в панели: «Поставщики».</T>}
+      <T m size={14}>Цвета, если товар бывает разных цветов</T>
+      <T mute size={12}>Отметьте, какие есть в наличии. Ничего не отмечено — товар продаётся без выбора цвета. Остаток общий на все цвета.</T>
+      <ColorChips colors={[...COLORS.map(x => x[0]), ...cols.filter(x => !COLORS.some(v => v[0] === x))]} on={cols}
+        onPress={x => setCols(cols.includes(x) ? cols.filter(v => v !== x) : cols.length >= MAX_COL ? cols : [...cols, x])} />
+      <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+        <Field style={{ flex: 1 }} placeholder="Другой цвет, например мятный" accessibilityLabel="Другой цвет" maxLength={30} value={own} onChangeText={setOwn} onSubmitEditing={() => { setCols(withOwn()); setOwn(''); }} />
+        <Btn kind="ghost" title="Добавить" onPress={() => { setCols(withOwn()); setOwn(''); }} />
+      </View>
       <Field label="Описание" multiline value={d.desc} onChangeText={x => setD({ ...d, desc: x })} />
       <T m size={14}>Фото</T>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
