@@ -14,7 +14,7 @@ export function Login() {
   const s = useShop();
   const [mode, setMode] = useState<'in' | 'reg' | 'own'>('in');
   const [ph, setPh] = useState(''), [pw, setPw] = useState(''), [pw2, setPw2] = useState(''), [nm, setNm] = useState(''), [em, setEm] = useState('');
-  const [first, setFirst] = useState(false), [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [fg, setFg] = useState<null | 'ask' | 'sent'>(null), [fgEm, setFgEm] = useState('');
   const run = async (fn: () => Promise<any>) => { setBusy(true); try { await fn(); } finally { setBusy(false); } };
   const head = <View style={{ alignItems: 'center', paddingTop: 14, paddingBottom: 10 }}><HomeLogo h={92} /></View>;
@@ -25,16 +25,10 @@ export function Login() {
       {head}
       <View style={{ gap: 14 }}>
         <T xb size={26}>Вход для владельца</T>
-        <Field label="Телефон владельца" value={ph} onChangeText={setPh} keyboardType="phone-pad" autoComplete="tel" />
-        <PwField value={pw} onChangeText={setPw} autoComplete={first ? 'new-password' : 'current-password'} />
-        {first && <><PwField label="Повторите пароль" value={pw2} onChangeText={setPw2} autoComplete="new-password" /><PwMatch a={pw} b={pw2} /></>}
-        <Check label="Первый вход: создать пароль владельца" value={first} onChange={setFirst} />
-        <Btn title="Войти" loading={busy} onPress={() => {
-          if (pw.trim().length < 6) { s.toast('Пароль — минимум 6 символов'); return; }
-          if (first && pw.trim() !== pw2.trim()) { s.toast('Пароли не совпадают'); return; }
-          run(() => s.ownerLogin(ph, pw.trim(), first));
-        }} />
-        <T mute size={14}>Аккаунт владельца один. Войти сюда можно только с номером владельца.</T>
+        <Field label="Email или телефон владельца" value={ph} onChangeText={setPh} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="username" />
+        <PwField value={pw} onChangeText={setPw} autoComplete="current-password" />
+        <Btn title="Войти" loading={busy} onPress={() => run(() => s.login(ph, pw.trim()))} />
+        <T mute size={14}>Аккаунт владельца один, создать второй нельзя.</T>
         <Pressable onPress={() => go('in')} style={{ alignSelf: 'center', padding: 6 }}><T size={14} style={{ textDecorationLine: 'underline' }}>← Вход для покупателей</T></Pressable>
       </View>
     </Screen>
@@ -211,14 +205,36 @@ export function Profile({ navigation }: any) {
   const [lm, setLm] = useState<null | 'ask' | 'sent'>(null), [lmEm, setLmEm] = useState(''), [lmPw, setLmPw] = useState(''), [busy, setBusy] = useState(false);
   if (!s.session) return <Login />;
   const av = (c: React.ReactNode) => <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: NAVY, alignItems: 'center', justifyContent: 'center' }}>{c}</View>;
+  const linkSheet = (
+    <Sheet visible={!!lm} onClose={() => setLm(null)}>
+      {lm === 'ask' && <>
+        <T xb size={24}>Привязать email</T>
+        <T mute>Мы отправим письмо со ссылкой. Когда вы её откроете, входить нужно будет по email, а не по номеру телефона. Пароль останется прежним, и его можно будет восстановить через почту.</T>
+        <Field label="Email" value={lmEm} onChangeText={setLmEm} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" />
+        <PwField label="Ваш пароль сейчас" value={lmPw} onChangeText={setLmPw} autoComplete="current-password" />
+        <Btn title="Отправить письмо" loading={busy} onPress={async () => { setBusy(true); if (await s.linkMail(lmEm, lmPw)) setLm('sent'); setBusy(false); }} />
+        <Btn kind="ghost" title="Отмена" onPress={() => setLm(null)} />
+      </>}
+      {lm === 'sent' && <MailSent text={'Откройте письмо, которое пришло на ' + lmEm.trim() + ', и нажмите на ссылку. После этого войдите с этим email и прежним паролем.'} onClose={() => setLm(null)} />}
+    </Sheet>
+  );
+  const mailCard = !s.realMail() && (
+    <View style={[card(t), { padding: 16, gap: 8, marginBottom: 14 }]}>
+      <T b>Привяжите свой email</T>
+      <T mute size={13}>Сейчас аккаунт привязан только к номеру: пароль нельзя восстановить, а аккаунт защищён хуже.</T>
+      <Btn title="Привязать email" onPress={async () => { if (!(await s.canLinkMail())) return; setLmEm(''); setLmPw(''); setLm('ask'); }} />
+    </View>
+  );
   if (s.owner) return (
     <Screen>
       <Bar noBack title="Профиль" />
-      <View style={{ alignItems: 'center', gap: 8, marginTop: 12, marginBottom: 20 }}>{av(<Icon n="chart" color={ACC} size={30} />)}<T b size={20}>Владелец</T><T mute size={14}>{s.settings.name}</T></View>
+      <View style={{ alignItems: 'center', gap: 8, marginTop: 12, marginBottom: 20 }}>{av(<Icon n="chart" color={ACC} size={30} />)}<T b size={20}>Владелец</T><T mute size={14}>{s.settings.name}</T>{!!s.realMail() && <T mute size={14}>{s.realMail()}</T>}</View>
+      {mailCard}
       <View style={[card(t), { paddingHorizontal: 16, paddingVertical: 4 }]}>
         <MenuRow icon="chart" title="Панель владельца" onPress={() => navigation.navigate('Adm')} />
         <MenuRow icon="logout" title="Выйти" chev={false} onPress={s.logout} />
       </View>
+      {linkSheet}
     </Screen>
   );
   return (
@@ -229,27 +245,17 @@ export function Profile({ navigation }: any) {
         <T b size={20}>{s.profile.name}</T><T mute size={14}>{fmtPh(s.session.phone)}</T>
         {!!s.realMail() && <T mute size={14}>{s.realMail()}</T>}
       </View>
+      {mailCard}
       <View style={[card(t), { paddingHorizontal: 16, paddingVertical: 4 }]}>
         <MenuRow icon="orders" title="Мои заказы" onPress={() => navigation.navigate('Orders')} />
         <MenuRow icon="box" title="История покупок" onPress={() => navigation.navigate('History')} />
         <MenuRow icon="heart" title="Избранное" onPress={() => navigation.navigate('Favs')} />
         <MenuRow icon="pin" title="Мои адреса" onPress={() => navigation.navigate('Addr')} />
         {!!s.waNum() && <MenuRow icon="wa" title="Поддержка в WhatsApp" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по магазину ' + (s.settings.name || 'UiGo')))} />}
-        {!s.realMail() && <MenuRow icon="user" title="Привязать email для входа" onPress={() => { setLmEm(''); setLmPw(''); setLm('ask'); }} />}
         <MenuRow icon="logout" title="Выйти" chev={false} onPress={s.logout} />
       </View>
       <NotifCard />
-      <Sheet visible={!!lm} onClose={() => setLm(null)}>
-        {lm === 'ask' && <>
-          <T xb size={24}>Привязать email</T>
-          <T mute>Мы отправим письмо со ссылкой. Когда вы её откроете, входить нужно будет по email, а не по номеру телефона. Пароль останется прежним, и его можно будет восстановить через почту.</T>
-          <Field label="Email" value={lmEm} onChangeText={setLmEm} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" />
-          <PwField label="Ваш пароль сейчас" value={lmPw} onChangeText={setLmPw} autoComplete="current-password" />
-          <Btn title="Отправить письмо" loading={busy} onPress={async () => { setBusy(true); if (await s.linkMail(lmEm, lmPw)) setLm('sent'); setBusy(false); }} />
-          <Btn kind="ghost" title="Отмена" onPress={() => setLm(null)} />
-        </>}
-        {lm === 'sent' && <MailSent text={'Откройте письмо, которое пришло на ' + lmEm.trim() + ', и нажмите на ссылку. После этого войдите с этим email и прежним паролем.'} onClose={() => setLm(null)} />}
-      </Sheet>
+      {linkSheet}
     </Screen>
   );
 }

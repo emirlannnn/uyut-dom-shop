@@ -229,6 +229,17 @@ function useShopState() {
   // Пока идёт регистрация, смену пользователя обрабатываем сами, а потом release()
   const hold = useRef(false);
   const [needInfo, setNeedInfo] = useState(false);
+  // Владелец — аккаунт, чей uid записан в meta/owner. Адрес на phone.uyut.app для этого не годится: домен чужой.
+  // Пока документа нет, узнаём по старому адресу (OWNER_HASH) и сразу создаём его.
+  async function isOwn(user: User) {
+    const ref = doc(db, 'meta', 'owner');
+    let d: any = null;
+    try { d = await getDoc(ref); } catch (e) { console.error('owner', e); }
+    if (d && d.exists()) return d.data().uid === user.uid;
+    const ok = (await sha(user.email || '')) === OWNER_HASH;
+    if (ok && d) await setDoc(ref, { uid: user.uid }).catch(e => console.error('owner', e));
+    return ok;
+  }
   const onUserRef = useRef<(u: User | null) => void>(() => {});
   const release = () => { hold.current = false; onUserRef.current(auth.currentUser); };
 
@@ -240,7 +251,7 @@ function useShopState() {
       setOrders([]); setSups([]); setCosts({});
       if (!user) { setNeedInfo(false); setSession(null); setProfile({ name: '', phone: '' }); setAuthReady(true); setBadge(0); cancelRemind(); return; }
       const em = user.email || '';
-      const isO = (await sha(em)) === OWNER_HASH;
+      const isO = await isOwn(user);
       let x: any = {};
       let bad = false;
       try { const d = await getDoc(doc(db, 'users', user.uid)); if (d.exists()) x = d.data(); } catch (e) { console.error(e); bad = true; }
@@ -302,7 +313,7 @@ function useShopState() {
         }
         first = false;
       }, e => console.error(e));
-      toast(isO ? 'Вы вошли как владелец' : 'Здравствуйте' + (x.name ? ', ' + x.name : '') + '!');
+      toast((isO ? 'Вы вошли как владелец' : 'Здравствуйте' + (x.name ? ', ' + x.name : '') + '!') + (em.endsWith(FAKE) ? ' Привяжите email в профиле' : ''));
     };
     onUserRef.current = handler;
     const off = onAuthStateChanged(auth, u => { if (!hold.current) handler(u); });
@@ -344,16 +355,6 @@ function useShopState() {
     if (!goodPhone(ph)) return;
     try { await setDoc(doc(db, 'users', u.uid), { name: nm.trim(), phone: ph }, { merge: true }); onUserRef.current(u); } catch (e) { cErr(e); }
   }
-  async function ownerLogin(phIn: string, pw: string, firstTime: boolean) {
-    const em = mailOf(phIn);
-    if ((await sha(em)) !== OWNER_HASH) { toast('Это не номер владельца'); return; }
-    try {
-      if (firstTime) {
-        const c = await createUserWithEmailAndPassword(auth, em, pw);
-        await setDoc(doc(db, 'users', c.user.uid), { name: 'Владелец', phone: normPh(phIn) }, { merge: true });
-      } else await signInWithEmailAndPassword(auth, em, pw);
-    } catch (e) { toast(authMsg(e)); }
-  }
   // «Забыли пароль?»: письмо со ссылкой. Есть ли такой аккаунт, не сообщаем
   async function forgot(emIn: string) {
     const em = emIn.trim();
@@ -361,9 +362,16 @@ function useShopState() {
     try { await sendPasswordResetEmail(auth, em); return true; }
     catch (e: any) { if (/user-not-found/.test(e && e.code)) return true; toast(authMsg(e)); return false; }
   }
+  // У владельца адрес меняем, только когда правила базы уже узнают его по uid: иначе он потеряет панель
+  async function canLinkMail() {
+    if (session?.role !== 'owner') return true;
+    try { await getDocFromServer(doc(db, 'ownerCheck', 'x')); return true; }
+    catch (e: any) { toast(/permission/i.test(e && e.code) ? 'Сначала вставьте в Firebase новые правила базы' : 'Нет соединения с интернетом'); return false; }
+  }
   // Привязать email к аккаунту, созданному по номеру. Адрес сменится, когда покупатель откроет ссылку из письма
   async function linkMail(emIn: string, pw: string) {
     const u = auth.currentUser, em = emIn.trim(); if (!u || !u.email || !session) return false;
+    if (session.role === 'owner' && !(await canLinkMail())) return false;
     if (!mailOk(em)) { toast('Проверьте email'); return false; }
     try {
       await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, pw.trim()));
@@ -625,7 +633,7 @@ function useShopState() {
     P, money, retail, unitFor, isNew, sold, promos, filtered, calc,
     toggleFav, setCart, removeFromCart, addRecent, delRecent, clearRecent, addAddr, delAddr,
     reviews, revsOf, rstat, myRev, boughtIn, saveReview, deleteReview,
-    login, register, needInfo, saveInfo, ownerLogin, forgot, linkMail, realMail, logout,
+    login, register, needInfo, saveInfo, forgot, linkMail, canLinkMail, realMail, logout,
     placeOrder, setStatus, saveProduct, deleteProduct, saveSettings,
   };
 }
