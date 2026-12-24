@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>UiGo: фото товара</title></head>
+<body>
+<!-- Служебная страница для мобильного приложения: оно открывает её в скрытом WebView, чтобы убрать фон у фото товара (fon.js).
+     Приложение вызывает run(id, фото data:, подложка, способ), страница отвечает {id, url, plain} или {id, err}. -->
+<script src="fon.js"></script>
+<script>
+var send=function(o){if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify(o));else window.__out=o};
+window.run=async function(id,src,under,mode){
+ try{var i=new Image();await new Promise(function(ok,no){i.onload=ok;i.onerror=function(){no(new Error('img'))};i.src=src});
+  var r=await cutPhoto(i,under,mode);send({id:id,url:r?r.url:'',plain:!!(r&&r.plain)})}
+ catch(e){send({id:id,err:String(e&&e.message||e)})}
+};
+send(window.cutPhoto?{ready:1}:{err:'fon.js'});
+</script>
+</body></html>
