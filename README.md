@@ -21,6 +21,7 @@
 ```
 git clone https://github.com/emirlannnn/uyut-dom-shop && cd uyut-dom-shop
 npm install --prefix functions
+npx firebase-tools@14 login --no-localhost
 npx firebase-tools@14 deploy --only functions:placeOrder
 sed 's/OWNER_EMAIL/p<номер>@phone.uyut.app/' firestore.rules.example > firestore.rules
 npx firebase-tools@14 deploy --only firestore:rules
