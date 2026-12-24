@@ -16,28 +16,19 @@ export const mailOf = (ph: string) => 'p' + normPh(ph) + FAKE;
 export const sha = (s: string) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, s);
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 export const daysAgo = (d: number) => Date.now() - d * 864e5;
-export const mask = (e: string) => {
-  const [a, b] = e.split('@');
-  return a.slice(0, 2) + '***@' + b;
-};
+// Настоящий email: служебные адреса аккаунтов, созданных по номеру, не подходят
+export const mailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && !e.toLowerCase().endsWith(FAKE);
 export function authMsg(e: any) {
   const c: string = (e && e.code) || '';
-  const SMS: [string, string][] = [
-    ['invalid-verification-code', 'Неверный код из SMS'], ['code-expired', 'Код устарел, отправьте новый'],
-    ['invalid-phone-number', 'Проверьте номер телефона'], ['quota-exceeded', 'Слишком много SMS, попробуйте позже'],
-    ['billing-not-enabled', 'SMS не подключены: в Firebase нужен тариф Blaze'],
-    ['captcha-check-failed', 'Проверка «я не робот» не пройдена, попробуйте ещё раз'],
-    ['invalid-app-credential', 'Проверка «я не робот» не пройдена, попробуйте ещё раз'],
-    ['credential-already-in-use', 'Этот номер уже привязан к другому аккаунту'], ['provider-already-linked', 'Номер уже подтверждён'],
-    ['requires-recent-login', 'Выйдите и войдите снова, затем повторите'],
-    ['missing-verification-id', 'Сначала получите код по SMS'],
-  ];
-  for (const [k, m] of SMS) if (c.includes(k)) return m;
-  if (c.includes('email-already')) return 'Этот телефон уже зарегистрирован';
-  if (c.includes('invalid') || c.includes('wrong-password') || c.includes('user-not-found')) return 'Неверный телефон или пароль';
+  if (c.includes('requires-recent-login')) return 'Выйдите и войдите снова, затем повторите';
+  if (c.includes('token-expired')) return 'Войдите снова';
+  if (c.includes('quota')) return 'Слишком много писем за сегодня, попробуйте завтра';
+  if (c.includes('invalid-email')) return 'Проверьте email';
+  if (c.includes('email-already')) return 'Такой аккаунт уже есть. Войдите или восстановите пароль';
+  if (c.includes('invalid') || c.includes('wrong-password') || c.includes('user-not-found')) return 'Неверный email, телефон или пароль';
   if (c.includes('weak-password')) return 'Пароль — минимум 6 символов';
   if (c.includes('too-many')) return 'Слишком много попыток, подождите';
-  if (c.includes('operation-not-allowed')) return 'Вход по SMS не включён в Firebase';
+  if (c.includes('operation-not-allowed')) return 'Вход по email и паролю не включён в Firebase';
   if (c.includes('network')) return 'Нет соединения с интернетом';
   return 'Не получилось: ' + (c || String((e && e.message) || e));
 }
