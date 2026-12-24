@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UiGo — проверка номера</title>
+<style>body{margin:0;font:15px/1.4 system-ui,sans-serif;color:#1C2B4E;background:#fff;display:grid;place-items:center;min-height:100vh;text-align:center}#m{padding:16px}</style>
+</head><body><div id="m">Проверяем, что вы не робот…</div><div id="rc"></div>
+<!-- Страница для мобильного приложения: проходит reCAPTCHA и отправляет SMS с кодом.
+     Приложение открывает её в WebView: sms.html?ph=%2B996700123456 и получает verificationId. -->
+<script src="firebase-config.js"></script>
+<script>
+(async()=>{
+ const say=o=>{const s=JSON.stringify(o);if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(s);else parent.postMessage(s,'*')};
+ const ph=new URLSearchParams(location.search).get('ph')||'';
+ const load=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+ try{
+  const b='https://cdn.jsdelivr.net/npm/firebase@13.4.0/';
+  await load(b+'firebase-app-compat.js');await load(b+'firebase-auth-compat.js');
+  firebase.initializeApp(window.SHOP_FIREBASE.config);const auth=firebase.auth();auth.languageCode='ru';
+  const v=new firebase.auth.RecaptchaVerifier('rc',{size:'normal',callback:()=>{document.getElementById('m').textContent='Отправляем SMS…'}});
+  await v.render();
+  const vid=await new firebase.auth.PhoneAuthProvider(auth).verifyPhoneNumber(ph,v);
+  document.getElementById('m').textContent='SMS отправлено';say({vid});
+ }catch(e){document.getElementById('m').textContent='Не получилось отправить SMS';say({err:(e&&e.code)||String(e&&e.message||e)})}
+})();
+</script></body></html>
