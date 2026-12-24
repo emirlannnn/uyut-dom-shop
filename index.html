@@ -721,7 +721,7 @@ function deals(){
  const pic=p=>src(p)?`<img src="${esc(src(p))}" alt="">`:glyph(p.cat);
  const sale=live.filter(p=>p.disc>0).sort((a,b)=>b.disc-a.disc).slice(0,4).map(p=>`<button class="ban" data-open="${p.id}"><div class="bt"><small>Скидка</small><b class="red">−${p.disc}%</b><h3>${esc(p.name)}</h3><p>${money(retail(p))}<s>${money(p.price)}</s></p></div>${pic(p)}</button>`);
  const used=!owner()&&myOrders().some(o=>o.status!=='cancel');
- const code=used?[]:promos().filter(firstOnly).slice(0,1).map(x=>{const on=st.ck.promo===x.code;return`<button class="ban promo" ${owner()?'data-adm="set"':`data-akpromo="${esc(x.code)}"`}><div class="bt"><small>На первый заказ</small><b>−${x.pct}%</b><h3>${on?'Скидка уже в корзине':'Нажмите, и скидка появится в корзине'}</h3><span class="code">${on?ic('ok'):''}${esc(x.code)}</span></div>${LAMP}</button>`});
+ const code=used?[]:promos().filter(firstOnly).slice(0,1).map(x=>{const on=st.ck.promo===x.code;return`<button class="ban promo" ${owner()?'data-adm="set"':`data-akpromo="${esc(x.code)}"`}><div class="bt"><small>На первый заказ</small><b>−${x.pct}%</b><h3>${on?'Скидка учтётся в заказе':'Нажмите, и скидка учтётся в заказе'}</h3><span class="code">${on?ic('ok'):''}${esc(x.code)}</span></div>${LAMP}</button>`});
  const save=p=>1-wholeOf(p)/retail(p);
  const opt=live.filter(p=>wholeOf(p)&&wholeOf(p)<retail(p)&&p.stock>=th).sort((a,b)=>save(b)-save(a)).slice(0,sale.length>1?1:2).map(p=>`<button class="ban" data-open="${p.id}"><div class="bt"><small>Оптовая цена</small><b class="w">От ${th} штук дешевле</b><h3>${esc(p.name)}</h3><p>${money(wholeOf(p))}<s>${money(retail(p))}</s></p></div>${pic(p)}</button>`);
  return[...sale,...code,...opt];
