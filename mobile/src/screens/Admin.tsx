@@ -4,10 +4,10 @@ import { Image, Linking, Pressable, ScrollView, TextInput, View } from 'react-na
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { ACC, F, NAVY, OK, RED, WARN, useTheme } from '../theme';
-import { CATS, COLORS, MAX_COL, STAT, colorsOf, initials, plural, type Order, type Product, type Settings, type Status, type Supplier, WA_DEF } from '../data';
+import { CATS, COLORS, MAX_COL, STAT, colorsOf, initials, plural, MAX_PICB, MAX_PICS, type Order, type Pic, type Product, type Settings, type Status, type Supplier, WA_DEF } from '../data';
 import { useShop } from '../store';
 import { daysAgo, fmtPh, normPh, okQty } from '../util';
-import { Bar, Btn, Check, Chip, Chips, Empty, Field, Icon, imgSource, Photo, ProductImage, Screen, Sec, Seg, Sheet, SupLine, T } from '../components/ui';
+import { Bar, Btn, Check, Chip, Chips, Empty, Field, Icon, Photo, ProductImage, Screen, Sec, Seg, Sheet, SupLine, T } from '../components/ui';
 import { BgCutter, type Cutter } from '../components/BgCutter';
 import { ColorChips } from '../components/Colors';
 import { NotifCard, OrderCard } from './Account';
@@ -195,7 +195,7 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
   const t = useTheme();
   const isNewP = p === 'new';
   const base = p && p !== 'new' ? p : null;
-  const [d, setD] = useState({ name: '', cat: 'kitchen', price: '', whole: '', stock: '', disc: '0', desc: '', img: '' });
+  const [d, setD] = useState({ name: '', cat: 'kitchen', price: '', whole: '', stock: '', disc: '0', desc: '' });
   const [neu, setNeu] = useState(false), [sure, setSure] = useState(false), [busy, setBusy] = useState(false);
   const [sup, setSup] = useState('');
   const [cols, setCols] = useState<string[]>([]), [own, setOwn] = useState('');
@@ -212,8 +212,8 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
     const m0 = (v: number) => (c0 && v > 0 ? String(r1(markup(v, c0))) : '');
     setCost0(c0 ? String(c0) : ''); setBy({ price: 'p', whole: 'p' });
     setC({ cost: c0 ? String(c0) : '', price: base ? m0(base.price) : '', whole: base ? m0(base.whole) : '' });
-    if (base) { setD({ name: base.name, cat: base.cat, price: String(base.price), whole: base.whole ? String(base.whole) : '', stock: String(base.stock), disc: String(base.disc || 0), desc: base.desc || '', img: base.img || '' }); setNeu(s.isNew(base)); }
-    else setD({ name: '', cat: 'kitchen', price: '', whole: '', stock: '', disc: '0', desc: '', img: '' });
+    if (base) { setD({ name: base.name, cat: base.cat, price: String(base.price), whole: base.whole ? String(base.whole) : '', stock: String(base.stock), disc: String(base.disc || 0), desc: base.desc || '' }); setNeu(s.isNew(base)); }
+    else setD({ name: '', cat: 'kitchen', price: '', whole: '', stock: '', disc: '0', desc: '' });
   }, [p]);
   const num = (x: string) => x.replace(/\D/g, '');
   const dec = (x: string) => x.replace(',', '.').replace(/[^\d.-]/g, '');
@@ -230,45 +230,67 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
     (['price', 'whole'] as K[]).forEach(k => { if (by[k] === 'm') { if (+v > 0) nd[k] = priceBy(v, c[k]); } else nc[k] = mBy(v, d[k]); });
     setC(nc); setD(nd);
   }
-  // Фото: фон убираем сами и сразу показываем результат, исходное фото можно вернуть. Сохраняется то, что в d.img.
-  const cutter = useRef<Cutter>(null), run = useRef(0);
+  // Фото: фон убираем сами и сразу показываем результат, исходное фото можно вернуть. Первое фото — главное.
+  // more: 'load' и 'err', пока не получены остальные фото товара: тогда их не трогаем, чтобы случайно не стереть.
+  const cutter = useRef<Cutter>(null), run = useRef(0), key = useRef(0);
   type Ph = { orig: string; now: 'orig' | 'cut' | 'cut2'; cut?: string; cut2?: string; plain?: boolean };
-  const [ph, setPh] = useState<Ph | null>(null);
-  const [cutting, setCutting] = useState(false);
-  useEffect(() => { run.current++; setPh(null); setCutting(false); }, [p]);
-  async function cut(h: Ph, k: 'cut' | 'cut2') {
-    const id = ++run.current;
+  type Shot = Pic & { k: number; ph?: Ph };
+  const [photos, setPhotos] = useState<Shot[]>([]), [sel, setSel] = useState(0);
+  const [cutting, setCutting] = useState(''), [more, setMore] = useState<'ok' | 'load' | 'err'>('ok');
+  const upd = (k: number, v: Partial<Shot>) => setPhotos(a => a.map(x => (x.k === k ? { ...x, ...v } : x)));
+  async function loadMore(b: Product) {
+    const id = run.current; setMore('load');
+    try { const a = await s.loadPics(b); if (id !== run.current) return; setPhotos(x => [...x, ...a.map(y => ({ ...y, k: ++key.current }))]); setMore('ok'); }
+    catch { if (id === run.current) setMore('err'); }
+  }
+  useEffect(() => {
+    run.current++; setCutting(''); setSel(0); setMore('ok');
+    setPhotos(base && base.img ? [{ img: base.img, c: base.imgColor || '', k: ++key.current }] : []);
+    if (base && base.pics) loadMore(base);
+  }, [p]);
+  async function cut(k: number, h: Ph, how: 'cut' | 'cut2', note = '') {
+    const id = run.current;
     let n: Ph = h;
-    if (!h[k]) {
-      setPh(h); setCutting(true);
+    if (!h[how]) {
+      upd(k, { ph: h }); setCutting(note + 'Убираю фон… В первый раз это может занять до минуты');
       try {
-        const r = await cutter.current!.cut(h.orig, k === 'cut2' ? 'plain' : 'auto');
+        const r = await cutter.current!.cut(h.orig, how === 'cut2' ? 'plain' : 'auto');
         if (id !== run.current) return;
-        if (r.url) n = { ...h, [k]: r.url, ...(k === 'cut' ? { plain: r.plain } : null) };
+        if (r.url) n = { ...h, [how]: r.url, ...(how === 'cut' ? { plain: r.plain } : null) };
         else s.toast('Товар не отделился от фона, оставил исходное фото');
       } catch { if (id !== run.current) return; s.toast('Не удалось убрать фон. Проверьте интернет и попробуйте ещё раз'); }
-      setCutting(false);
+      setCutting('');
     }
-    const url = n[k];
-    if (url) { n = { ...n, now: k }; setD(x => ({ ...x, img: url })); }
-    setPh(n);
+    const url = n[how];
+    upd(k, url ? { ph: { ...n, now: how }, img: url } : { ph: n });
   }
   async function pick() {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
-    if (r.canceled || !r.assets[0]) return;
-    const a = r.assets[0], m = 600;
-    let orig = '';
-    try {
-      const ctx = ImageManipulator.manipulate(a.uri);
-      if (a.width && a.height && Math.max(a.width, a.height) > m) ctx.resize(a.width >= a.height ? { width: m } : { height: m });
-      const img = await ctx.renderAsync();
-      // у JPEG нет прозрачности: фон PNG и WebP стал бы чёрным, поэтому их сохраняем в WebP
-      const alpha = /png|webp/i.test(a.mimeType || a.fileName || a.uri);
-      const out = await img.saveAsync({ compress: 0.8, format: alpha ? SaveFormat.WEBP : SaveFormat.JPEG, base64: true });
-      orig = `data:image/${alpha ? 'webp' : 'jpeg'};base64,` + out.base64;
-    } catch { s.toast('Не удалось открыть фото'); return; }
-    setD(x => ({ ...x, img: orig }));
-    await cut({ orig, now: 'orig' }, 'cut');
+    const id = run.current, had = photos.length, free = MAX_PICS - had;
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, allowsMultipleSelection: true, orderedSelection: true, selectionLimit: free });
+    if (r.canceled || id !== run.current) return;
+    // на старых телефонах selectionLimit не действует
+    const as = r.assets.slice(0, free), m = 600;
+    let n = had;
+    for (let i = 0; i < as.length; i++) {
+      const a = as[i], note = as.length > 1 ? `Фото ${i + 1} из ${as.length}. ` : '';
+      let orig = '';
+      setCutting(note + 'Открываю фото…');
+      try {
+        const ctx = ImageManipulator.manipulate(a.uri);
+        if (a.width && a.height && Math.max(a.width, a.height) > m) ctx.resize(a.width >= a.height ? { width: m } : { height: m });
+        const img = await ctx.renderAsync();
+        // у JPEG нет прозрачности: фон PNG и WebP стал бы чёрным, поэтому их сохраняем в WebP
+        const alpha = /png|webp/i.test(a.mimeType || a.fileName || a.uri);
+        const out = await img.saveAsync({ compress: 0.8, format: alpha ? SaveFormat.WEBP : SaveFormat.JPEG, base64: true });
+        orig = `data:image/${alpha ? 'webp' : 'jpeg'};base64,` + out.base64;
+      } catch { if (id !== run.current) return; setCutting(''); s.toast('Не удалось открыть фото'); continue; }
+      if (id !== run.current) return;
+      const k = ++key.current, ph: Ph = { orig, now: 'orig' };
+      setPhotos(x => [...x, { img: orig, c: '', k, ph }]); setSel(n++);
+      await cut(k, ph, 'cut', note);
+      if (id !== run.current) return;
+    }
+    if (r.assets.length > free) s.toast(`У товара может быть до ${MAX_PICS} фото, остальные не добавлены`);
   }
   // Свой цвет из поля ввода: «|» занят под ключ корзины, регистр не важен
   function withOwn() {
@@ -281,18 +303,21 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
   async function save() {
     if (cutting) { s.toast('Подождите, фото ещё обрабатывается'); return; }
     if (!d.name.trim() || !(+d.price > 0) || d.stock === '') { s.toast('Заполните название, цену и остаток'); return; }
-    const data: any = { name: d.name.trim(), cat: d.cat, price: +d.price, whole: +d.whole || 0, stock: Math.max(0, +d.stock || 0), disc: Math.min(90, Math.max(0, +d.disc || 0)), desc: d.desc.trim(), img: d.img, colors: withOwn() };
+    const data: any = { name: d.name.trim(), cat: d.cat, price: +d.price, whole: +d.whole || 0, stock: Math.max(0, +d.stock || 0), disc: Math.min(90, Math.max(0, +d.disc || 0)), desc: d.desc.trim(), colors: withOwn() };
+    const [m0, ...pics] = photos.map(x => ({ img: x.img, c: data.colors.includes(x.c) ? x.c : '' }));
+    data.img = m0 ? m0.img : ''; data.imgColor = m0 ? m0.c : '';
+    if (more === 'ok' && JSON.stringify(pics).length > MAX_PICB) { s.toast('Фото занимают слишком много места. Удалите одно или два'); return; }
     if (base) {
       const was = s.isNew(base);
       if (neu && !was) data.created = Date.now();
       if (!neu && was) data.created = daysAgo(s.settings.newDays + 1);
     }
     setBusy(true);
-    const ok = await s.saveProduct(base ? base.id : null, data, sup, c.cost !== cost0 ? Math.max(0, +c.cost || 0) : undefined);
+    const ok = await s.saveProduct(base ? base.id : null, data, sup, c.cost !== cost0 ? Math.max(0, +c.cost || 0) : undefined, more === 'ok' ? pics : undefined);
     setBusy(false);
     if (ok) onClose();
   }
-  const preview = base ? imgSource({ ...base, img: d.img }) : d.img ? { uri: d.img } : null;
+  const cur = photos[sel], ph = cur && cur.ph, curC = cur && cols.includes(cur.c) ? cur.c : '';
   return (
     <Sheet visible={!!p} onClose={onClose} title={isNewP ? 'Новый товар' : 'Изменить товар'}>
       <Field label="Название" value={d.name} onChangeText={x => setD({ ...d, name: x })} />
@@ -337,22 +362,52 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
       </View>
       <Field label="Описание" multiline value={d.desc} onChangeText={x => setD({ ...d, desc: x })} />
       <T m size={14}>Фото</T>
-      <Btn kind="ghost" icon="image" title={preview ? 'Заменить фото' : 'Выбрать фото'} disabled={cutting} onPress={pick} />
-      {preview && <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-        <View style={{ width: 120, height: 120, borderRadius: 14, overflow: 'hidden', opacity: cutting ? 0.4 : 1 }}><Photo uri={preview.uri} /></View>
-        <View style={{ flex: 1, gap: 8 }}>
-          {cutting ? <T mute size={13}>Убираю фон… В первый раз это может занять до минуты</T>
-            : ph ? <>
-              <Chip title="Без фона" on={ph.now === 'cut'} onPress={() => cut(ph, 'cut')} />
-              {ph.plain && <Chip title="Другой способ" on={ph.now === 'cut2'} onPress={() => cut(ph, 'cut2')} />}
-              <Chip title="Исходное фото" on={ph.now === 'orig'} onPress={() => { setPh({ ...ph, now: 'orig' }); setD(x => ({ ...x, img: ph.orig })); }} />
-            </>
-              : preview.uri.slice(0, 40).includes('cut=1') ? <T mute size={13}>Фон уже убран</T>
-                : <Chip title="Убрать фон" on={false} onPress={() => cut({ orig: preview.uri, now: 'orig' }, 'cut')} />}
+      <T mute size={12}>До {MAX_PICS} штук, можно выбрать сразу несколько. Главное фото видно в каталоге. Если отметить цвет на фото, покупатель увидит его, когда выберет этот цвет.</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {photos.map((x, i) => (
+          <Pressable key={x.k} onPress={() => setSel(i)} accessibilityRole="button" accessibilityLabel={`Фото ${i + 1}${cols.includes(x.c) ? ', ' + x.c : ''}`} accessibilityState={{ selected: i === sel }} style={{ width: 72, alignItems: 'center', gap: 4 }}>
+            <View style={{ width: 72, height: 72, borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderColor: i === sel ? RED : 'transparent' }}><Photo uri={x.img} /></View>
+            <T m size={11} numberOfLines={1}>{i ? (cols.includes(x.c) ? x.c : ' ') : 'Главное'}</T>
+          </Pressable>
+        ))}
+        {photos.length < MAX_PICS && more === 'ok' && !cutting && (
+          <Pressable onPress={pick} accessibilityRole="button" accessibilityLabel="Добавить фото" style={{ width: 72, alignItems: 'center', gap: 4 }}>
+            <View style={{ width: 72, height: 72, borderRadius: 12, borderWidth: 2, borderStyle: 'dashed', borderColor: t.line, alignItems: 'center', justifyContent: 'center' }}><Icon n="plus" size={24} /></View>
+            <T m size={11}>Добавить</T>
+          </Pressable>
+        )}
+      </View>
+      {more === 'load' && <T mute size={13}>Загружаю остальные фото…</T>}
+      {more === 'err' && <><T mute size={13}>Остальные фото не загрузились.</T><Btn kind="ghost" title="Повторить" onPress={() => base && loadMore(base)} /></>}
+      {!cur && !!cutting && <T mute size={13}>{cutting}</T>}
+      {cur && <>
+        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+          <View style={{ width: 120, height: 120, borderRadius: 14, overflow: 'hidden', opacity: cutting ? 0.4 : 1 }}><Photo uri={cur.img} /></View>
+          <View style={{ flex: 1, gap: 8 }}>
+            {cutting ? <T mute size={13}>{cutting}</T>
+              : ph ? <>
+                <Chip title="Без фона" on={ph.now === 'cut'} onPress={() => cut(cur.k, ph, 'cut')} />
+                {ph.plain && <Chip title="Другой способ" on={ph.now === 'cut2'} onPress={() => cut(cur.k, ph, 'cut2')} />}
+                <Chip title="Исходное фото" on={ph.now === 'orig'} onPress={() => upd(cur.k, { ph: { ...ph, now: 'orig' }, img: ph.orig })} />
+              </>
+                : cur.img.slice(0, 40).includes('cut=1') ? <T mute size={13}>Фон уже убран</T>
+                  : <Chip title="Убрать фон" on={false} onPress={() => cut(cur.k, { orig: cur.img, now: 'orig' }, 'cut')} />}
+          </View>
         </View>
-      </View>}
+        {cols.length > 0 && <>
+          <T mute size={12}>Какой цвет на этом фото</T>
+          <Chips wrap>
+            <Chip title="Не указан" on={!curC} onPress={() => upd(cur.k, { c: '' })} />
+            {cols.map(x => <Chip key={x} title={x} on={curC === x} onPress={() => upd(cur.k, { c: x })} />)}
+          </Chips>
+        </>}
+        {!cutting && <Chips wrap>
+          {sel > 0 && <Chip title="Сделать главным" onPress={() => { setPhotos([cur, ...photos.filter(x => x !== cur)]); setSel(0); }} />}
+          <Chip title="Удалить фото" onPress={() => { setPhotos(photos.filter(x => x !== cur)); setSel(Math.max(0, Math.min(sel, photos.length - 2))); }} />
+        </Chips>}
+      </>}
       {!!p && <BgCutter ref={cutter} />}
-      {!preview && <T mute size={13}>Без фото будет показан значок категории</T>}
+      {!cur && !cutting && more === 'ok' && <T mute size={13}>Без фото будет показан значок категории</T>}
       {!isNewP && <Check label="Показывать в новинках" value={neu} onChange={setNeu} />}
       <Btn title="Сохранить" loading={busy} onPress={save} />
       {base && <Btn kind="red" title={sure ? 'Нажмите ещё раз, чтобы удалить' : 'Удалить товар'} onPress={() => { if (!sure) { setSure(true); return; } s.deleteProduct(base.id); onClose(); }} />}

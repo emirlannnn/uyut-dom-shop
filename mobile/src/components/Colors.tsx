@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { useTheme } from '../theme';
 import { COLORS, colorsOf, keyOf, type Product } from '../data';
 import { useShop } from '../store';
-import { Btn, Chips, Qty, Sheet, T } from './ui';
+import { Btn, Chips, ProductImage, Qty, Sheet, T } from './ui';
 
 // У своего цвета, которого нет в списке, кружка нет: показываем только название
 export function Dot({ n, size = 18 }: { n: string; size?: number }) {
@@ -38,6 +38,7 @@ export function ColorSheet({ p, onClose }: { p: Product | null; onClose: () => v
         const k = keyOf(p.id, c);
         return (
           <View key={c} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, borderBottomWidth: 1, borderColor: t.line }}>
+            {(!!p.pics || !!p.imgColor) && <ProductImage p={p} color={c} radius={10} style={{ width: 48 }} />}
             <Dot n={c} size={22} /><T m style={{ flex: 1 }}>{c}</T>
             <Qty small value={s.cart[k] || 0} onChange={n => s.setCart(k, n)} />
           </View>

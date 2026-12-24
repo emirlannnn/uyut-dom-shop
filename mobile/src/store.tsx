@@ -14,7 +14,7 @@ import { deletePart, readPart, writePart } from './reelbytes';
 import { OWNER_HASH } from './config';
 import { catOf, cardKey, colOf, colorsOf, keyOf, pidOf,
   DEFAULT_SETTINGS, PAY, SHIP, STAT, SMSG, WA_DEF, isDemo,
-  type Addr, type Order, type Review, type OrderItem, type Product, type Reel, type Settings, type Status, type Supplier,
+  type Addr, type Order, type Review, type OrderItem, type Product, type Reel, type Settings, type Status, type Supplier, okPics, type Pic,
 } from './data';
 import { OLD, SAFE, authMsg, cleanOrd, firstOnly, MAX_LINES, MAX_QTY, mailOf, mailPh, normPh, okQty, once, sortJ, sha, uid as mkId } from './util';
 import { buzz, notify, scheduleRemind, cancelRemind, setBadge } from './notify';
@@ -512,19 +512,46 @@ function useShopState() {
     });
     try { await b.commit(); toast('Статус: ' + STAT[st]); } catch (e) { cErr(e); }
   }
-  async function saveProduct(id: string | null, data: Omit<Product, 'id' | 'created'> & { created?: number }, supId?: string, cost?: number) {
+  // ---- дополнительные фото товара: грузим, только когда их нужно показать
+  const picC = useRef<Record<string, { at?: number; list: Pic[]; pr: Promise<Pic[]> }>>({}).current;
+  const [, picTick] = useState(0);
+  const picRef = (id: string) => doc(db, 'meta', 'photos_' + id);
+  function loadPics(p: Product): Promise<Pic[]> {
+    if (!p.pics) return Promise.resolve([]);
+    const c = picC[p.id];
+    if (c && c.at === p.picsAt) return c.pr;
+    const n = picC[p.id] = { at: p.picsAt, list: c ? c.list : [], pr: Promise.resolve([] as Pic[]) };
+    n.pr = getDoc(picRef(p.id)).then(d => { n.list = okPics(d.exists() && d.data().pics); picTick(x => x + 1); return n.list; });
+    n.pr.catch(e => { console.warn('photos', e); if (picC[p.id] === n) delete picC[p.id]; });
+    return n.pr;
+  }
+  const picsOf = (p: Product) => (p.pics && picC[p.id] ? picC[p.id].list : []);
+  const photosOf = (p: Product): Pic[] => [...(p.img ? [{ img: p.img, c: p.imgColor || '' }] : []), ...picsOf(p)];
+  // Фото выбранного цвета, а если его нет — главное
+  const photoFor = (p: Product, c?: string) => (c && p.imgColor !== c && picsOf(p).find(x => x.c === c)?.img) || p.img || '';
+  // pics — остальные фото; undefined — не трогаем то, что в базе
+  async function saveProduct(id: string | null, data: Omit<Product, 'id' | 'created'> & { created?: number }, supId?: string, cost?: number, pics?: Pic[]) {
     const ref = id ? doc(db, 'products', id) : doc(collection(db, 'products'));
     const prev = id ? P(id) : null;
-    const p = { ...(prev || {}), created: prev ? prev.created : Date.now(), ...data };
+    const p = { ...(prev || {}), created: prev ? prev.created : Date.now(), ...data } as Product;
+    const b = writeBatch(db), ch = !!pics && (pics.length > 0 || !!(prev && prev.pics));
+    if (pics && ch) {
+      p.pics = pics.length; p.picsAt = Date.now();
+      if (pics.length) b.set(picRef(ref.id), { pics }); else b.delete(picRef(ref.id));
+    }
+    b.set(ref, clean(p));
     try {
-      await setDoc(ref, clean(p));
+      await b.commit();
+      if (pics && ch) picC[ref.id] = { at: p.picsAt, list: pics, pr: Promise.resolve(pics) };
       if (supId !== undefined) await linkSup(ref.id, supId);
       if (cost !== undefined) await saveCost(ref.id, cost);
       toast(id ? 'Товар сохранён' : 'Товар добавлен'); return true;
     } catch (e) { cErr(e); return false; }
   }
   async function deleteProduct(id: string) {
-    try { await deleteDoc(doc(db, 'products', id)); await linkSup(id, ''); upd(l => { for (const k in l.carts) for (const x of Object.keys(l.carts[k])) if (pidOf(x) === id) delete l.carts[k][x]; }); toast('Товар удалён'); } catch (e) { cErr(e); }
+    try {
+      const b = writeBatch(db); b.delete(doc(db, 'products', id)); if (P(id)?.pics) b.delete(picRef(id));
+      await b.commit(); await linkSup(id, ''); upd(l => { for (const k in l.carts) for (const x of Object.keys(l.carts[k])) if (pidOf(x) === id) delete l.carts[k][x]; }); toast('Товар удалён'); } catch (e) { cErr(e); }
   }
 
   // ---- себестоимость и прибыль (видит только владелец)
@@ -653,7 +680,7 @@ function useShopState() {
     lines, inCart, needColor, pickColor, toggleFav, setCart, removeFromCart, repeatOrder, toCart, addRecent, delRecent, clearRecent, addAddr, delAddr,
     reviews, revsOf, rstat, myRev, boughtIn, saveReview, deleteReview,
     login, register, safe, logout,
-    placeOrder, setStatus, saveProduct, deleteProduct, saveSettings,
+    placeOrder, setStatus, saveProduct, deleteProduct, saveSettings, loadPics, photosOf, photoFor,
   };
 }
 
@@ -664,3 +691,8 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   return <Ctx.Provider value={s}>{children}</Ctx.Provider>;
 }
 export const useShop = () => useContext(Ctx)!;
+// Загрузить остальные фото товара, когда экран показывает их (on)
+export function usePics(p: Product | null | undefined, on: boolean) {
+  const s = useShop();
+  useEffect(() => { if (p && on && p.pics) s.loadPics(p).catch(() => {}); }, [p?.id, p?.picsAt, on]);
+}

@@ -3,7 +3,14 @@ export type Product = {
   id: string; name: string; cat: string; price: number; whole: number; stock: number;
   disc: number; created: number; desc: string; img: string;
   colors?: string[]; // названия цветов; нет списка — товар без выбора цвета
+  imgColor?: string; // цвет на главном фото
+  pics?: number; picsAt?: number; // сколько ещё фото лежит в meta/photos_<товар> и их версия
 };
+// Главное фото лежит в самом товаре, остальные — отдельно, как на сайте: каталог грузит все товары сразу.
+// c — цвет на фото, '' если не указан. Один документ Firestore — до 1 МБ.
+export type Pic = { img: string; c: string };
+export const MAX_PICS = 10, MAX_PICB = 950e3;
+export const okPics = (a: any): Pic[] => (Array.isArray(a) ? a : []).filter(x => x && typeof x.img === 'string' && x.img).map(x => ({ img: x.img, c: typeof x.c === 'string' ? x.c : '' }));
 export type Settings = { name: string; cur: string; th: number; newDays: number; promos: string; wa?: string };
 export type OrderItem = { pid: string; name: string; qty: number; unit: number; opt: boolean; colors?: { n: string; q: number }[] };
 // Цвета, как на сайте. Остаток, оптовая цена и строка заказа общие на товар: правила базы проверяют заказ по товарам.
