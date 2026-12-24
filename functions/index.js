@@ -4,28 +4,19 @@ const {onDocumentCreated, onDocumentUpdated} = require('firebase-functions/v2/fi
 const {onSchedule} = require('firebase-functions/v2/scheduler');
 const {initializeApp} = require('firebase-admin/app');
 const {getFirestore, FieldValue} = require('firebase-admin/firestore');
-const {getAuth} = require('firebase-admin/auth');
 const {getMessaging} = require('firebase-admin/messaging');
-const crypto = require('crypto');
 
 initializeApp();
 const db = getFirestore();
-// Тот же хэш, что в firebase-config.js: SHA-256 служебного email владельца (номер в коде не хранится)
-const OWNER_HASH = 'c4ed8fb95cb9da4f28b89aac096e515eeec89115d6c30bb12cef1428484045c7';
 const APP_URL = 'https://emirlannnn.github.io/uyut-dom-shop/';
 const STAT = {new: 'Новый', work: 'Собирается', ship: 'В пути', done: 'Доставлен', cancel: 'Отменён'};
 const SMSG = {work: 'Мы собираем ваш заказ', ship: 'Заказ передан в доставку', done: 'Заказ доставлен. Спасибо за покупку!', cancel: 'Заказ отменён', new: 'Заказ принят'};
 const money = n => Math.round(n || 0).toLocaleString('ru-RU') + ' сом';
-const sha = s => crypto.createHash('sha256').update(s).digest('hex');
-const ownerHash = () => process.env.OWNER_HASH || OWNER_HASH;
 
+// Владелец — аккаунт, uid которого записан в meta/owner
 async function ownerUids() {
-  const q = await db.collection('users').where('isOwner', '==', true).get();
-  const out = [];
-  for (const d of q.docs) {
-    try { const u = await getAuth().getUser(d.id); if (u.email && sha(u.email) === ownerHash()) out.push(d.id); } catch (e) {}
-  }
-  return out;
+  const d = await db.collection('meta').doc('owner').get();
+  return d.exists ? [d.data().uid] : [];
 }
 
 async function sendTo(uids, msg) {

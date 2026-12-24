@@ -1,16 +1,23 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Владелец магазина — аккаунт с этим служебным email (p + цифры номера + @phone.uyut.app)
+    // Владелец магазина — аккаунт, uid которого записан в meta/owner. Документ один раз создаёт сайт,
+    // когда на нём вошёл владелец. ВАЖНО: до публикации этих правил проверьте, что meta/owner появился,
+    // иначе владельца не будет ни у кого (тогда создайте документ вручную: поле uid из Authentication).
     function isOwner() {
-      return request.auth != null && request.auth.token.email == 'OWNER_EMAIL';
+      return request.auth != null && request.auth.uid == get(/databases/$(database)/documents/meta/owner).data.uid;
     }
     function signedIn() { return request.auth != null; }
 
     // Настройки магазина: читают все, меняет только владелец
     match /meta/{doc} {
       allow read: if true;
-      allow write: if isOwner();
+      allow write: if doc != 'owner' && isOwner();
+    }
+
+    // Сайт читает этот путь, чтобы убедиться, что действуют новые правила, прежде чем менять служебный адрес владельца
+    match /ownerCheck/{id} {
+      allow get: if isOwner();
     }
 
     // Товары: читают все; создаёт, меняет и удаляет владелец.
@@ -94,7 +101,7 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/orderLocks/$(request.auth.uid)).data.oid == id;
       }
       allow create: if signedIn() && okOrder(request.resource.data);
-      allow read: if isOwner() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow read: if (signedIn() && resource.data.uid == request.auth.uid) || isOwner();
       allow update, delete: if isOwner();
     }
 
@@ -152,20 +159,6 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if signedIn() && okReview(request.resource.data);
       allow delete: if isOwner() || (signedIn() && resource.data.uid == request.auth.uid);
-    }
-
-    // Связка «телефон → email для входа» (нужна для «Забыли пароль?»).
-    // Читает и создаёт только тот, кто подтвердил этот номер по SMS или вошёл в аккаунт этого номера.
-    match /logins/{phone} {
-      function myPhone() {
-        return signedIn() && (request.auth.token.get('phone_number', '') == '+' + phone
-          || request.auth.token.get('email', '') == 'p' + phone + '@phone.uyut.app');
-      }
-      allow get: if myPhone() || (signedIn() && resource.data.uid == request.auth.uid);
-      allow create: if myPhone() && request.resource.data.uid == request.auth.uid;
-      allow update: if signedIn() && request.resource.data.uid == request.auth.uid
-        && (resource.data.uid == request.auth.uid
-          || request.auth.token.get('phone_number', '') == '+' + phone);
     }
   }
 }
