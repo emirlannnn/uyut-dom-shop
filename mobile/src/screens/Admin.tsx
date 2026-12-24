@@ -6,7 +6,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { ACC, F, NAVY, OK, RED, WARN, useTheme } from '../theme';
 import { CATS, STAT, initials, plural, type Order, type Product, type Settings, type Status, type Supplier, WA_DEF } from '../data';
 import { useShop } from '../store';
-import { daysAgo, fmtPh, normPh } from '../util';
+import { daysAgo, fmtPh, normPh, okQty } from '../util';
 import { Bar, Btn, Check, Chip, Chips, Empty, Field, Icon, imgSource, ProductImage, Screen, Sec, Seg, Sheet, SupLine, T } from '../components/ui';
 import { NotifCard, OrderCard } from './Account';
 
@@ -144,6 +144,9 @@ function OrderWarn({ o }: { o: Order }) {
   if (Math.abs(sum - o.goods) > 1) w.push(`сумма товаров не сходится (${s.money(sum)} вместо ${s.money(o.goods)})`);
   const low = (o.items || []).filter(i => { const p = s.P(i.pid); return p && i.unit < s.unitFor(p, i.qty) - 1; });
   if (low.length) w.push('цена ниже текущей: ' + low.map(i => i.name).join(', '));
+  if ((o.items || []).some(i => !okQty(i.qty))) w.push('странное количество товара');
+  if (!['done', 'cancel'].includes(o.status)) { const no = (o.items || []).filter(i => !s.P(i.pid)); if (no.length) w.push('таких товаров нет в магазине: ' + no.map(i => i.name).join(', ')); }
+  if (!o.promo && (o.disc || 0) > 0) w.push('скидка ' + s.money(o.disc) + ' без промокода');
   if (o.promo) { const pr = s.promos.find(x => x.code === o.promo); if (!pr) w.push('промокода ' + o.promo + ' нет в настройках'); else if ((o.disc || 0) > Math.round(o.goods * pr.pct / 100) + 1) w.push('скидка больше, чем даёт промокод'); }
   if (o.total !== o.goods - (o.disc || 0) + (o.ship || 0)) w.push('итог не равен товары − скидка + доставка');
   if (!w.length) return null;

@@ -15,6 +15,7 @@ export function Login() {
   const s = useShop();
   const [mode, setMode] = useState<'in' | 'reg' | 'own'>('in');
   const [ph, setPh] = useState(''), [pw, setPw] = useState(''), [pw2, setPw2] = useState(''), [nm, setNm] = useState('');
+  const [byMail, setByMail] = useState(false);
   const [first, setFirst] = useState(false), [busy, setBusy] = useState(false);
   // sms: для какого действия ждём код; fg: шаг восстановления пароля
   const [sms, setSms] = useState<null | { kind: 'reg' | 'fg'; ph: string }>(null);
@@ -24,7 +25,7 @@ export function Login() {
   // на iPhone новое окно нельзя открыть, пока закрывается предыдущее
   const later = (fn: () => void) => setTimeout(fn, 450);
   const head = <View style={{ alignItems: 'center', paddingTop: 14, paddingBottom: 10 }}><HomeLogo h={92} /></View>;
-  const go = (m: 'in' | 'reg' | 'own') => { setMode(m); setPw(''); setPw2(''); };
+  const go = (m: 'in' | 'reg' | 'own') => { setMode(m); if (byMail) { setByMail(false); setPh(''); } setPw(''); setPw2(''); };
 
   if (mode === 'own') return (
     <Screen>
@@ -74,9 +75,12 @@ export function Login() {
       ) : (
         <View style={{ gap: 14 }}>
           <T xb size={26}>Вход в аккаунт</T>
-          <Field label="Телефон" value={ph} onChangeText={setPh} keyboardType="phone-pad" autoComplete="tel" placeholder="0555 123 456" />
+          {byMail
+            ? <Field label="Email" value={ph} onChangeText={setPh} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
+            : <Field label="Телефон" value={ph} onChangeText={setPh} keyboardType="phone-pad" autoComplete="tel" placeholder="0555 123 456" />}
           <PwField value={pw} onChangeText={setPw} autoComplete="current-password" />
           <Btn title="Войти" loading={busy} onPress={() => run(() => s.login(ph, pw.trim()))} />
+          <Pressable onPress={() => { setByMail(!byMail); setPh(''); }} style={{ alignSelf: 'center', padding: 6 }}><T size={14} style={{ textDecorationLine: 'underline' }}>{byMail ? 'Войти по номеру телефона' : 'При регистрации указывали email? Войти по email'}</T></Pressable>
           <Pressable onPress={() => { setFgPh(ph); setFg('ask'); }} style={{ alignSelf: 'center', padding: 6 }}><T size={14} style={{ textDecorationLine: 'underline' }}>Забыли пароль?</T></Pressable>
           <Pressable onPress={() => go('own')} style={{ alignSelf: 'center', paddingVertical: 2, opacity: 0.7 }}><T mute size={12}>Вход для владельца</T></Pressable>
           {!!s.waNum() && <Btn kind="ghost" icon="wa" title="Написать в поддержку в WhatsApp" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по магазину ' + (s.settings.name || 'UiGo')))} />}
@@ -157,7 +161,7 @@ export function OrderCard({ o, children, admin }: { o: Order; children?: React.R
         <T xb>Заказ №{o.num}</T>
         <View style={{ backgroundColor: bg, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 3 }}><T b size={12} color={fg}>{STAT[o.status]}</T></View>
       </View>
-      <T mute size={14}>{date}{admin ? ` · ${o.name}, ${fmtPh(o.contact || o.phone)}` : ''}</T>
+      <T mute size={14}>{date}{admin ? ` · ${o.name}, ${fmtPh(o.contact || o.phone)}${(o as any).phoneOk === false ? ' (номер не подтверждён по SMS)' : ''}` : ''}</T>
       <T mute size={14}>{[o.addr, o.shipName, o.payName, o.comment].filter(Boolean).join(' · ')}</T>
       <T size={14}>{o.items.map(i => `${i.name} — ${i.qty} шт × ${s.money(i.unit)}${i.opt ? ' (опт)' : ''}`).join('\n')}</T>
       {!!o.promo && <T mute size={14}>Промокод {o.promo}: −{s.money(o.disc || 0)}</T>}

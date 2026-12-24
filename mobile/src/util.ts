@@ -41,3 +41,13 @@ export function authMsg(e: any) {
   if (c.includes('network')) return 'Нет соединения с интернетом';
   return 'Не получилось: ' + (c || String((e && e.message) || e));
 }
+
+export const okQty = (q: any) => Number.isInteger(q) && q > 0;
+// Заказ из базы мог прислать кто угодно: числа приводим к числам
+export const cleanOrd = (o: any) => {
+  const n = (x: any) => (typeof x === 'number' && isFinite(x) ? x : 0);
+  return {
+    ...o, goods: n(o.goods), disc: n(o.disc), ship: n(o.ship), total: n(o.total), date: n(o.date),
+    items: (Array.isArray(o.items) ? o.items : []).filter((i: any) => i && typeof i === 'object').map((i: any) => ({ ...i, qty: n(i.qty), unit: n(i.unit) })),
+  };
+};
