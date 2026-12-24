@@ -221,7 +221,11 @@ nav.tabs button.on::before{content:"";position:absolute;top:0;left:30%;right:30%
 @keyframes spPulse{50%{opacity:.75}}
 @keyframes spRise{from{opacity:0;transform:translateY(60px) scale(.9);filter:blur(6px)}to{opacity:1;transform:none;filter:blur(0)}}
 @keyframes spDust{0%{opacity:0;transform:translate(0,0)}40%{opacity:.9}100%{opacity:0;transform:translate(14px,-46px)}}
-@media(prefers-reduced-motion:reduce){#splash.play *{animation:none!important}#splash.play #spLamp,#splash.play .sp-l{transform:none;opacity:1}#splash.play #spCone,#splash.play #spHalo{opacity:1}#splash.play #spBulb{fill:#FFF3CF}}
+/* «Уменьшение движения» на телефоне: лампа не падает и буквы не вылетают, но сама лампа качается и мигает (просьба владельца) */
+@media(prefers-reduced-motion:reduce){#splash.play .sp-l,#splash.play .sp-dust{animation:none}#splash.play .sp-l{transform:none;opacity:1}
+#splash.play #spLamp{transform:none;animation:spSwing 2.4s ease-out forwards}
+#splash.play #spCone{opacity:1;animation:spCone .9s 1.05s steps(1,end) forwards,spConeSw 2.4s ease-out forwards}
+#splash.play #spHalo{opacity:1;animation:spOn .9s 1.05s steps(1,end) forwards}#splash.play #spBulb{fill:#FFF3CF}}
 /* рилсы */
 .reelrow{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:2px 20px;scroll-snap-type:x proximity;scroll-padding:0 20px}
 .rtile{flex:0 0 112px;aspect-ratio:9/16;border-radius:16px;overflow:hidden;position:relative;background:var(--navy);scroll-snap-align:start;text-align:left}
@@ -404,7 +408,7 @@ input[type=text],input[type=tel],input[type=password],input[type=number],input[t
 @keyframes hlSwing{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(9deg)}}
 @keyframes hlBlink{0%,70%{opacity:1}71%,73%{opacity:.08}74.5%,79%{opacity:1}80%,84%{opacity:.08}85.5%,100%{opacity:1}}
 @keyframes hlDim{0%,70%{filter:none}71%,73%{filter:brightness(.68) saturate(.6)}74.5%,79%{filter:none}80%,84%{filter:brightness(.68) saturate(.6)}85.5%,100%{filter:none}}
-@media(prefers-reduced-motion:reduce){.hl-lamp,.hl-shade,.hl-glow{animation:none}}
+/* лампа качается и при «Уменьшении движения»: так просил владелец, движение маленькое */
 
 /* шапка с логотипом на главной: желтоватая и полупрозрачная */
 .bar.hbar{margin:0 -20px;padding:6px 20px 6px;background:rgba(255,224,130,.38);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4)}
@@ -578,7 +582,7 @@ input[type=text],input[type=tel],input[type=password],input[type=number],input[t
 function end(){if(done)return;done=true;d.classList.add('out');setTimeout(function(){d.remove()},650)}
 if(window.__nosplash){d.remove();return}
 document.getElementById('splx').addEventListener('click',end);d.addEventListener('click',end);
-function go(){d.classList.add('play');setTimeout(end,matchMedia('(prefers-reduced-motion: reduce)').matches?1200:3700)}
+function go(){d.classList.add('play');setTimeout(end,matchMedia('(prefers-reduced-motion: reduce)').matches?2600:3700)}
 try{Promise.race([document.fonts.load('800 100px Manrope','UıGo'),new Promise(function(r){setTimeout(r,700)})]).then(go,go)}catch(e){go()}
 setTimeout(end,6000)})();</script>
 
