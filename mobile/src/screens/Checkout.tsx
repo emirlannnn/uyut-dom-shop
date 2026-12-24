@@ -1,7 +1,7 @@
 // Корзина, оформление заказа, адреса и промокод
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { ACC, INK, OK, RED, useTheme } from '../theme';
+import { INK, OK, RED, useTheme } from '../theme';
 import { colorsOf, colTx, DISTR, PAY, SHIP, STREETS, stFind } from '../data';
 import { useShop } from '../store';
 import { fmtPh } from '../util';
@@ -52,7 +52,7 @@ export function Cart({ navigation }: any) {
           </View>
           {!!col && <ColorName n={col} />}
           <T mute size={14}>{s.money(u)} за шт{opt ? <T b size={14} color={OK}>, опт</T> : null}</T>
-          {!opt && !!p.whole && left > 0 && left <= 5 && <View style={{ alignSelf: 'flex-start', backgroundColor: ACC, borderRadius: 7, paddingHorizontal: 9, paddingVertical: 3, marginTop: 7 }}><T m size={13} color={INK}>Ещё {left} шт, цена {s.money(Math.min(p.whole, s.retail(p)))}</T></View>}
+          {!opt && !!p.whole && left > 0 && left <= 5 && <View style={{ alignSelf: 'flex-start', backgroundColor: t.tile, borderRadius: 12, paddingHorizontal: 11, paddingVertical: 3, marginTop: 7 }}><T m size={13} color={INK}>Ещё {left} шт, цена {s.money(Math.min(p.whole, s.retail(p)))}</T></View>}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, flexWrap: 'wrap', gap: 8 }}>
             <T xb size={19}>{s.money(u * q)}</T>
             <Qty small value={q} onChange={n => (n <= 0 ? s.removeFromCart(k) : s.setCart(k, n))} />
@@ -125,7 +125,7 @@ export function CheckoutScreen({ navigation }: any) {
       <Sheet visible={!!done} onClose={finish}>
         <View style={{ alignItems: 'center', gap: 10, padding: 10 }}>
           <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: OK, alignItems: 'center', justifyContent: 'center' }}><Icon n="ok" size={38} sw={2.6} color="#fff" /></View>
-          <T xb size={24} style={{ textAlign: 'center' }}>Заказ №{done} оформлен</T>
+          <T h size={25} style={{ textAlign: 'center' }}>Заказ №{done} оформлен</T>
           <T mute style={{ textAlign: 'center' }}>Мы свяжемся с вами по номеру {s.session ? fmtPh(s.session.phone) : ''}.</T>
         </View>
         <Btn title="Понятно" onPress={finish} />
@@ -151,7 +151,7 @@ export function AddrScreen({ navigation, route }: any) {
           right={<IconBtn n="trash" label="Удалить адрес" onPress={() => s.delAddr(x.id)} />} />
       ))}</OptCard>}
       {s.addrs.length > 0 && !add ? <Btn kind="ghost" icon="plus" title="Добавить адрес" style={{ marginTop: 14 }} onPress={() => setAdd(true)} /> : <View style={{ gap: 14, marginTop: 12 }}>
-        {s.addrs.length > 0 && <T xb size={19}>Новый адрес</T>}
+        {s.addrs.length > 0 && <T h size={20}>Новый адрес</T>}
         <T mute size={14}>Доставляем по Бишкеку. Начните вводить улицу или микрорайон и выберите из списка.</T>
         <View>
           <Field label="Улица или микрорайон" placeholder="Например, Киевская или Джал" value={st} onChangeText={x => { setSt(x); setSure(false); }} autoCorrect={false} autoCapitalize="words" />

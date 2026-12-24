@@ -8,7 +8,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts, Manrope_800ExtraBold } from '@expo-google-fonts/manrope';
 import { GolosText_400Regular, GolosText_500Medium, GolosText_600SemiBold } from '@expo-google-fonts/golos-text';
-import { MontserratAlternates_700Bold } from '@expo-google-fonts/montserrat-alternates';
+import { Prata_400Regular } from '@expo-google-fonts/prata';
 import { JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
 import { ShopProvider, useShop } from './src/store';
 import { ACC, F, INK, RED, useTheme } from './src/theme';
@@ -42,7 +42,7 @@ function Tabs({ navigation }: any) {
     navigation.navigate('Tabs', { screen: role === 'owner' ? 'Adm' : role === 'user' && toCart ? 'Cart' : 'Home' });
   }, [role]);
   const icon = (n: string) => ({ color, focused }: { color: string; focused: boolean }) => (
-    <Icon n={n} size={24} color={focused ? INK : color} hl={focused ? ACC : undefined} sw={1.9} />
+    <Icon n={n} size={24} color={focused ? INK : color} hl={focused ? ACC : undefined} sw={1.6} />
   );
   const badge = { backgroundColor: RED, color: '#fff', fontFamily: F.b, fontSize: 12 };
   return (
@@ -50,7 +50,8 @@ function Tabs({ navigation }: any) {
       headerShown: false,
       tabBarActiveTintColor: t.ink, tabBarInactiveTintColor: t.mute,
       tabBarStyle: { backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: t.line, elevation: 0, shadowOpacity: 0, minHeight: 62 },
-      tabBarLabelStyle: { fontFamily: F.m, fontSize: width < 350 ? 10.5 : 12, marginHorizontal: -4 },
+      tabBarLabelStyle: { fontFamily: F.m, fontSize: width < 350 ? 10 : 12, marginHorizontal: -6 },
+      tabBarItemStyle: { paddingHorizontal: 0 },
       tabBarBadgeStyle: badge,
     }}>
       {s.owner ? <>
@@ -91,7 +92,7 @@ function Root() {
 }
 
 export default function App() {
-  const [fonts] = useFonts({ GolosText_400Regular, GolosText_500Medium, GolosText_600SemiBold, MontserratAlternates_700Bold, Manrope_800ExtraBold, JetBrainsMono_700Bold });
+  const [fonts] = useFonts({ GolosText_400Regular, GolosText_500Medium, GolosText_600SemiBold, Prata_400Regular, Manrope_800ExtraBold, JetBrainsMono_700Bold });
   const [intro, setIntro] = useState(true);
   // Витрину монтируем чуть позже, когда заставка уже пошла: в Expo Go первая отрисовка тяжёлая,
   // и анимация заставки не успевала стартовать — было видно только конец.

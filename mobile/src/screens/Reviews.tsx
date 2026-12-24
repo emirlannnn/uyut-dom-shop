@@ -1,7 +1,7 @@
 // Отзывы (оценка 1–5 звёзд) и история покупок — как на сайте
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { ACC, INK, useTheme } from '../theme';
+import { SOFT, ACC, INK, useTheme } from '../theme';
 import { cardKey, colorsOf, plural, type Product, type Review } from '../data';
 import { useShop } from '../store';
 import { Btn, card, Empty, Field, Icon, Lbl, Pill, ProductImage, Screen, Bar, Sheet, T } from '../components/ui';
@@ -69,7 +69,7 @@ function ReviewItem({ r, mine }: { r: Review; mine: boolean }) {
   return (
     <View style={{ gap: 6, paddingVertical: 14, borderBottomWidth: 1, borderColor: t.line }}>
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-        <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: ACC, alignItems: 'center', justifyContent: 'center' }}><T xb size={18}>{(r.name || '?')[0]}</T></View>
+        <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: SOFT, alignItems: 'center', justifyContent: 'center' }}><T h size={18}>{(r.name || '?')[0]}</T></View>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><T b>{r.name || 'Покупатель'}</T>{mine && <Pill>ваш отзыв</Pill>}</View>
           <T mute size={14}>{new Date(r.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })} · покупка в UiGo</T>
@@ -98,7 +98,7 @@ export function ReviewsBlock({ p }: { p: Product }) {
       {x.n ? (
         <View style={[card(t), { flexDirection: 'row', gap: 18, alignItems: 'center', padding: 16, marginBottom: 12 }]}>
           <View style={{ alignItems: 'center', gap: 4 }}>
-            <T xb size={40} style={{ lineHeight: 46 }}>{x.r.toFixed(1)}</T><Stars v={x.r} /><T mute size={12}>{x.n} {plural(x.n, 'оценка', 'оценки', 'оценок')}</T>
+            <T h size={40}>{x.r.toFixed(1)}</T><Stars v={x.r} /><T mute size={12}>{x.n} {plural(x.n, 'оценка', 'оценки', 'оценок')}</T>
           </View>
           <View style={{ flex: 1, gap: 4 }}>
             {[5, 4, 3, 2, 1].map(i => (

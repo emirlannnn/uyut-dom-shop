@@ -2,17 +2,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ReviewsBlock, Stars } from './Reviews';
 import { plural } from '../data';
-import { Image, Linking, NativeScrollEvent, NativeSyntheticEvent, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Image, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { HomeLogo } from '../components/HomeLogo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACC, F, INK, OK, RED, useTheme } from '../theme';
 import { CATS, catOf, colorsOf, keyOf, SHIP, STAT } from '../data';
 import { countF, EMPTY_F, hit, useShop, type Filters } from '../store';
+import { DealCard, DealsRow, useDeals } from '../components/Deals';
 import { Grid } from '../components/ProductCard';
 import { ReelButton, ReelsRow } from './Reels';
 import {
-  Bar, Btn, Chip, Chips, Empty, Foot, Glyph, Icon, IconBtn, imgSource, Lbl, OptCard, OptLine, Pill, Photo, PriceTag, ProductImage, Qty, Screen, Sec, Sheet, T, Field,
+  Bar, Btn, Chip, Chips, Empty, Foot, Glyph, Icon, IconBtn, imgSource, Lbl, OptCard, OptLine, Pill, Photo, ProductImage, Qty, Screen, Sec, Sheet, T, Field,
 } from '../components/ui';
 import { Gallery } from '../components/Gallery';
 import { ColorChips } from '../components/Colors';
@@ -30,11 +31,11 @@ export function Home({ navigation }: any) {
   const t = useTheme();
   const ins = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const [slide, setSlide] = useState(0);
-  const sale = s.products.filter(p => p.disc > 0 && p.stock > 0).sort((a, b) => b.disc - a.disc).slice(0, 4);
+  const deals = useDeals();
   const neu = s.products.filter(s.isNew).sort((a, b) => b.created - a.created);
   const pop = [...s.products].sort((a, b) => s.sold(b.id) - s.sold(a.id) || +(b.stock > 0) - +(a.stock > 0));
-  const banW = sale.length > 1 ? (width - 40) * 0.91 : width - 40;
+  // пока товаров мало, «Новинки» и «Популярное» показали бы одно и то же
+  const few = s.products.length <= 4;
   const catW = (width - 40 - 30) / 4;
   const open = (kind: string) => {
     const f: Filters = { ...EMPTY_F, cats: [], sale: kind === 'sale', neu: kind === 'neu' };
@@ -58,51 +59,26 @@ export function Home({ navigation }: any) {
           </View>
         </View>
         <View style={{ paddingHorizontal: 20 }}>
-          <Pressable onPress={() => navigation.navigate('Search')} accessibilityRole="search" style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderWidth: 2, borderColor: INK, borderRadius: 14, height: 54, paddingHorizontal: 14 }}>
+          <Pressable onPress={() => navigation.navigate('Search')} accessibilityRole="search" style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: t.line, borderRadius: 27, height: 54, paddingHorizontal: 18 }}>
             <Icon n="search" /><T mute size={16} style={{ flex: 1 }}>Найти товар</T>
           </Pressable>
-          {ao && <Pressable onPress={() => navigation.navigate('MyOrders')} accessibilityRole="button" style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: INK, borderRadius: 14 }}>
-            <Icon n="truck" color={ACC} />
-            <View style={{ flex: 1 }}><T m size={16} color="#fff">Заказ №{ao.num}</T><T size={14} color="#E8DCD2">{ao.status === 'new' ? 'Принят' : STAT[ao.status]}</T></View>
-            <Icon n="chev" color="#fff" size={20} />
+          {ao && <Pressable onPress={() => navigation.navigate('MyOrders')} accessibilityRole="button" style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 62, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: t.line, borderRadius: 18 }}>
+            <Icon n="truck" />
+            <View style={{ flex: 1 }}><T m size={16}>Заказ №{ao.num}</T><T mute size={14}>{ao.status === 'new' ? 'Принят' : STAT[ao.status]}</T></View>
+            <Icon n="chev" size={20} />
           </Pressable>}
           {!s.products.length && !!s.loadErr && <Empty icon="box" title="Не удалось загрузить товары"
             text={s.loadErr === 'slow' ? 'Нет ответа от базы. Проверьте интернет на телефоне и перезапустите приложение.' : 'Ошибка базы: ' + s.loadErr} />}
-          {sale.length > 0 && <>
-            <Sec title="Скидки" more="Все" onMore={() => open('sale')} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={banW + 12} decelerationRate="fast" style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}
-              onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => setSlide(Math.round(e.nativeEvent.contentOffset.x / (banW + 12)))} scrollEventThrottle={32}>
-              {sale.map(p => {
-                const src = imgSource(p);
-                return (
-                  <Pressable key={p.id} onPress={() => navigation.navigate('Product', { id: p.id })} style={{ width: banW, minHeight: 186, backgroundColor: ACC, borderRadius: 20, flexDirection: 'row', overflow: 'hidden' }}>
-                    <View style={{ flex: 1, paddingTop: 14, paddingBottom: 16, paddingLeft: 16, paddingRight: 8 }}>
-                      <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: t.bg, marginBottom: 6 }} />
-                      <T xb size={width < 350 ? 32 : 42} numberOfLines={1} adjustsFontSizeToFit style={{ lineHeight: 48, letterSpacing: -2 }}>−{p.disc}%</T>
-                      <T m size={14} numberOfLines={2} style={{ marginTop: 4, lineHeight: 18 }}>{p.name}</T>
-                      <T xb size={19} numberOfLines={1} adjustsFontSizeToFit style={{ marginTop: 'auto', paddingTop: 8 }}>{s.money(s.retail(p))}</T>
-                      <T size={14} style={{ textDecorationLine: 'line-through' }}>{s.money(p.price)}</T>
-                    </View>
-                    <View style={{ width: '50%', backgroundColor: src ? undefined : t.tile, alignItems: 'center', justifyContent: 'center' }}>
-                      {src ? <Photo cover uri={src.uri} /> : <Glyph cat={p.cat} size={104} />}
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10 }}>
-              {sale.map((_, i) => <View key={i} style={{ width: i === slide ? 22 : 7, height: 7, borderRadius: 4, backgroundColor: i === slide ? INK : 'rgba(154,134,114,.5)' }} />)}
-            </View>
-          </>}
+          {deals.length > 0 && <><Sec title="Акции" more="Все" onMore={() => open('sale')} /><DealsRow deals={deals} /></>}
           <Sec title="Категории" />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 14 }}>
             {CATS.slice(0, 8).map(c => {
               return (
                 <Pressable key={c.id} onPress={() => open('cat:' + c.id)} style={{ width: catW, alignItems: 'center', gap: 6 }} accessibilityLabel={c.n}>
-                  <View style={{ width: catW, height: catW, borderRadius: 20, backgroundColor: t.tile, alignItems: 'center', justifyContent: 'center' }}>
-                    <Glyph cat={c.id} size={catW * 0.7} />
+                  <View style={{ width: catW, height: catW, borderRadius: catW / 2, backgroundColor: t.tile, alignItems: 'center', justifyContent: 'center' }}>
+                    <Glyph cat={c.id} size={catW * 0.58} />
                   </View>
-                  <T m size={width < 350 ? 11.5 : 13} style={{ textAlign: 'center', marginHorizontal: -6 }} numberOfLines={1}>{c.n}</T>
+                  <T m size={width < 350 ? 11 : 13} style={{ textAlign: 'center', width: catW + 10, marginHorizontal: -5 }} numberOfLines={1} adjustsFontSizeToFit>{c.n}</T>
                 </Pressable>
               );
             })}
@@ -113,14 +89,14 @@ export function Home({ navigation }: any) {
               {colls.map(({ title, sub, cat, src }) => (
                 <Pressable key={cat} onPress={() => open('cat:' + cat)} style={{ width: (width - 40) * 0.5 }}>
                   <View style={{ aspectRatio: 1, borderRadius: 20, overflow: 'hidden' }}><Photo uri={src.uri} /></View>
-                  <View style={{ paddingTop: 10 }}><T xb size={17}>{title}</T><T mute size={13}>{sub}</T></View>
+                  <View style={{ paddingTop: 10 }}><T h size={18}>{title}</T><T mute size={13}>{sub}</T></View>
                 </Pressable>
               ))}
             </ScrollView>
           </>}
           <ReelsRow />
-          {neu.length > 0 && <><Sec title="Новинки" more="Все" onMore={() => open('neu')} /><Grid items={neu.slice(0, 4)} /></>}
-          {pop.length > 0 ? <><Sec title="Популярное" more="Все" onMore={() => open('all')} /><Grid items={pop.slice(0, 6)} /></>
+          {neu.length > 0 && !few && <><Sec title="Новинки" more="Все" onMore={() => open('neu')} /><Grid items={neu.slice(0, 4)} /></>}
+          {pop.length > 0 ? <><Sec title={few ? 'Товары' : 'Популярное'} more="Все" onMore={() => open('all')} /><Grid items={pop.slice(0, 6)} /></>
             : !s.loaded ? !s.loadErr && <Skeleton />
             : !s.loadErr && <Empty icon="box" title="Товаров пока нет" text={s.owner ? 'Добавьте первый товар, и он сразу появится на витрине.' : 'Скоро выложим первые. Спросить о наличии можно в WhatsApp.'}>
                 {!s.owner && !!s.waNum() && <Btn kind="ghost" icon="wa" title="Написать" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по магазину ' + (s.settings.name || 'UiGo')))} />}
@@ -140,16 +116,16 @@ export function FilterSheet({ visible, onClose, value, onChange }: { visible: bo
   const tog = (k: 'sale' | 'neu' | 'stock') => setF({ ...f, [k]: !f[k] });
   return (
     <Sheet visible={visible} onClose={onClose} title="Сортировка и фильтры">
-      <T xb size={19}>Категории</T>
+      <T h size={20}>Категории</T>
       <Chips wrap>{CATS.map(c => <Chip key={c.id} title={c.n} on={f.cats.includes(c.id)} onPress={() => setF({ ...f, cats: f.cats.includes(c.id) ? f.cats.filter(x => x !== c.id) : [...f.cats, c.id] })} />)}</Chips>
-      <T xb size={19}>Цена</T>
+      <T h size={20}>Цена</T>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Field label="от" value={f.min} onChangeText={v => setF({ ...f, min: v.replace(/\D/g, '') })} keyboardType="number-pad" style={{ flex: 1 }} />
         <Field label="до" value={f.max} onChangeText={v => setF({ ...f, max: v.replace(/\D/g, '') })} keyboardType="number-pad" style={{ flex: 1 }} />
       </View>
-      <T xb size={19}>Сортировка</T>
+      <T h size={20}>Сортировка</T>
       <Chips wrap>{SORTS.map(([k, l]) => <Chip key={k} title={l} on={f.sort === k} onPress={() => setF({ ...f, sort: k })} />)}</Chips>
-      <T xb size={19}>Показать</T>
+      <T h size={20}>Показать</T>
       <Chips wrap>{([['sale', 'Акции'], ['neu', 'Новинки'], ['stock', 'В наличии']] as const).map(([k, l]) => <Chip key={k} title={l} on={f[k]} onPress={() => tog(k)} />)}</Chips>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Btn kind="ghost" title="Сбросить" style={{ flex: 1 }} onPress={() => { onChange(EMPTY_F); onClose(); }} />
@@ -162,7 +138,10 @@ export function FilterSheet({ visible, onClose, value, onChange }: { visible: bo
 export function List({ navigation }: any) {
   const s = useShop();
   const [fo, setFo] = useState(false), [so, setSo] = useState(false);
-  const f = s.f, a = s.filtered('');
+  const t = useTheme(), { width } = useWindowDimensions();
+  const f = s.f, a = s.filtered(''), all = useDeals(), deals = f.sale && !f.cats.length ? all : [];
+  // скидок на товары нет: на странице остаются сами акции, без «Ничего не подошло»
+  const only = deals.length > 0 && !a.length && s.fCount === 1;
   const title = f.sale && !f.cats.length ? 'Акции' : f.neu && !f.cats.length ? 'Новинки' : f.cats.length === 1 ? catOf(f.cats[0]).n : 'Все товары';
   return (
     <Screen>
@@ -171,6 +150,8 @@ export function List({ navigation }: any) {
         <Chip title="Все" on={!f.cats.length} onPress={() => s.setF({ ...f, cats: [] })} />
         {CATS.map(c => <Chip key={c.id} title={c.n} on={f.cats.includes(c.id)} onPress={() => s.setF({ ...f, cats: [c.id] })} />)}
       </Chips>
+      {deals.length > 0 && <View style={{ gap: 12, marginBottom: 22 }}>{deals.map(d => <DealCard key={d.id} d={d} width={width - 40} />)}</View>}
+      {only ? s.owner && <View style={{ backgroundColor: t.tile, borderRadius: 18, padding: 16 }}><T style={{ lineHeight: 21 }}>Чтобы здесь появились товары со скидкой, откройте товар в панели и заполните поле «Скидка, %».</T></View> : <>
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 44, marginTop: -8, marginBottom: 6 }}>
         <T mute size={14}>{a.length} {plural(a.length, 'товар', 'товара', 'товаров')}</T>
         {s.fCount > 0 && <Pressable onPress={() => setFo(true)} hitSlop={8}><Pill>Фильтры: {s.fCount}</Pill></Pressable>}
@@ -179,6 +160,7 @@ export function List({ navigation }: any) {
       {a.length ? <Grid items={a} /> : !s.loaded ? <Skeleton /> : s.fCount
         ? <Empty icon="search" title="Ничего не подошло" text="Попробуйте убрать часть фильтров."><Btn kind="ghost" title="Сбросить фильтры" style={{ alignSelf: 'stretch' }} onPress={() => s.setF(EMPTY_F)} /></Empty>
         : <Empty icon="box" title="Здесь пока пусто" text="В этом разделе ещё нет товаров." />}
+      </>}
       <FilterSheet visible={fo} onClose={() => setFo(false)} value={f} onChange={s.setF} />
       <Sheet visible={so} onClose={() => setSo(false)} title="Показать сначала">
         <OptCard>{SORTS.map(([k], i) => <OptLine key={k} title={SORT_N[k][0].toUpperCase() + SORT_N[k].slice(1)} radio={f.sort === k} last={i === SORTS.length - 1} onPress={() => { s.setF({ ...f, sort: k }); setSo(false); }} />)}</OptCard>
@@ -202,7 +184,7 @@ export function Search({ navigation }: any) {
     <Screen>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingTop: 6 }}>
         <IconBtn n="back" label="Назад" onPress={() => navigation.goBack()} />
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderWidth: 2, borderColor: INK, borderRadius: 14, height: 54, paddingHorizontal: 14 }}>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: t.line, borderRadius: 27, height: 54, paddingHorizontal: 18 }}>
           <Icon n="search" />
           <TextInput autoFocus value={q} onChangeText={change} onSubmitEditing={() => s.addRecent(q)} placeholder="Найти товар" placeholderTextColor={t.mute} returnKeyType="search" accessibilityLabel="Поиск"
             style={{ flex: 1, fontSize: 16, color: t.ink, fontFamily: F.r, height: '100%' }} />
@@ -251,7 +233,7 @@ export function ProductScreen({ route, navigation }: any) {
       <ScrollView contentContainerStyle={{ paddingBottom: 130 }}>
         <Gallery p={p} color={color} />
         <View style={{ paddingHorizontal: 20 }}>
-          <T xb size={27} style={{ lineHeight: 33, marginTop: 20, marginBottom: 10 }}>{p.name}</T>
+          <T h size={27} style={{ lineHeight: 34, marginTop: 20, marginBottom: 10 }}>{p.name}</T>
           {(() => { const x = s.rstat(p.id); return x.n ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 }}><Stars v={x.r} size={18} /><T b>{x.r.toFixed(1)}</T><T mute>{x.n} {plural(x.n, 'отзыв', 'отзыва', 'отзывов')}</T></View> : null; })()}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4, alignItems: 'center' }}>
             {p.stock > 0 ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon n="ok" size={18} sw={2.4} color={OK} /><T m color={OK}>В наличии {p.stock} шт</T></View> : <T m color={RED}>Нет в наличии</T>}
@@ -260,12 +242,12 @@ export function ProductScreen({ route, navigation }: any) {
             {!!sold && <T mute>Продано {sold}</T>}
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6, marginTop: 20 }}>
-            {p.disc ? <><PriceTag size={34}>{s.money(r)}</PriceTag><View><T mute size={17} style={{ textDecorationLine: 'line-through' }}>{s.money(p.price)}</T><T b size={16} color={RED}>−{p.disc}%</T></View></> : <T xb size={34}>{s.money(r)}</T>}
+            {p.disc ? <><T xb size={31} color={RED}>{s.money(r)}</T><View><T mute size={17} style={{ textDecorationLine: 'line-through' }}>{s.money(p.price)}</T><T b size={16} color={RED}>−{p.disc}%</T></View></> : <T xb size={31}>{s.money(r)}</T>}
           </View>
           {/* две цены рядом, подсвечена та, что действует для выбранного количества */}
-          {!!w && <View style={{ flexDirection: 'row', marginTop: 14, borderWidth: 1.5, borderColor: t.line, borderRadius: 14, backgroundColor: t.card, overflow: 'hidden' }}>
+          {!!w && <View style={{ flexDirection: 'row', marginTop: 14, borderWidth: 1, borderColor: t.line, borderRadius: 18, backgroundColor: t.card, overflow: 'hidden' }}>
             {([[`1–${s.settings.th - 1} шт`, r, left > 0], [`от ${s.settings.th} шт`, w, left <= 0]] as const).map(([l, v, on], i) => (
-              <View key={l} style={{ flex: 1, paddingHorizontal: 14, paddingVertical: 11, backgroundColor: on ? t.tile : undefined, borderLeftWidth: i ? 1.5 : 0, borderColor: t.line }}><T mute={!on} size={14}>{l}</T><T xb size={18}>{s.money(v)}</T></View>
+              <View key={l} style={{ flex: 1, paddingHorizontal: 14, paddingVertical: 11, backgroundColor: on ? t.tile : undefined, borderLeftWidth: i ? 1 : 0, borderColor: t.line }}><T mute={!on} size={14}>{l}</T><T xb size={18}>{s.money(v)}</T></View>
             ))}
           </View>}
           {cs.length > 0 && <>

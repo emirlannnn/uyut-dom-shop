@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { ACC, F, OK, RED, WARN, useTheme } from '../theme';
+import { SOFT, F, OK, RED, WARN, useTheme } from '../theme';
 import { CATS, COLORS, MAX_COL, STAT, colorsOf, initials, plural, MAX_PICB, MAX_PICS, type Order, type Pic, type Product, type Settings, type Status, type Supplier, WA_DEF } from '../data';
 import { useShop } from '../store';
 import { daysAgo, fmtPh, normPh, okQty } from '../util';
@@ -40,7 +40,7 @@ export function Admin({ navigation, route }: any) {
         {colorsOf(p).length > 0 && <T mute size={12}>Цвета: {colorsOf(p).join(', ')}</T>}
         <CostLine p={p} />
       </View>
-      <Pressable onPress={() => setEdit(p)} style={{ alignSelf: 'flex-start', borderWidth: 1.5, borderColor: t.edge, backgroundColor: t.card, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' }}><T m size={14}>Изменить</T></Pressable>
+      <Pressable onPress={() => setEdit(p)} style={{ alignSelf: 'flex-start', borderWidth: 1, borderColor: t.rim, backgroundColor: t.card, borderRadius: 22, paddingHorizontal: 15, minHeight: 44, justifyContent: 'center' }}><T m size={14}>Изменить</T></Pressable>
     </View>
   );
 
@@ -49,7 +49,7 @@ export function Admin({ navigation, route }: any) {
     const list = s.products.filter(p => !aq || p.name.toLowerCase().includes(aq.toLowerCase())).sort((a, b) => a.stock - b.stock);
     body = <>
       <Btn icon="plus" title="Добавить товар" onPress={() => setEdit('new')} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.card, borderWidth: 2, borderColor: t.ink, borderRadius: 14, height: 54, paddingHorizontal: 14, marginTop: 14, marginBottom: 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.card, borderWidth: 1, borderColor: t.line, borderRadius: 27, height: 54, paddingHorizontal: 14, marginTop: 14, marginBottom: 4 }}>
         <Icon n="search" color={t.mute} />
         <TextInput value={aq} onChangeText={setAq} placeholder="Найти товар" placeholderTextColor={t.mute} style={{ flex: 1, fontSize: 16, color: t.ink, fontFamily: F.r, height: '100%' }} />
       </View>
@@ -342,7 +342,7 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
         const cost = +c.cost, disc = Math.min(90, +d.disc || 0), rp = Math.round(+d.price * (1 - disc / 100)), w = +d.whole > 0 ? Math.min(+d.whole, rp) : 0;
         const box = (title: string, v: number) => <CalcBox style={{ flex: 1 }} title={title} rows={[['Цена', s.money(v)], ['Себестоимость', s.money(cost)]]} total={v - cost} after={['Наценка', r1(markup(v, cost)).toLocaleString('ru-RU') + '%']} />;
         return <>
-          <T xb size={19}>Прибыль с 1 шт</T>
+          <T h size={20}>Прибыль с 1 шт</T>
           <View style={{ flexDirection: 'row', gap: 12 }}>{+d.price > 0 && box('Розница' + (disc ? ` (−${disc}%)` : ''), rp)}{!!w && box('Опт', w)}</View>
           {((+d.price > 0 && rp < cost) || (!!w && w < cost)) && <T size={13} color={RED}>Цена ниже себестоимости: вы продаёте в убыток.</T>}
         </>;
@@ -445,7 +445,7 @@ function Suppliers({ onEditProduct }: { onEditProduct: (p: Product) => void }) {
                 <T mute size={13}>{[x.person, x.phone && fmtPh(normPh(x.phone))].filter(Boolean).join(' · ') || 'Контакты не указаны'}</T>
                 <T mute size={12}>{n ? n + ' ' + plural(n, 'товар', 'товара', 'товаров') : 'Товары не привязаны'}</T>
               </View>
-              <View style={{ alignSelf: 'flex-start', borderWidth: 1.5, borderColor: t.edge, backgroundColor: t.card, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' }}><T m size={14}>Открыть</T></View>
+              <View style={{ alignSelf: 'flex-start', borderWidth: 1, borderColor: t.rim, backgroundColor: t.card, borderRadius: 22, paddingHorizontal: 15, minHeight: 44, justifyContent: 'center' }}><T m size={14}>Открыть</T></View>
             </Pressable>
           );
         })}
@@ -458,7 +458,7 @@ function Suppliers({ onEditProduct }: { onEditProduct: (p: Product) => void }) {
   );
 }
 function Av({ name }: { name: string }) {
-  return <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: ACC, alignItems: 'center', justifyContent: 'center' }}><T xb size={17}>{initials(name)}</T></View>;
+  return <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: SOFT, alignItems: 'center', justifyContent: 'center' }}><T h size={17}>{initials(name)}</T></View>;
 }
 function SupInfo({ x, onEdit, onEditProduct, onClose }: { x: Supplier; onEdit: () => void; onEditProduct: (p: Product) => void; onClose: () => void }) {
   const s = useShop();
@@ -478,12 +478,12 @@ function SupInfo({ x, onEdit, onEditProduct, onClose }: { x: Supplier; onEdit: (
         <Btn kind="ghost" icon="phone" title="Позвонить" style={{ flex: 1 }} onPress={() => Linking.openURL('tel:+' + d)} />
         <Btn kind="ghost" icon="wa" title="WhatsApp" style={{ flex: 1 }} onPress={() => Linking.openURL('https://wa.me/' + d)} />
       </View>}
-      <T xb size={19}>Товары от поставщика ({ps.length})</T>
+      <T h size={20}>Товары от поставщика ({ps.length})</T>
       {ps.length ? ps.map(p => (
         <View key={p.id} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderColor: t.line }}>
           <View style={{ width: 52 }}><ProductImage p={p} radius={12} /></View>
           <View style={{ flex: 1 }}><T b size={14}>{p.name}</T><T m size={14} color={p.stock === 0 ? RED : p.stock < 10 ? WARN : t.ink}>Остаток: {p.stock} шт</T></View>
-          <Pressable onPress={() => onEditProduct(p)} style={{ alignSelf: 'flex-start', borderWidth: 1.5, borderColor: t.edge, backgroundColor: t.card, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' }}><T m size={14}>Изменить</T></Pressable>
+          <Pressable onPress={() => onEditProduct(p)} style={{ alignSelf: 'flex-start', borderWidth: 1, borderColor: t.rim, backgroundColor: t.card, borderRadius: 22, paddingHorizontal: 15, minHeight: 44, justifyContent: 'center' }}><T m size={14}>Изменить</T></Pressable>
         </View>
       )) : <T mute size={14}>Пока ни один товар не привязан. Нажмите «Изменить», чтобы выбрать товары.</T>}
       <Btn icon="edit" title="Изменить" onPress={onEdit} />
@@ -512,7 +512,7 @@ function SupForm({ x, onClose }: { x: Supplier | 'new' | null; onClose: () => vo
       <Field label="Телефон" value={d.phone} onChangeText={v => setD({ ...d, phone: v })} keyboardType="phone-pad" placeholder="0700 123 456" />
       <Field label="Адрес" value={d.addr} onChangeText={v => setD({ ...d, addr: v })} placeholder="Город, рынок, склад" />
       <Field label="Заметки" multiline value={d.note} onChangeText={v => setD({ ...d, note: v })} placeholder="Условия, сроки, оплата" />
-      <T xb size={19}>Какие товары берём у него</T>
+      <T h size={20}>Какие товары берём у него</T>
       <ScrollView nestedScrollEnabled style={{ maxHeight: 260, borderWidth: 1, borderColor: t.line, borderRadius: 12 }} contentContainerStyle={{ paddingHorizontal: 12 }}>
         {prods.length ? prods.map(p => {
           const o = s.supOf(p.id), on = pids.includes(p.id);
