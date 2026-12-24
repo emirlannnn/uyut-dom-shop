@@ -69,4 +69,4 @@ export const DEMO_NAMES = new Set<string>(['Сковорода с антипри
 export const isDemo = (p: { name: string; img?: string }) => DEMO_NAMES.has(p.name) && !p.img;
 
 // WhatsApp поддержки (номер меняется в Панели → Настройки)
-export const WA_DEF = '+996880880882';
+export const WA_DEF = '+996509522100';
