@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, Animated, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text,
-  TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
+  TextInput, useWindowDimensions, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { ACC, F, NAVY, PHBG, RED, useTheme } from '../theme';
+import { ACC, F, INK, OK, PHBG, RED, useTheme } from '../theme';
 import { type Product } from '../data';
 import { usePics, useShop } from '../store';
 
@@ -36,38 +36,40 @@ const I: Record<string, string> = {
 };
 export const WA_GREEN = '#25D366';
 const WA_PATH = 'M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z';
-export function Icon({ n, size = 22, color, fill = 'none', sw = 1.8 }: { n: string; size?: number; color?: string; fill?: string; sw?: number }) {
+// hl — заливка первой фигуры: так отмечена открытая вкладка внизу
+export function Icon({ n, size = 22, color, fill = 'none', sw = 1.9, hl }: { n: string; size?: number; color?: string; fill?: string; sw?: number; hl?: string }) {
   const t = useTheme();
   const c = color || t.ink;
   // настоящий логотип WhatsApp (форма из Simple Icons), зелёный, если цвет не задан явно
   const xml = n === 'wa'
     ? `<svg viewBox="0 0 24 24"><path fill="${color || WA_GREEN}" d="${WA_PATH}"/></svg>`
-    : `<svg viewBox="0 0 24 24" fill="${fill}" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
+    : `<svg viewBox="0 0 24 24" fill="${fill}" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${hl ? I[n].replace(/^<(\w+)/, `<$1 fill="${hl}"`) : I[n]}</svg>`;
   return <SvgXml xml={xml} width={size} height={size} />;
 }
 
-// ---- значки категорий (когда у товара нет фото)
+// ---- рисунки категорий: на главной и вместо фото, если его нет
 const G: Record<string, string> = {
-  kitchen: '<path d="M10 26h44v6a14 14 0 0 1-14 14H24a14 14 0 0 1-14-14z" fill="#e2572f"/><rect x="6" y="22" width="52" height="5" rx="2.5" fill="#152033"/><rect x="28" y="14" width="8" height="8" rx="3" fill="#152033"/><path d="M54 30h8" stroke="#152033" stroke-width="4" stroke-linecap="round"/>',
-  textile: '<rect x="8" y="14" width="48" height="12" rx="4" fill="#3d5ccc"/><rect x="8" y="28" width="48" height="12" rx="4" fill="#ff8a65"/><rect x="8" y="42" width="48" height="12" rx="4" fill="#3d5ccc"/>',
-  storage: '<path d="M8 22l24-10 24 10v28L32 60 8 50z" fill="#c99a5b"/><path d="M8 22l24 10 24-10M32 32v28" stroke="#8a6230" stroke-width="3" fill="none"/><rect x="26" y="38" width="12" height="6" rx="2" fill="#fff"/>',
-  clean: '<rect x="18" y="26" width="26" height="32" rx="6" fill="#18a5b5"/><path d="M24 14h14l6 8H24z" fill="#152033"/><rect x="26" y="20" width="10" height="7" fill="#152033"/><rect x="23" y="36" width="16" height="10" rx="2" fill="#fff"/>',
-  decor: '<path d="M24 12h16v8c8 6 10 14 8 24-2 10-8 14-16 14s-14-4-16-14c-2-10 0-18 8-24z" fill="#c2489a"/><path d="M20 36h24" stroke="#fff" stroke-width="3"/>',
-  light: '<path d="M18 8h28l8 24H10z" fill="#f2b705"/><rect x="30" y="32" width="4" height="20" fill="#152033"/><rect x="18" y="52" width="28" height="6" rx="3" fill="#152033"/>',
-  beauty: '<rect x="14" y="30" width="16" height="28" rx="3" fill="#152033"/><path d="M16 30V18l12-6v18z" fill="#c2185b"/><rect x="36" y="38" width="20" height="20" rx="4" fill="#f8bbd0"/><rect x="34" y="32" width="24" height="8" rx="3" fill="#152033"/>',
-  bath: '<path d="M6 30h52v6a16 16 0 0 1-16 16H22A16 16 0 0 1 6 36z" fill="#3d8bd9"/><path d="M12 30V14a6 6 0 0 1 12 0" stroke="#152033" stroke-width="4" fill="none"/><circle cx="34" cy="22" r="3" fill="#3d8bd9"/><circle cx="44" cy="18" r="4" fill="#3d8bd9"/>',
+  kitchen:'<path d="M12 27h40v15a10 10 0 0 1-10 10H22a10 10 0 0 1-10-10z" fill="#E53E2F"/><path d="M12 31H6M52 31h6" stroke="#2A1D18" stroke-width="5" stroke-linecap="round"/><path d="M14 23a18 9 0 0 1 36 0z" fill="#FFC72C"/><rect x="9" y="22" width="46" height="5" rx="2.5" fill="#2A1D18"/><circle cx="32" cy="11.5" r="3.5" fill="#2A1D18"/>',
+  textile:'<rect x="9" y="40" width="46" height="13" rx="6.5" fill="#2A1D18"/><rect x="9" y="26" width="46" height="13" rx="6.5" fill="#E53E2F"/><rect x="9" y="12" width="46" height="13" rx="6.5" fill="#FFC72C"/><path d="M40 12v13M46 12v13M40 40v13M46 40v13" stroke="#fff" stroke-width="2.5"/>',
+  storage:'<path d="M20 24V17a12 9 0 0 1 24 0v7" fill="none" stroke="#2A1D18" stroke-width="4.5"/><path d="M10 28h44l-4 21a5 5 0 0 1-5 4H19a5 5 0 0 1-5-4z" fill="#FFC72C"/><path d="M12.5 37h39M14.200 45.5h35.600M24 30l2 22M40 30l-2 22" stroke="#2A1D18" stroke-width="2.5"/><rect x="7" y="22" width="50" height="8" rx="4" fill="#E53E2F"/>',
+  clean:'<path d="M22 27h16l5 8v15a5 5 0 0 1-5 5H22a5 5 0 0 1-5-5V35z" fill="#E53E2F"/><path d="M24 20h12v7H24z" fill="#FFC72C"/><path d="M20 9h17l6 5v6H20z" fill="#2A1D18"/><path d="M40 20l3 7" stroke="#2A1D18" stroke-width="3.5" stroke-linecap="round"/><rect x="22" y="37" width="16" height="10" rx="3" fill="#fff"/><circle cx="51" cy="11" r="2.5" fill="#2A1D18"/><circle cx="57" cy="17" r="2.5" fill="#2A1D18"/><circle cx="51" cy="21" r="2" fill="#2A1D18"/>',
+  decor:'<path d="M31 34V17M31 34l-9-12M31 34l10-13" stroke="#2A1D18" stroke-width="3" stroke-linecap="round"/><circle cx="31" cy="12" r="6.5" fill="#FFC72C"/><circle cx="19" cy="20" r="5.5" fill="#FFC72C"/><circle cx="44" cy="19" r="5.5" fill="#FFC72C"/><path d="M23 31h17c-1 5 8 7 8 14 0 6-5 10-9 10H24c-4 0-9-4-9-10 0-7 9-9 8-14z" fill="#E53E2F"/><path d="M16 43h31" stroke="#fff" stroke-width="3"/>',
+  light:'<path d="M32 4v16" stroke="#2A1D18" stroke-width="3.5" stroke-linecap="round"/><path d="M17 42l-9 15h48l-9-15z" fill="#fff"/><circle cx="32" cy="41" r="7" fill="#E53E2F"/><path d="M11 41a21 23 0 0 1 42 0z" fill="#FFC72C"/><rect x="26" y="14" width="12" height="7" rx="2.5" fill="#2A1D18"/>',
+  beauty:'<path d="M15 27V16l12-6v17z" fill="#E53E2F"/><rect x="13" y="25" width="16" height="10" fill="#FFC72C"/><rect x="10" y="34" width="22" height="20" rx="3" fill="#2A1D18"/><rect x="36" y="38" width="20" height="16" rx="4" fill="#fff"/><rect x="34" y="30" width="24" height="10" rx="3.5" fill="#E53E2F"/>',
+  bath:'<path d="M16 32V15a6 6 0 0 1 12 0" stroke="#2A1D18" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="41" cy="25" r="6" fill="#FFC72C"/><path d="M34 27h16l5 6H33z" fill="#FFC72C"/><path d="M47 24l5 1.5-5 1.5z" fill="#2A1D18"/><path d="M17 50l-3 6M47 50l3 6" stroke="#2A1D18" stroke-width="4.5" stroke-linecap="round"/><path d="M8 34h48v4a14 14 0 0 1-14 14H22A14 14 0 0 1 8 38z" fill="#E53E2F"/><rect x="5" y="31" width="54" height="6" rx="3" fill="#2A1D18"/>',
 };
 export function Glyph({ cat, size }: { cat: string; size: number }) {
-  return <View style={{ opacity: 0.55 }}><SvgXml xml={`<svg viewBox="0 0 64 64">${G[cat] || G.decor}</svg>`} width={size} height={size} /></View>;
+  return <SvgXml xml={`<svg viewBox="0 0 64 64">${G[cat] || G.decor}</svg>`} width={size} height={size} />;
 }
 
 export const imgSource = (p: Product) => (p.img ? { uri: p.img } : null);
 // Фото целиком, без обрезки, на подложке PHBG. Белый фон обычных фото сливается с ней (multiply);
 // у фото с пометкой cut=1 фон уже убран, подложка в них такая же.
-export function Photo({ uri, style }: { uri: string; style?: StyleProp<ViewStyle> }) {
+// cover — заполнить всё место, для крупных скидок
+export function Photo({ uri, style, cover }: { uri: string; style?: StyleProp<ViewStyle>; cover?: boolean }) {
   return (
     <View style={[{ width: '100%', height: '100%', backgroundColor: PHBG, isolation: 'isolate' }, style]}>
-      <Image source={{ uri }} style={[{ width: '100%', height: '100%' }, !uri.slice(0, 40).includes('cut=1') && { mixBlendMode: 'multiply' }]} resizeMode="contain" />
+      <Image source={{ uri }} style={[{ width: '100%', height: '100%' }, !uri.slice(0, 40).includes('cut=1') && { mixBlendMode: 'multiply' }]} resizeMode={cover ? 'cover' : 'contain'} />
     </View>
   );
 }
@@ -79,16 +81,28 @@ export function ProductImage({ p, color, style, radius = 20 }: { p: Product; col
   const [w, setW] = useState(0);
   return (
     <View onLayout={e => setW(e.nativeEvent.layout.width)} style={[{ backgroundColor: t.tile, borderRadius: radius, aspectRatio: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, style]}>
-      {src ? <Photo uri={src.uri} /> : w > 0 && <Glyph cat={p.cat} size={w * 0.46} />}
+      {src ? <Photo uri={src.uri} /> : w > 0 && <Glyph cat={p.cat} size={w * 0.56} />}
     </View>
   );
 }
 
-// ---- текст
+// ---- текст: b — полужирный, xb — цена или заголовок. Крупный полужирный тоже набираем шрифтом заголовков
 export function T({ style, b, xb, m, mute, size, color, ...r }: React.ComponentProps<typeof Text> & { b?: boolean; xb?: boolean; m?: boolean; mute?: boolean; size?: number; color?: string }) {
   const t = useTheme();
-  const s: TextStyle = { color: color || (mute ? t.mute : t.ink), fontFamily: xb ? F.xb : b ? F.b : m ? F.sb : F.r, fontSize: size || 15 };
+  const fs = size || 15, disp = xb || (b && fs >= 18);
+  const s: TextStyle = { color: color || (mute ? t.mute : t.ink), fontFamily: disp ? F.disp : b ? F.b : m ? F.m : F.r, fontSize: fs, ...(disp ? { letterSpacing: -0.02 * fs } : null) };
   return <Text {...r} style={[s, style]} />;
+}
+
+// ---- ценник: жёлтая бирка с дырочкой. hole — цвет того, что под биркой
+export function PriceTag({ children, size = 17, hole }: { children: React.ReactNode; size?: number; hole?: string }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: size * 0.32, backgroundColor: ACC, borderRadius: 7, paddingLeft: size * 0.42, paddingRight: size * 0.5, paddingVertical: size * 0.14 }}>
+      <View style={{ width: size * 0.42, height: size * 0.42, borderRadius: size, backgroundColor: hole || t.bg }} />
+      <T xb size={size} color={INK} numberOfLines={1}>{children}</T>
+    </View>
+  );
 }
 
 // ---- кнопки
@@ -96,16 +110,17 @@ export function Btn({ title, onPress, icon, kind = 'main', disabled, style, load
   title: string; onPress?: () => void; icon?: string; kind?: 'main' | 'ghost' | 'red' | 'outline'; disabled?: boolean; style?: StyleProp<ViewStyle>; loading?: boolean; left?: React.ReactNode;
 }) {
   const t = useTheme();
-  const bg = kind === 'main' ? t.btn : kind === 'red' ? RED : kind === 'outline' ? t.bg : t.card;
-  const fg = kind === 'main' ? t.btnInk : kind === 'red' ? '#fff' : t.ink;
+  // red — удаление: только контур, чтобы не спорить с главной кнопкой
+  const bg = kind === 'main' ? t.btn : kind === 'red' ? 'transparent' : t.card;
+  const fg = kind === 'main' ? t.btnInk : kind === 'red' ? RED : t.ink;
   return (
     <Pressable onPress={onPress} disabled={disabled || loading} accessibilityRole="button"
       style={({ pressed }) => [{
-        backgroundColor: bg, borderRadius: 12, minHeight: 52, paddingHorizontal: kind === 'ghost' ? 14 : 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+        backgroundColor: bg, borderRadius: 14, minHeight: 54, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
         opacity: disabled ? 0.4 : 1, transform: [{ scale: pressed ? 0.98 : 1 }],
-        ...(kind === 'outline' || kind === 'ghost' ? { borderWidth: 1, borderColor: t.line } : {}),
+        ...(kind !== 'main' ? { borderWidth: 1.5, borderColor: kind === 'red' ? RED : t.edge } : {}),
       }, style]}>
-      {loading ? <ActivityIndicator color={fg} /> : <>{left}{icon && <Icon n={icon} color={icon === 'wa' && kind !== 'main' && kind !== 'red' ? WA_GREEN : fg} />}<T b size={kind === 'ghost' ? 15 : 16} color={fg}>{title}</T></>}
+      {loading ? <ActivityIndicator color={fg} /> : <>{left}{icon && <Icon n={icon} color={icon === 'wa' && kind !== 'main' ? WA_GREEN : fg} />}<Text style={{ fontFamily: F.b, fontSize: kind === 'ghost' ? 16 : 17, color: fg, textAlign: 'center', flexShrink: 1 }}>{title}</Text></>}
     </Pressable>
   );
 }
@@ -123,8 +138,8 @@ export function Badge({ n }: { n: number }) {
 export function Chip({ title, on, onPress }: { title: string; on?: boolean; onPress?: () => void }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} style={{ backgroundColor: on ? t.chipOn : t.card, borderRadius: 10, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center', borderWidth: 1, borderColor: on ? t.chipOn : t.line }}>
-      <T m size={14} color={on ? t.chipOnInk : t.ink}>{title}</T>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!on }} style={{ backgroundColor: on ? t.chipOn : t.card, borderRadius: 12, paddingHorizontal: 15, minHeight: 44, justifyContent: 'center', borderWidth: 1.5, borderColor: on ? t.chipOn : t.line }}>
+      <T m size={15} color={on ? t.chipOnInk : t.ink}>{title}</T>
     </Pressable>
   );
 }
@@ -159,36 +174,37 @@ export function Foot({ children }: { children: React.ReactNode }) {
 export function Bar({ title, right, noBack }: { title?: string; right?: React.ReactNode; noBack?: boolean }) {
   const nav = useNavigation<any>();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingTop: 6 }}>
-      {!noBack && <IconBtn n="back" label="Назад" onPress={() => nav.goBack()} />}
-      <T b size={20} numberOfLines={1} style={{ flex: 1 }}>{title}</T>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64 }}>
+      {!noBack && <View style={{ marginLeft: -10, marginRight: -8 }}><IconBtn n="back" label="Назад" onPress={() => nav.goBack()} /></View>}
+      <T xb size={24} numberOfLines={1} style={{ flex: 1 }}>{title}</T>
       {right}
     </View>
   );
 }
 export function Sec({ title, more, onMore }: { title: string; more?: string; onMore?: () => void }) {
+  const { width } = useWindowDimensions();
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 26, marginBottom: 12 }}>
-      <T xb size={20}>{title}</T>
-      {more && <Pressable onPress={onMore} hitSlop={8} style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 4 }}><T b size={14} color={RED}>{more}</T></Pressable>}
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 32, marginBottom: 12 }}>
+      <T xb size={width < 350 ? 20 : 24} style={{ flexShrink: 1 }}>{title}</T>
+      {more && <Pressable onPress={onMore} accessibilityRole="button" hitSlop={8} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2 }}><T b>{more}</T>{more !== 'Очистить' && <Icon n="chev" size={18} />}</Pressable>}
     </View>
   );
 }
 export function Lbl({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
-  return <T b size={16} style={[{ marginTop: 16, marginBottom: 8 }, style]}>{children}</T>;
+  return <T xb size={19} style={[{ marginTop: 26, marginBottom: 10 }, style]}>{children}</T>;
 }
 export function Hr() { const t = useTheme(); return <View style={{ height: 1, backgroundColor: t.line, marginVertical: 16 }} />; }
 export function Pill({ children, bg, color }: { children: React.ReactNode; bg?: string; color?: string }) {
   const t = useTheme();
-  return <View style={{ borderRadius: 6, backgroundColor: bg || t.card, borderWidth: 1, borderColor: bg || t.line, paddingHorizontal: 8, paddingVertical: 1 }}><T m size={12} color={color}>{children}</T></View>;
+  return <View style={{ borderRadius: 8, backgroundColor: bg || t.tile, paddingHorizontal: 9, paddingVertical: 3 }}><T m size={13} color={color}>{children}</T></View>;
 }
 
 export function Empty({ icon, title, text, children }: { icon?: string; title: string; text?: string; children?: React.ReactNode }) {
   const t = useTheme();
   return (
     <View style={{ alignItems: 'center', paddingVertical: 40, paddingHorizontal: 16, gap: 10 }}>
-      {icon && <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: t.tile, alignItems: 'center', justifyContent: 'center' }}><Icon n={icon} size={44} color={RED} sw={1.6} /></View>}
-      <T b size={20} style={{ textAlign: 'center' }}>{title}</T>
+      {icon && <View style={{ width: 104, height: 104, borderRadius: 32, backgroundColor: ACC, alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}><Icon n={icon} size={48} sw={1.7} /></View>}
+      <T xb size={24} style={{ textAlign: 'center' }}>{title}</T>
       {text && <T mute style={{ textAlign: 'center' }}>{text}</T>}
       {children}
     </View>
@@ -202,7 +218,7 @@ export function Field({ label, style, ...p }: TextInputProps & { label?: string;
     <View style={[{ gap: 6 }, style]}>
       {label && <T m size={14}>{label}</T>}
       <TextInput placeholderTextColor={t.mute} {...p}
-        style={{ minHeight: p.multiline ? 96 : 52, borderRadius: 12, backgroundColor: t.card, borderWidth: 1.5, borderColor: t.line, paddingHorizontal: 16, paddingVertical: p.multiline ? 14 : 0, fontSize: 16, color: t.ink, fontFamily: F.r, textAlignVertical: p.multiline ? 'top' : 'center' }} />
+        style={{ minHeight: p.multiline ? 110 : 54, borderRadius: 14, backgroundColor: t.card, borderWidth: 1.5, borderColor: t.edge, paddingHorizontal: 16, paddingVertical: p.multiline ? 14 : 0, fontSize: 16, color: t.ink, fontFamily: F.r, textAlignVertical: p.multiline ? 'top' : 'center' }} />
     </View>
   );
 }
@@ -215,11 +231,10 @@ export function PwField({ label = 'Пароль', ...p }: TextInputProps & { lab
       <T m size={14}>{label}</T>
       <View style={{ justifyContent: 'center' }}>
         <TextInput placeholderTextColor={t.mute} autoCapitalize="none" autoCorrect={false} {...p} secureTextEntry={!show}
-          style={{ minHeight: 52, borderRadius: 12, backgroundColor: t.card, borderWidth: 1.5, borderColor: t.line, paddingLeft: 16, paddingRight: 128, fontSize: 16, color: t.ink, fontFamily: show ? F.mono : F.r, letterSpacing: show ? 1 : 0 }} />
+          style={{ minHeight: 54, borderRadius: 14, backgroundColor: t.card, borderWidth: 1.5, borderColor: t.edge, paddingLeft: 16, paddingRight: 128, fontSize: 16, color: t.ink, fontFamily: show ? F.mono : F.r, letterSpacing: show ? 1 : 0 }} />
         <Pressable onPress={() => setShow(v => !v)} accessibilityRole="button" accessibilityLabel={show ? 'Скрыть пароль' : 'Показать пароль'}
-          style={{ position: 'absolute', right: 6, height: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: show ? NAVY : ACC, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Icon n="eye" size={16} sw={2.2} color={show ? ACC : NAVY} />
-          <Text style={{ fontFamily: F.eye, fontSize: 10.5, letterSpacing: 0.6, color: show ? ACC : NAVY }}>{show ? 'СКРЫТЬ' : 'ПОКАЗАТЬ'}</Text>
+          style={{ position: 'absolute', right: 5, height: 44, paddingHorizontal: 13, borderRadius: 11, backgroundColor: t.tile, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Icon n="eye" size={18} /><T m size={14}>{show ? 'Скрыть' : 'Показать'}</T>
         </Pressable>
       </View>
     </View>
@@ -228,13 +243,13 @@ export function PwField({ label = 'Пароль', ...p }: TextInputProps & { lab
 // Подсказка под вторым паролем: совпадают или нет
 export function PwMatch({ a, b }: { a: string; b: string }) {
   if (!b) return null;
-  return <T b size={13} color={a === b ? '#1a8a3a' : RED} style={{ marginTop: -6 }}>{a === b ? 'Пароли совпадают' : 'Пароли не совпадают'}</T>;
+  return <T b size={13} color={a === b ? OK : RED} style={{ marginTop: -6 }}>{a === b ? 'Пароли совпадают' : 'Пароли не совпадают'}</T>;
 }
 export function Check({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   const t = useTheme();
   return (
-    <Pressable onPress={() => onChange(!value)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40 }} accessibilityRole="checkbox" accessibilityState={{ checked: value }}>
-      <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: t.btn, backgroundColor: value ? t.btn : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+    <Pressable onPress={() => onChange(!value)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }} accessibilityRole="checkbox" accessibilityState={{ checked: value }}>
+      <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: value ? t.ink : t.edge, backgroundColor: value ? t.ink : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
         {value && <Icon n="ok" size={16} sw={3} color={t.btnInk} />}
       </View>
       <T m style={{ flex: 1 }}>{label}</T>
@@ -244,8 +259,8 @@ export function Check({ label, value, onChange }: { label: string; value: boolea
 export function Seg({ items, value, onChange, scroll }: { items: [string, string][]; value: string; onChange: (k: string) => void; scroll?: boolean }) {
   const t = useTheme();
   const btns = items.map(([k, l]) => (
-    <Pressable key={k} onPress={() => onChange(k)} style={{ flexGrow: 1, flexShrink: scroll ? 0 : 1, flexBasis: scroll ? 'auto' : 0, paddingHorizontal: scroll ? 10 : 0, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderColor: value === k ? ACC : 'transparent' }}>
-      <T b size={14} color={value === k ? t.btn : t.mute} numberOfLines={1}>{l}</T>
+    <Pressable key={k} onPress={() => onChange(k)} accessibilityRole="tab" accessibilityState={{ selected: value === k }} style={{ flexGrow: 1, flexShrink: scroll ? 0 : 1, flexBasis: scroll ? 'auto' : 0, paddingHorizontal: scroll ? 10 : 0, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderColor: value === k ? t.ink : 'transparent' }}>
+      <T b={value === k} m size={15} color={value === k ? t.ink : t.mute} numberOfLines={1}>{l}</T>
     </Pressable>
   ));
   if (scroll) return (
@@ -258,29 +273,33 @@ export function Seg({ items, value, onChange, scroll }: { items: [string, string
 export function OptRow({ icon, title, sub, right, radio, onPress }: { icon: string; title: string; sub?: string; right?: React.ReactNode; radio?: boolean; onPress?: () => void }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [card(t), { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, marginBottom: 10, borderWidth: 1, borderColor: radio ? RED : t.line, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
-      <Icon n={icon} color={RED} />
-      <View style={{ flex: 1 }}><T b>{title}</T>{!!sub && <T mute size={13}>{sub}</T>}</View>
+    <Pressable onPress={onPress} style={({ pressed }) => [card(t), { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, marginBottom: 10, borderWidth: 1, borderColor: radio ? t.ink : t.line, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+      <Icon n={icon} />
+      <View style={{ flex: 1 }}><T m size={16}>{title}</T>{!!sub && <T mute size={13}>{sub}</T>}</View>
       {right}
-      {radio !== undefined && <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: t.btn, alignItems: 'center', justifyContent: 'center' }}>{radio && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: t.btn }} />}</View>}
+      {radio !== undefined && <Radio on={radio} />}
     </Pressable>
   );
 }
-export const card = (t: ReturnType<typeof useTheme>): ViewStyle => ({ backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.line });
+export function Radio({ on }: { on: boolean }) {
+  const t = useTheme();
+  return <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: on ? 7.5 : 2, borderColor: on ? t.ink : t.edge }} />;
+}
+export const card = (t: ReturnType<typeof useTheme>): ViewStyle => ({ backgroundColor: t.card, borderRadius: 20, borderWidth: 1, borderColor: t.line });
 
 // Строки в одной карточке: способ доставки, оплата, адрес
 export function OptCard({ children }: { children: React.ReactNode }) {
   const t = useTheme();
-  return <View style={[card(t), { paddingHorizontal: 14 }]}>{children}</View>;
+  return <View style={[card(t), { paddingHorizontal: 16 }]}>{children}</View>;
 }
 export function OptLine({ icon, radio, title, sub, right, onPress, last }: { icon?: string; radio?: boolean; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; last?: boolean }) {
   const t = useTheme();
   return (
     <Pressable onPress={onPress} accessibilityRole={radio === undefined ? 'button' : 'radio'} accessibilityState={radio === undefined ? undefined : { checked: radio }}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10, borderBottomWidth: last ? 0 : 1, borderColor: t.line }}>
-      {radio !== undefined && <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: t.btn, alignItems: 'center', justifyContent: 'center' }}>{radio && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: t.btn }} />}</View>}
-      {icon && <Icon n={icon} color={RED} />}
-      <View style={{ flex: 1 }}><T m>{title}</T>{!!sub && <T mute size={13}>{sub}</T>}</View>
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 62, paddingVertical: 10, borderBottomWidth: last ? 0 : 1, borderColor: t.line }}>
+      {radio !== undefined && <Radio on={radio} />}
+      {icon && <Icon n={icon} />}
+      <View style={{ flex: 1 }}><T m size={16}>{title}</T>{!!sub && <T mute size={13}>{sub}</T>}</View>
       {right}
     </Pressable>
   );
@@ -291,13 +310,13 @@ export function Qty({ value, onChange, small }: { value: number; onChange: (n: n
   const t = useTheme();
   const [txt, setTxt] = useState(String(value));
   useEffect(() => setTxt(String(value)), [value]);
-  const s = small ? 38 : 40;
+  const s = small ? 42 : 44;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: t.tile, borderRadius: 12, padding: 2 }}>
-      <Pressable accessibilityLabel="Меньше" onPress={() => onChange(value - 1)} style={{ width: s, height: s, borderRadius: s / 2, alignItems: 'center', justifyContent: 'center' }}><T xb size={20} color={t.btn}>−</T></Pressable>
+    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.tile, borderRadius: 12 }}>
+      <Pressable accessibilityLabel="Меньше" onPress={() => onChange(value - 1)} style={{ width: s, height: s, borderRadius: s / 2, alignItems: 'center', justifyContent: 'center' }}><T m size={23}>−</T></Pressable>
       <TextInput value={txt} onChangeText={x => setTxt(x.replace(/\D/g, ''))} onEndEditing={() => onChange(Math.max(0, +txt || 0))} keyboardType="number-pad" accessibilityLabel="Количество"
-        style={{ width: small ? 36 : 44, textAlign: 'center', fontFamily: F.xb, fontSize: small ? 15 : 16, color: t.ink, padding: 0 }} />
-      <Pressable accessibilityLabel="Больше" onPress={() => onChange(value + 1)} style={{ width: s, height: s, borderRadius: s / 2, alignItems: 'center', justifyContent: 'center' }}><T xb size={20} color={t.btn}>+</T></Pressable>
+        style={{ width: small ? 36 : 44, textAlign: 'center', fontFamily: F.disp, fontSize: 17, color: t.ink, padding: 0 }} />
+      <Pressable accessibilityLabel="Больше" onPress={() => onChange(value + 1)} style={{ width: s, height: s, borderRadius: s / 2, alignItems: 'center', justifyContent: 'center' }}><T m size={23}>+</T></Pressable>
     </View>
   );
 }
@@ -309,11 +328,11 @@ export function Sheet({ visible, onClose, title, children, lock }: { visible: bo
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={() => { if (!lock) onClose(); }} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,.5)' }]} onPress={() => !lock && onClose()} />
-        <View style={{ backgroundColor: t.bg, borderTopLeftRadius: 18, borderTopRightRadius: 18, maxHeight: '90%' }}>
-          <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: t.line, alignSelf: 'center', marginTop: 12 }} />
+        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(42,29,24,.55)' }]} onPress={() => !lock && onClose()} />
+        <View style={{ backgroundColor: t.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26, maxHeight: '90%' }}>
+          <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: t.line, alignSelf: 'center', marginTop: 12 }} />
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingTop: 14, paddingBottom: 24 + ins.bottom, gap: 14 }}>
-            {title && <T b size={20} style={{ textAlign: 'center', paddingBottom: 12, borderBottomWidth: 1, borderColor: t.line }}>{title}</T>}
+            {title && <T xb size={24}>{title}</T>}
             {children}
           </ScrollView>
         </View>
@@ -338,9 +357,9 @@ export function Toast() {
   }, [toastMsg]);
   return (
     <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 20, right: 20, top: 12 + ins.top, alignItems: 'center', opacity: op }}>
-      {!!msg && <View pointerEvents={msg.undo ? 'auto' : 'none'} accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: t.ink, borderRadius: 12, paddingHorizontal: 18, paddingVertical: 12 }}>
-        <T m size={14} color="#fff" style={{ flexShrink: 1 }}>{msg.t}</T>
-        {msg.undo && <Pressable hitSlop={12} accessibilityRole="button" onPress={() => { msg.undo!(); hide(); }}><T xb size={14} color={ACC}>Вернуть</T></Pressable>}
+      {!!msg && <View pointerEvents={msg.undo ? 'auto' : 'none'} accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: t.ink, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 13 }}>
+        <T m size={15} color="#fff" style={{ flexShrink: 1 }}>{msg.t}</T>
+        {msg.undo && <Pressable hitSlop={12} accessibilityRole="button" onPress={() => { msg.undo!(); hide(); }}><T b color={ACC}>Вернуть</T></Pressable>}
       </View>}
     </Animated.View>
   );
@@ -355,7 +374,7 @@ export function SupLine({ pid }: { pid: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
       <Icon n="truck" size={14} color={t.mute} />
-      {x ? <T b size={12} numberOfLines={1} style={{ flexShrink: 1 }}>{x.name}</T> : <T mute size={12}>свой товар</T>}
+      {x ? <T b size={13} numberOfLines={1} style={{ flexShrink: 1 }}>{x.name}</T> : <T mute size={13}>свой товар</T>}
     </View>
   );
 }

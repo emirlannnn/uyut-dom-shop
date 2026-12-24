@@ -21,8 +21,8 @@ export function ColorChips({ colors, on = [], note, onPress }: { colors: string[
       const a = on.includes(c);
       return (
         <Pressable key={c} onPress={() => onPress(c)} accessibilityRole="button" accessibilityState={{ selected: a }} accessibilityLabel={c}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: a ? t.chipOn : t.card, borderRadius: 10, paddingHorizontal: 12, minHeight: 40, borderWidth: 1, borderColor: a ? t.chipOn : t.line }}>
-          <Dot n={c} /><T m size={14} color={a ? t.chipOnInk : t.ink}>{c}{note ? note(c) : ''}</T>
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: a ? t.chipOn : t.card, borderRadius: 12, paddingHorizontal: 13, minHeight: 44, borderWidth: 1.5, borderColor: a ? t.chipOn : t.line }}>
+          <Dot n={c} /><T m size={15} color={a ? t.chipOnInk : t.ink}>{c}{note ? note(c) : ''}</T>
         </Pressable>
       );
     })}</Chips>
