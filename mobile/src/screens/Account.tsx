@@ -1,8 +1,8 @@
 // Профиль, вход и регистрация покупателя, скрытый вход владельца, мои заказы
 import React, { useEffect, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
-import { NAVY, ACC, RED, WARN, useTheme } from '../theme';
-import { colTx, STAT, type Order } from '../data';
+import { Linking, Pressable, useWindowDimensions, View } from 'react-native';
+import { ACC, INK, useTheme } from '../theme';
+import { colTx, plural, STAT, type Order } from '../data';
 import { useShop } from '../store';
 import { fmtPh, SAFE } from '../util';
 import { askPermission, permission, type Perm } from '../notify';
@@ -24,12 +24,12 @@ export function Login() {
     <Screen>
       {head}
       <View style={{ gap: 14 }}>
-        <T xb size={26}>Вход для владельца</T>
+        <T xb size={27}>Вход для владельца</T>
         <Field label="Телефон владельца" value={ph} onChangeText={setPh} keyboardType="phone-pad" autoComplete="tel" />
         <PwField value={pw} onChangeText={setPw} autoComplete="current-password" />
         <Btn title="Войти" loading={busy} onPress={() => run(() => s.login(ph, pw.trim(), true))} />
         <T mute size={14}>Аккаунт владельца один, создать второй нельзя.</T>
-        <Pressable onPress={() => go('in')} style={{ alignSelf: 'center', padding: 6 }}><T size={14} style={{ textDecorationLine: 'underline' }}>← Вход для покупателей</T></Pressable>
+        <Pressable onPress={() => go('in')} style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}><T style={{ textDecorationLine: 'underline' }}>Вход для покупателей</T></Pressable>
       </View>
     </Screen>
   );
@@ -40,7 +40,7 @@ export function Login() {
       <Seg items={[['in', 'Вход'], ['reg', 'Регистрация']]} value={mode} onChange={k => go(k as any)} />
       {mode === 'reg' ? (
         <View style={{ gap: 14 }}>
-          <T xb size={26}>Создать аккаунт</T>
+          <T xb size={27}>Создать аккаунт</T>
           <Field label="Имя" value={nm} onChangeText={setNm} autoComplete="name" />
           <Field label="Телефон" value={ph} onChangeText={setPh} keyboardType="phone-pad" autoComplete="tel" placeholder="0555 123 456" />
           <PwField value={pw} onChangeText={setPw} autoComplete="new-password" />
@@ -51,13 +51,13 @@ export function Login() {
         </View>
       ) : (
         <View style={{ gap: 14 }}>
-          <T xb size={26}>Вход в аккаунт</T>
+          <T xb size={27}>Вход в аккаунт</T>
           <Field label="Телефон" value={ph} onChangeText={setPh} keyboardType="phone-pad" autoComplete="tel" placeholder="0555 123 456" />
           <PwField value={pw} onChangeText={setPw} autoComplete="current-password" />
           <Btn title="Войти" loading={busy} onPress={() => run(() => s.login(ph, pw.trim()))} />
-          <Pressable onPress={() => setFg(true)} style={{ alignSelf: 'center', padding: 6 }}><T size={14} style={{ textDecorationLine: 'underline' }}>Забыли пароль?</T></Pressable>
-          <Pressable onPress={() => go('own')} style={{ alignSelf: 'center', paddingVertical: 2, opacity: 0.7 }}><T mute size={12}>Вход для владельца</T></Pressable>
-          {!!s.waNum() && <Btn kind="ghost" icon="wa" title="Написать в поддержку в WhatsApp" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по магазину ' + (s.settings.name || 'UiGo')))} />}
+          <Pressable onPress={() => setFg(true)} style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}><T style={{ textDecorationLine: 'underline' }}>Забыли пароль?</T></Pressable>
+          <Pressable onPress={() => go('own')} style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}><T mute size={13}>Вход для владельца</T></Pressable>
+          {!!s.waNum() && <Btn kind="ghost" icon="wa" title="Поддержка в WhatsApp" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по магазину ' + (s.settings.name || 'UiGo')))} />}
         </View>
       )}
       <Sheet visible={fg} onClose={() => setFg(false)}>
@@ -92,7 +92,7 @@ export function NotifCard({ owner }: { owner?: boolean }) {
     : p === 'denied' ? 'Запрещены. Разрешите уведомления для UiGo в настройках телефона.'
       : p === 'none' ? 'Здесь уведомления недоступны.' : 'Включите, чтобы узнавать, когда заказ собирают, отправляют и доставляют.';
   return (
-    <View style={{ backgroundColor: t.tile, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, marginVertical: 14, gap: 8 }}>
+    <View style={{ backgroundColor: t.card, borderWidth: 1, borderColor: t.line, borderRadius: 20, padding: 16, marginVertical: 14, gap: 9 }}>
       <T b>{owner ? 'Уведомления о новых заказах' : 'Уведомления о заказе'}</T>
       <T mute size={13}>{text}</T>
       {p === 'default' && <Btn title="Включить уведомления" icon="bell" onPress={() => askPermission().then(setP)} />}
@@ -100,23 +100,23 @@ export function NotifCard({ owner }: { owner?: boolean }) {
   );
 }
 
-const ST_BG: Record<string, [string, string]> = { new: [RED, '#fff'], work: [WARN, '#fff'], ship: [NAVY, ACC], done: ['#1f9d55', '#fff'] };
+const ST_BG: Record<string, [string, string]> = { new: [ACC, INK], work: [INK, '#fff'], ship: [INK, '#fff'], done: ['#DDF0E1', '#0F5E2C'] };
 export function OrderCard({ o, children, admin }: { o: Order; children?: React.ReactNode; admin?: boolean }) {
   const s = useShop();
   const t = useTheme();
   const [bg, fg] = ST_BG[o.status] || [t.tile, t.ink];
   const date = new Date(o.date).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   return (
-    <View style={[card(t), { padding: 16, marginBottom: 10, gap: 6 }]}>
+    <View style={[card(t), { padding: 18, marginBottom: 12, gap: 9 }]}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-        <T xb>Заказ №{o.num}</T>
-        <View style={{ backgroundColor: bg, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 3 }}><T b size={12} color={fg}>{STAT[o.status]}</T></View>
+        <T xb size={18}>Заказ №{o.num}</T>
+        <View style={{ backgroundColor: bg, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 }}><T m size={14} color={fg}>{STAT[o.status]}</T></View>
       </View>
       <T mute size={14}>{date}{admin ? ` · ${o.name}, ${fmtPh(o.contact || o.phone)}${(o as any).phoneOk === true ? ' (номер подтверждён)' : ''}` : ''}</T>
       <T mute size={14}>{[o.addr, o.shipName, o.payName, o.comment].filter(Boolean).join(' · ')}</T>
-      {o.items.map((i, n) => <T key={n} size={14}>{`${(admin && s.P(i.pid)?.name) || i.name} — ${i.qty} шт × ${s.money(i.unit)}${i.opt ? ' (опт)' : ''}`}{!!colTx(i) && <T b size={14}>{'\n' + colTx(i)}</T>}</T>)}
+      <View style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.line, paddingVertical: 10, gap: 4 }}>{o.items.map((i, n) => <T key={n}>{`${(admin && s.P(i.pid)?.name) || i.name} — ${i.qty} шт × ${s.money(i.unit)}${i.opt ? ' (опт)' : ''}`}{!!colTx(i) && <T mute>{'\n' + colTx(i)}</T>}</T>)}</View>
       {!!o.promo && <T mute size={14}>Промокод {o.promo}: −{s.money(o.disc || 0)}</T>}
-      <T xb>Итого: {s.money(o.total)}</T>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}><T>Итого</T><T xb size={20}>{s.money(o.total)}</T></View>
       {!admin && <Steps status={o.status} />}
       {children}
     </View>
@@ -126,6 +126,7 @@ export function OrderCard({ o, children, admin }: { o: Order; children?: React.R
 // Шкала заказа для покупателя: где он сейчас
 const STEPS: [string, string][] = [['new', 'Принят'], ['work', 'Собирается'], ['ship', 'В пути'], ['done', 'Доставлен']];
 function Steps({ status }: { status: string }) {
+  const { width } = useWindowDimensions();
   const t = useTheme();
   const at = STEPS.findIndex(x => x[0] === status);
   if (at < 0 || status === 'done') return null;
@@ -133,8 +134,8 @@ function Steps({ status }: { status: string }) {
     <View style={{ flexDirection: 'row', gap: 4, marginTop: 6 }}>
       {STEPS.map(([k, n], i) => (
         <View key={k} style={{ flex: 1, gap: 6 }}>
-          <View style={{ height: 5, borderRadius: 3, backgroundColor: i <= at ? RED : t.tile }} />
-          <T m size={11} color={i <= at ? t.ink : t.mute} numberOfLines={1} style={{ textAlign: 'center' }}>{n}</T>
+          <View style={{ height: 6, borderRadius: 3, backgroundColor: i <= at ? INK : t.line }} />
+          <T m size={width < 350 ? 10.5 : 12} color={i <= at ? t.ink : t.mute} numberOfLines={1}>{n}</T>
         </View>
       ))}
     </View>
@@ -146,8 +147,8 @@ export function Orders({ navigation }: any) {
   const [f, setF] = useState<'active' | 'done'>('active');
   const [rate, setRate] = useState<string | null>(null);
   if (!s.session || s.owner) return (
-    <Screen><Bar noBack title="Мои заказы" /><Empty icon="orders" title="Войдите, чтобы видеть заказы">
-      <Btn title="Войти" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => navigation.navigate('Me')} />
+    <Screen><Bar title="Мои заказы" /><Empty icon="orders" title="Войдите, чтобы видеть заказы">
+      <Btn title="Войти" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => navigation.navigate('Tabs', { screen: 'Me' })} />
     </Empty></Screen>
   );
   const my = [...s.orders].sort((a, b) => b.date - a.date);
@@ -155,7 +156,7 @@ export function Orders({ navigation }: any) {
   const a = f === 'active' ? act : fin;
   return (
     <Screen>
-      <Bar noBack title="Мои заказы" />
+      <Bar title="Мои заказы" />
       <NotifCard />
       <Seg items={[['active', `Активные (${act.length})`], ['done', `Завершённые (${fin.length})`]]} value={f} onChange={k => setF(k as any)} />
       {f === 'done' && fin.some(o => o.status === 'done') && <OptRow icon="box" title="История покупок" sub="Купить снова и оценить товары" onPress={() => navigation.navigate('History')} />}
@@ -163,18 +164,18 @@ export function Orders({ navigation }: any) {
         {o.status === 'done' && <RateButtons pids={o.items} onRate={setRate} />}
         <View style={{ flexDirection: 'row', marginTop: 6 }}>{f === 'active'
           ? !!s.waNum() && <SmallBtn icon="wa" title="Вопрос по заказу" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по заказу №' + o.num))} />
-          : <SmallBtn icon="redo" title="Повторить заказ" onPress={() => { if (s.repeatOrder(o)) navigation.navigate('Cart'); }} />}</View>
+          : <SmallBtn icon="redo" title="Повторить заказ" onPress={() => { if (s.repeatOrder(o)) navigation.navigate('Tabs', { screen: 'Cart' }); }} />}</View>
       </OrderCard>) : <Empty icon="orders" title="Заказов нет" text={f === 'active' ? 'Оформите заказ, и он появится здесь.' : 'Здесь будут доставленные и отменённые заказы.'} />}
       <ReviewSheet pid={rate} onClose={() => setRate(null)} />
     </Screen>
   );
 }
 
-function MenuRow({ icon, title, onPress, chev = true }: { icon: string; title: string; onPress: () => void; chev?: boolean }) {
+function MenuRow({ icon, title, note, onPress, chev = true }: { icon: string; title: string; note?: string; onPress: () => void; chev?: boolean }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, borderBottomWidth: chev ? 1 : 0, borderColor: t.line }}>
-      <Icon n={icon} color={icon === 'wa' ? undefined : RED} /><T m style={{ flex: 1 }}>{title}</T>{chev && <Icon n="chev" color={t.mute} />}
+    <Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 58, borderBottomWidth: chev ? 1 : 0, borderColor: t.line }}>
+      <Icon n={icon} /><T m size={16} style={{ flex: 1 }}>{title}</T>{!!note && <View style={{ backgroundColor: ACC, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 2 }}><T b size={14}>{note}</T></View>}{chev && <Icon n="chev" color={t.mute} />}
     </Pressable>
   );
 }
@@ -183,7 +184,8 @@ export function Profile({ navigation }: any) {
   const s = useShop();
   const t = useTheme();
   if (!s.session) return <Login />;
-  const av = (c: React.ReactNode) => <View style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: NAVY, alignItems: 'center', justifyContent: 'center' }}>{c}</View>;
+  const nAct = s.orders.filter(o => !['done', 'cancel'].includes(o.status)).length;
+  const av = (c: React.ReactNode) => <View style={{ width: 60, height: 60, borderRadius: 20, backgroundColor: ACC, alignItems: 'center', justifyContent: 'center' }}>{c}</View>;
   const safeCard = s.safe !== 'ok' && (
     <View style={[card(t), { padding: 16, gap: 8, marginBottom: 14 }]}>
       <T b>Аккаунт владельца ещё не защищён</T>
@@ -193,7 +195,7 @@ export function Profile({ navigation }: any) {
   if (s.owner) return (
     <Screen>
       <Bar noBack title="Профиль" />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8, marginBottom: 18 }}>{av(<Icon n="chart" color={ACC} size={26} />)}<View><T b size={20}>Владелец</T><T mute size={14}>{s.settings.name}</T></View></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8, marginBottom: 18 }}>{av(<Icon n="chart" size={28} />)}<View><T xb size={23}>Владелец</T><T mute size={14}>{s.settings.name}</T></View></View>
       {safeCard}
       <View style={[card(t), { paddingHorizontal: 16, paddingVertical: 4 }]}>
         <MenuRow icon="chart" title="Панель владельца" onPress={() => navigation.navigate('Adm')} />
@@ -205,11 +207,11 @@ export function Profile({ navigation }: any) {
     <Screen>
       <Bar noBack title="Профиль" />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8, marginBottom: 18 }}>
-        {av(<T xb size={24} color={ACC}>{(s.profile.name || '?')[0]}</T>)}
-        <View style={{ flex: 1 }}><T b size={20}>{s.profile.name}</T><T mute size={14}>{fmtPh(s.session.phone)}</T></View>
+        {av(<T xb size={27}>{(s.profile.name || '?')[0]}</T>)}
+        <View style={{ flex: 1 }}><T xb size={23}>{s.profile.name}</T><T mute size={16}>{fmtPh(s.session.phone)}</T></View>
       </View>
       <View style={[card(t), { paddingHorizontal: 16, paddingVertical: 4 }]}>
-        <MenuRow icon="orders" title="Мои заказы" onPress={() => navigation.navigate('Orders')} />
+        <MenuRow icon="orders" title="Мои заказы" note={nAct ? `${nAct} ${plural(nAct, 'активный', 'активных', 'активных')}` : undefined} onPress={() => navigation.navigate('MyOrders')} />
         <MenuRow icon="box" title="История покупок" onPress={() => navigation.navigate('History')} />
         <MenuRow icon="heart" title="Избранное" onPress={() => navigation.navigate('Favs')} />
         <MenuRow icon="pin" title="Мои адреса" onPress={() => navigation.navigate('Addr')} />

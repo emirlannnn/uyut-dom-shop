@@ -103,7 +103,7 @@ export function Splash({ onDone, onStart }: { onDone: () => void; onStart?: () =
         {LETTERS.map(([ch, x], i) => (
           <Animated.View key={ch} style={[layer, { opacity: letters[i], transform: [{ translateY: letters[i].interpolate({ inputRange: [0, 1], outputRange: [60 * k, 0] }) }, { scale: letters[i].interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] }]}>
             <Svg width={W} height={H} viewBox={VB}>
-              <SvgText x={x} y={720} fill="#fff" fontSize={292} fontWeight="800" fontFamily={F.xb}>{ch}</SvgText>
+              <SvgText x={x} y={720} fill="#fff" fontSize={292} fontWeight="800" fontFamily={F.logo}>{ch}</SvgText>
             </Svg>
           </Animated.View>
         ))}
@@ -128,7 +128,7 @@ export function Splash({ onDone, onStart }: { onDone: () => void; onStart?: () =
         </Animated.View>
       </View>
       <Pressable onPress={finish} style={{ position: 'absolute', right: 16, top: ins.top + 14, padding: 8 }}>
-        <Text style={{ color: 'rgba(255,255,255,.65)', fontFamily: F.sb, fontSize: 14 }}>Пропустить</Text>
+        <Text style={{ color: 'rgba(255,255,255,.65)', fontFamily: F.b, fontSize: 14 }}>Пропустить</Text>
       </Pressable>
     </Animated.View>
   );

@@ -1,25 +1,25 @@
-// Цвета — как на сайте, дизайн v5 «яркий»: красный #E53E2F и жёлтый #FFC72C, тёплый светлый фон.
-// Сайт всегда светлый (тёмной темы в v5 нет), поэтому и приложение всегда светлое.
-// NAVY — исторически «основной цвет бренда» (на сайте переменная --navy), теперь он красный.
-export const NAVY = '#E53E2F';
+// Цвета — как на сайте, дизайн v7 «Ценник». Красный — только главное действие и скидка,
+// чёрно-коричневый INK — выбранное, жёлтый ACC — ценник: на нём стоят цены со скидкой.
+// Сайт всегда светлый, поэтому и приложение всегда светлое.
 export const ACC = '#FFC72C';
-export const RED = '#E53E2F';
+export const RED = '#D93326';
 export const INK = '#2A1D18';
-export const OK = '#1f9d55';
-export const WARN = '#d08a00';
+export const OK = '#17803F';
+export const WARN = '#8F5B00';
 // подложка под фото товаров, такая же на сайте (PHBG в index.html)
 export const PHBG = '#EADCCB';
 
 const light = {
-  dark: false, bg: '#FFFBF1', tile: '#FFF1CC', line: '#F6E6BE', ink: INK, mute: '#8C7A6B',
-  btn: RED, btnInk: '#ffffff', chipOn: RED, chipOnInk: '#ffffff', warnBg: '#FFF1CC', warnInk: '#7a5200',
-  card: '#ffffff', ph: '#FFF6DD', sbox: '#f1f3f8',
+  dark: false, bg: '#FFFBF1', tile: '#FFF1CC', line: '#EFE1BF', edge: '#9A8672', ink: INK, mute: '#75645A',
+  btn: RED, btnInk: '#ffffff', chipOn: INK, chipOnInk: '#ffffff', warnBg: '#FFF1CC', warnInk: INK,
+  card: '#ffffff',
 };
 export type Theme = typeof light;
 export const useTheme = (): Theme => light;
 
+// Текст — Golos Text, заголовки и цены — Montserrat Alternates. В обоих есть ң, ө, ү.
 export const F = {
-  r: 'Manrope_400Regular', m: 'Manrope_500Medium', sb: 'Manrope_600SemiBold', b: 'Manrope_700Bold', xb: 'Manrope_800ExtraBold',
-  // кнопка «Показать пароль» и открытый пароль
-  eye: 'Unbounded_700Bold', mono: 'JetBrainsMono_700Bold',
+  r: 'GolosText_400Regular', m: 'GolosText_500Medium', b: 'GolosText_600SemiBold', disp: 'MontserratAlternates_700Bold',
+  // буквы логотипа на заставке и открытый пароль
+  logo: 'Manrope_800ExtraBold', mono: 'JetBrainsMono_700Bold',
 };

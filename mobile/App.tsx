@@ -1,16 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useFonts, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold } from '@expo-google-fonts/manrope';
-import { Unbounded_700Bold } from '@expo-google-fonts/unbounded';
+import { useFonts, Manrope_800ExtraBold } from '@expo-google-fonts/manrope';
+import { GolosText_400Regular, GolosText_500Medium, GolosText_600SemiBold } from '@expo-google-fonts/golos-text';
+import { MontserratAlternates_700Bold } from '@expo-google-fonts/montserrat-alternates';
 import { JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
 import { ShopProvider, useShop } from './src/store';
-import { F, RED, useTheme } from './src/theme';
+import { ACC, F, INK, RED, useTheme } from './src/theme';
 import { Icon, Toast } from './src/components/ui';
 import { Splash } from './src/components/Splash';
 import { Home, List, Search, ProductScreen, Favs } from './src/screens/Catalog';
@@ -30,6 +31,7 @@ const OwnerOrders = (p: any) => <Admin {...p} route={{ params: { tab: 'ord' } }}
 function Tabs({ navigation }: any) {
   const s = useShop();
   const t = useTheme();
+  const { width } = useWindowDimensions();
   const role = s.session ? s.session.role : 'guest';
   const prev = useRef(role);
   // как в веб-версии: после входа владельца — панель, после входа покупателя — корзина, если он оформлял заказ, иначе главная
@@ -40,15 +42,15 @@ function Tabs({ navigation }: any) {
     navigation.navigate('Tabs', { screen: role === 'owner' ? 'Adm' : role === 'user' && toCart ? 'Cart' : 'Home' });
   }, [role]);
   const icon = (n: string) => ({ color, focused }: { color: string; focused: boolean }) => (
-    <Icon n={n} size={22} color={focused ? RED : color} sw={focused ? 2.2 : 1.8} />
+    <Icon n={n} size={24} color={focused ? INK : color} hl={focused ? ACC : undefined} sw={1.9} />
   );
-  const badge = { backgroundColor: RED, color: '#fff', fontFamily: F.b, fontSize: 10 };
+  const badge = { backgroundColor: RED, color: '#fff', fontFamily: F.b, fontSize: 12 };
   return (
     <Tab.Navigator key={s.owner ? 'owner' : 'buyer'} screenOptions={{
       headerShown: false,
-      tabBarActiveTintColor: t.btn, tabBarInactiveTintColor: t.mute,
-      tabBarStyle: { backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: t.line, elevation: 0, shadowOpacity: 0, minHeight: 60 },
-      tabBarLabelStyle: { fontFamily: F.sb, fontSize: 10, marginHorizontal: -4 },
+      tabBarActiveTintColor: t.ink, tabBarInactiveTintColor: t.mute,
+      tabBarStyle: { backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: t.line, elevation: 0, shadowOpacity: 0, minHeight: 62 },
+      tabBarLabelStyle: { fontFamily: F.m, fontSize: width < 350 ? 10.5 : 12, marginHorizontal: -4 },
       tabBarBadgeStyle: badge,
     }}>
       {s.owner ? <>
@@ -62,7 +64,6 @@ function Tabs({ navigation }: any) {
         <Tab.Screen name="Reels" component={Reels} options={{ title: 'Рилсы', tabBarIcon: icon('film') }} />
         <Tab.Screen name="Favs" component={Favs} options={{ title: 'Избранное', tabBarIcon: icon('heart') }} />
         <Tab.Screen name="Cart" component={Cart} options={{ title: 'Корзина', tabBarIcon: icon('cart'), tabBarBadge: s.cartCount || undefined }} />
-        <Tab.Screen name="Orders" component={Orders} options={{ title: 'Заказы', tabBarIcon: icon('orders') }} />
         <Tab.Screen name="Me" component={Profile} options={{ title: 'Профиль', tabBarIcon: icon('user') }} />
       </>}
     </Tab.Navigator>
@@ -81,6 +82,7 @@ function Root() {
         <Stack.Screen name="Search" component={Search} options={{ animation: 'fade' }} />
         <Stack.Screen name="Checkout" component={CheckoutScreen} />
         <Stack.Screen name="Addr" component={AddrScreen} />
+        <Stack.Screen name="MyOrders" component={Orders} />
         <Stack.Screen name="History" component={History} />
         <Stack.Screen name="Promo" component={PromoScreen} />
       </Stack.Navigator>
@@ -89,7 +91,7 @@ function Root() {
 }
 
 export default function App() {
-  const [fonts] = useFonts({ Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold, Unbounded_700Bold, JetBrainsMono_700Bold });
+  const [fonts] = useFonts({ GolosText_400Regular, GolosText_500Medium, GolosText_600SemiBold, MontserratAlternates_700Bold, Manrope_800ExtraBold, JetBrainsMono_700Bold });
   const [intro, setIntro] = useState(true);
   // Витрину монтируем чуть позже, когда заставка уже пошла: в Expo Go первая отрисовка тяжёлая,
   // и анимация заставки не успевала стартовать — было видно только конец.

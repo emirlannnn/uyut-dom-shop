@@ -1,7 +1,7 @@
 // Корзина, оформление заказа, адреса и промокод
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { OK, RED, WARN, useTheme } from '../theme';
+import { ACC, INK, OK, RED, useTheme } from '../theme';
 import { colorsOf, colTx, DISTR, PAY, SHIP, STREETS, stFind } from '../data';
 import { useShop } from '../store';
 import { fmtPh } from '../util';
@@ -23,19 +23,19 @@ export function Cart({ navigation }: any) {
   const rows = s.lines.map(({ k, p, col, pick, q }) => {
     const id = p.id;
     if (q <= 0) return (
-      <View key={k} style={[card(t), { flexDirection: 'row', gap: 12, padding: 12, marginBottom: 10, alignItems: 'center' }]}>
-        <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 88 }}><ProductImage p={p} color={pick ? '' : col} radius={12} /></Pressable>
+      <View key={k} style={{ flexDirection: 'row', gap: 14, paddingVertical: 16, borderBottomWidth: 1, borderColor: t.line }}>
+        <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 92 }}><ProductImage p={p} color={pick ? '' : col} radius={16} /></Pressable>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-            <T b onPress={() => navigation.navigate('Product', { id })} style={{ flex: 1, lineHeight: 20 }}>{p.name}</T>
-            <IconBtn n="trash" size={32} label="Удалить" onPress={() => s.removeFromCart(k)} />
+            <T m size={16} onPress={() => navigation.navigate('Product', { id })} style={{ flex: 1, lineHeight: 21 }}>{p.name}</T>
+            <View style={{ marginTop: -10, marginRight: -10 }}><IconBtn n="trash" label="Удалить" color={t.mute} onPress={() => s.removeFromCart(k)} /></View>
           </View>
           {pick && p.stock > 0 ? <>
-            <T size={12} color={RED} style={{ marginBottom: 6 }}>{col ? `Цвета «${col}» больше нет, выберите другой` : 'Выберите цвет'}</T>
+            <T m size={14} color={RED} style={{ marginBottom: 6 }}>{col ? `Цвета «${col}» больше нет, выберите другой` : 'Выберите цвет'}</T>
             <ColorChips colors={colorsOf(p)} onPress={c => s.pickColor(k, c)} />
           </> : <>
             {!!col && <ColorName n={col} />}
-            <T size={12} color={RED}>Закончился, в заказ не попадёт</T>
+            <T m size={14} color={RED}>Закончился, в заказ не попадёт</T>
           </>}
         </View>
       </View>
@@ -43,18 +43,18 @@ export function Cart({ navigation }: any) {
     const all = s.inCart(id), u = s.unitFor(p, all), opt = all >= s.settings.th && !!p.whole && u < s.retail(p), left = s.settings.th - all;
     tot += u * q;
     return (
-      <View key={k} style={[card(t), { flexDirection: 'row', gap: 12, padding: 12, marginBottom: 10, alignItems: 'center' }]}>
-        <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 88 }}><ProductImage p={p} color={pick ? '' : col} radius={12} /></Pressable>
+      <View key={k} style={{ flexDirection: 'row', gap: 14, paddingVertical: 16, borderBottomWidth: 1, borderColor: t.line }}>
+        <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 92 }}><ProductImage p={p} color={pick ? '' : col} radius={16} /></Pressable>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-            <T b onPress={() => navigation.navigate('Product', { id })} style={{ flex: 1, lineHeight: 20 }}>{p.name}</T>
-            <IconBtn n="trash" size={32} label="Удалить" onPress={() => s.removeFromCart(k)} />
+            <T m size={16} onPress={() => navigation.navigate('Product', { id })} style={{ flex: 1, lineHeight: 21 }}>{p.name}</T>
+            <View style={{ marginTop: -10, marginRight: -10 }}><IconBtn n="trash" label="Удалить" color={t.mute} onPress={() => s.removeFromCart(k)} /></View>
           </View>
           {!!col && <ColorName n={col} />}
-          <T mute size={12}>{s.money(u)} за шт{opt ? <T b size={12} color={OK}> · опт</T> : null}</T>
-          {!opt && !!p.whole && left > 0 && left <= 5 && <T m size={12} color={WARN}>Ещё {left} шт до оптовой цены</T>}
+          <T mute size={14}>{s.money(u)} за шт{opt ? <T b size={14} color={OK}>, опт</T> : null}</T>
+          {!opt && !!p.whole && left > 0 && left <= 5 && <View style={{ alignSelf: 'flex-start', backgroundColor: ACC, borderRadius: 7, paddingHorizontal: 9, paddingVertical: 3, marginTop: 7 }}><T m size={13} color={INK}>Ещё {left} шт, цена {s.money(Math.min(p.whole, s.retail(p)))}</T></View>}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, flexWrap: 'wrap', gap: 8 }}>
-            <T xb size={16}>{s.money(u * q)}</T>
+            <T xb size={19}>{s.money(u * q)}</T>
             <Qty small value={q} onChange={n => (n <= 0 ? s.removeFromCart(k) : s.setCart(k, n))} />
           </View>
         </View>
@@ -64,7 +64,7 @@ export function Cart({ navigation }: any) {
   return (
     <Screen foot={<>
       <View><T mute size={12}>Итого</T><T xb size={22}>{s.money(tot)}</T></View>
-      <Btn style={{ flex: 1 }} title="Оформить" disabled={tot <= 0 && !s.lines.some(l => l.pick && l.p.stock > 0)} onPress={() => {
+      <Btn style={{ flex: 1 }} title="Оформить заказ" disabled={tot <= 0 && !s.lines.some(l => l.pick && l.p.stock > 0)} onPress={() => {
         if (s.needColor()) return;
         if (!s.session) { s.toCart.current = true; s.toast('Войдите, чтобы оформить заказ'); navigation.navigate('Me'); return; }
         if (s.owner) { s.toast('Владелец не оформляет заказы. Войдите как покупатель.'); return; }
@@ -87,7 +87,7 @@ export function CheckoutScreen({ navigation }: any) {
   const n = k.items.reduce((a, i) => a + i.qty, 0);
   const sumRow = (l: string, v: string) => <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T mute>{l}</T><T b>{v}</T></View>;
   const chev = <Icon n="chev" color={t.mute} />;
-  const finish = () => { setDone(null); navigation.popToTop(); navigation.navigate('Tabs', { screen: 'Orders' }); };
+  const finish = () => { setDone(null); navigation.popToTop(); navigation.navigate('MyOrders'); };
   const order = async () => { setBusy(true); try { const num = await s.placeOrder(); if (num) setDone(num); } finally { setBusy(false); } };
   return (
     <Screen foot={done ? undefined : <>
@@ -95,11 +95,11 @@ export function CheckoutScreen({ navigation }: any) {
       {pick || ad ? <Btn style={{ flex: 1 }} title="Заказать" loading={busy} disabled={!k.items.length} onPress={order} />
         : <Btn style={{ flex: 1 }} title="Указать адрес" onPress={() => navigation.navigate('Addr', { ck: true })} />}
     </>}>
-      <Bar title="Оформление заказа" />
+      <Bar title="Оформление" />
       {!done && <>
         <Lbl style={{ marginTop: 4 }}>Как получить</Lbl>
         <OptCard>{SHIP.map((x, i) => <OptLine key={x.id} title={x.n} sub={x.d} radio={k.sh.id === x.id} last={i === SHIP.length - 1}
-          right={<T b size={14}>{x.p ? s.money(x.p) : 'Бесплатно'}</T>} onPress={() => s.setCk({ ...s.ck, ship: x.id })} />)}</OptCard>
+          right={<T b>{x.p ? s.money(x.p) : 'Бесплатно'}</T>} onPress={() => s.setCk({ ...s.ck, ship: x.id })} />)}</OptCard>
         {!pick && <><Lbl>Куда привезти</Lbl>
           <OptCard><OptLine last icon="pin" title={ad ? ad.name : 'Добавить адрес'} sub={ad ? ad.text : 'Улица, дом, квартира'} right={chev} onPress={() => navigation.navigate('Addr', { ck: true })} /></OptCard></>}
         <Lbl>Оплата</Lbl>
@@ -108,9 +108,9 @@ export function CheckoutScreen({ navigation }: any) {
         <OptCard>
           {k.items.map(i => (
             <View key={i.pid} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderColor: t.line }}>
-              <View style={{ width: 48 }}><ProductImage p={s.P(i.pid)!} color={i.colors?.[0]?.n} radius={10} /></View>
-              <View style={{ flex: 1 }}><T size={14}>{i.name}</T><T mute size={13}>{i.qty} шт × {s.money(i.unit)}{i.opt ? ', опт' : ''}</T>{!!colTx(i) && <T mute size={13}>{colTx(i)}</T>}</View>
-              <T b size={14}>{s.money(i.qty * i.unit)}</T>
+              <View style={{ width: 56 }}><ProductImage p={s.P(i.pid)!} color={i.colors?.[0]?.n} radius={12} /></View>
+              <View style={{ flex: 1 }}><T>{i.name}</T><T mute size={14}>{i.qty} шт × {s.money(i.unit)}{i.opt ? ', опт' : ''}</T>{!!colTx(i) && <T mute size={14}>{colTx(i)}</T>}</View>
+              <T b>{s.money(i.qty * i.unit)}</T>
             </View>
           ))}
           <OptLine last icon="tag" title={k.pr ? `Промокод ${k.pr.code}` : 'Есть промокод?'} sub={k.pr ? `Скидка ${k.pr.pct}%` : undefined} right={chev} onPress={() => navigation.navigate('Promo')} />
@@ -119,13 +119,13 @@ export function CheckoutScreen({ navigation }: any) {
           {sumRow('Товары', s.money(k.goods))}
           {!!k.disc && sumRow('Скидка по промокоду', '−' + s.money(k.disc))}
           {sumRow(pick ? 'Самовывоз' : 'Доставка', k.ship ? s.money(k.ship) : 'Бесплатно')}
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderColor: t.line, paddingTop: 10 }}><T xb size={17}>Итого</T><T xb size={17}>{s.money(k.total)}</T></View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', borderTopWidth: 1, borderColor: t.line, paddingTop: 10 }}><T m>Итого</T><T xb size={24}>{s.money(k.total)}</T></View>
         </View>
       </>}
       <Sheet visible={!!done} onClose={finish}>
         <View style={{ alignItems: 'center', gap: 10, padding: 10 }}>
-          <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: OK, alignItems: 'center', justifyContent: 'center' }}><Icon n="ok" size={30} sw={2.4} color="#fff" /></View>
-          <T b size={20}>Заказ №{done} оформлен</T>
+          <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: OK, alignItems: 'center', justifyContent: 'center' }}><Icon n="ok" size={38} sw={2.6} color="#fff" /></View>
+          <T xb size={24} style={{ textAlign: 'center' }}>Заказ №{done} оформлен</T>
           <T mute style={{ textAlign: 'center' }}>Мы свяжемся с вами по номеру {s.session ? fmtPh(s.session.phone) : ''}.</T>
         </View>
         <Btn title="Понятно" onPress={finish} />
@@ -151,13 +151,13 @@ export function AddrScreen({ navigation, route }: any) {
           right={<IconBtn n="trash" label="Удалить адрес" onPress={() => s.delAddr(x.id)} />} />
       ))}</OptCard>}
       {s.addrs.length > 0 && !add ? <Btn kind="ghost" icon="plus" title="Добавить адрес" style={{ marginTop: 14 }} onPress={() => setAdd(true)} /> : <View style={{ gap: 14, marginTop: 12 }}>
-        {s.addrs.length > 0 && <T b size={16}>Новый адрес</T>}
+        {s.addrs.length > 0 && <T xb size={19}>Новый адрес</T>}
         <T mute size={14}>Доставляем по Бишкеку. Начните вводить улицу или микрорайон и выберите из списка.</T>
         <View>
           <Field label="Улица или микрорайон" placeholder="Например, Киевская или Джал" value={st} onChangeText={x => { setSt(x); setSure(false); }} autoCorrect={false} autoCapitalize="words" />
           {sug.map(x => (
-            <Pressable key={x} onPress={() => { setSt(x); setSure(false); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 12, borderBottomWidth: 1, borderColor: t.line }}>
-              <Icon n="pin" size={18} color={t.btn} /><T b>{x}</T>
+            <Pressable key={x} onPress={() => { setSt(x); setSure(false); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingHorizontal: 12, borderBottomWidth: 1, borderColor: t.line }}>
+              <Icon n="pin" size={20} /><T m>{x}</T>
             </Pressable>
           ))}
         </View>

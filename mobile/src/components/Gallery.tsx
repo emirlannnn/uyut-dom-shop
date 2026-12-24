@@ -1,7 +1,7 @@
 // Фото на странице товара: листаются пальцем, под ними миниатюры. При выборе цвета открывается фото этого цвета.
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
-import { RED, useTheme } from '../theme';
+import { useTheme } from '../theme';
 import type { Product } from '../data';
 import { usePics, useShop } from '../store';
 import { Photo, ProductImage, T } from './ui';
@@ -18,7 +18,7 @@ export function Gallery({ p, color }: { p: Product; color: string }) {
   // выбран цвет или догрузились фото: показываем фото этого цвета, без него — главное
   const byColor = color ? Math.max(0, a.findIndex(x => x.c === color)) : 0;
   useEffect(() => { if (w) go(byColor); }, [color, n, w]);
-  useEffect(() => { small.current?.scrollTo({ x: Math.max(0, i * 66 - w / 2 + 49), animated: true }); }, [i, w]);
+  useEffect(() => { small.current?.scrollTo({ x: Math.max(0, i * 72 - w / 2 + 52), animated: true }); }, [i, w]);
   if (n < 2) return <ProductImage p={p} radius={0} style={{ width: '100%', maxHeight: 440 }} />;
   const h = Math.min(w, 440);
   return (
@@ -33,8 +33,8 @@ export function Gallery({ p, color }: { p: Product; color: string }) {
       <ScrollView ref={small} horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
         {a.map((x, k) => (
           <Pressable key={k} onPress={() => go(k)} accessibilityRole="button" accessibilityLabel={`Фото ${k + 1}${x.c ? ', ' + x.c : ''}`} accessibilityState={{ selected: k === i }}
-            style={{ width: 58, height: 58, borderRadius: 12, padding: 2, borderWidth: 2, borderColor: k === i ? RED : 'transparent' }}>
-            <View style={{ flex: 1, borderRadius: 8, overflow: 'hidden' }}><Photo uri={x.img} /></View>
+            style={{ width: 64, height: 64, borderRadius: 14, padding: 2, borderWidth: 2, borderColor: k === i ? t.ink : 'transparent' }}>
+            <View style={{ flex: 1, borderRadius: 10, overflow: 'hidden' }}><Photo uri={x.img} /></View>
           </Pressable>
         ))}
       </ScrollView>
