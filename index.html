@@ -114,7 +114,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .sum div{display:flex;justify-content:space-between;gap:10px}.sum span{color:var(--mute)}.sum .big{border-top:1px solid var(--line);padding-top:10px;font-size:17px;font-weight:800}
 /* forms */
 label{display:grid;gap:6px;font-weight:600;font-size:14px}
-input[type=text],input[type=tel],input[type=email],input[type=password],input[type=number],select,textarea{height:52px;border:0;border-radius:14px;background:var(--tile);padding:0 16px;font-size:16px;width:100%;outline:none}
+input[type=text],input[type=tel],input[type=password],input[type=number],select,textarea{height:52px;border:0;border-radius:14px;background:var(--tile);padding:0 16px;font-size:16px;width:100%;outline:none}
 textarea{height:96px;padding:14px 16px;resize:vertical}
 .form{display:grid;gap:14px}
 .ck{display:flex;align-items:center;gap:10px;font-weight:600;min-height:40px}.ck input{width:22px;height:22px;accent-color:var(--ink)}
@@ -509,7 +509,10 @@ const waNum=()=>{const d=normPh(S.settings.wa==null?WA_DEF:S.settings.wa);return
 const waUrl=t=>'https://wa.me/'+waNum()+(t?'?text='+encodeURIComponent(t):'');
 const WAI='<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="fill:#25D366;stroke:none"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>';
 const fmtPh=p=>{const d=String(p||'');return /^996\d{9}$/.test(d)?'+996 '+d.slice(3,6)+' '+d.slice(6,9)+' '+d.slice(9):d};
-const mailOf=ph=>'p'+normPh(ph)+'@phone.uyut.app';
+// Firebase хранит вход по номеру как служебный адрес. SAFE — домен самого проекта Firebase, OLD — чужой домен, от него уходим
+const SAFE='@uigo-b6535.firebaseapp.com',OLD='@phone.uyut.app';
+const mailOf=(ph,dom=SAFE)=>'p'+normPh(ph)+dom;
+const mailPh=e=>{const m=/^p(\d+)(@.+)$/.exec(e||'');return m&&(m[2]===SAFE||m[2]===OLD)?m[1]:''};
 const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 let FB=null,profT;
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('Не удалось сохранить данные')}
@@ -862,14 +865,16 @@ function favsView(){
  const a=favs().map(P).filter(Boolean);
  return`<div class="bar">${st.stack.length>1?`<button class="ib" data-back aria-label="Назад">${ic('back')}</button>`:''}<h1>Избранное</h1></div>`+(a.length?grid(a):`<div class="empty">${ic('heart')}<h3>Пока пусто</h3><p>Нажмите на сердечко у товара, чтобы сохранить его.</p></div>`);
 }
-const mailCard=()=>CLOUD&&!realMail()?`<div class="ncard"><b>Привяжите свой email</b><span class="muted" style="font-size:13px">Сейчас аккаунт привязан только к номеру: пароль нельзя восстановить, а аккаунт защищён хуже.</span><button class="btn" data-linkmail>Привязать email</button></div>`:'';
+// Владельцу: что ещё сделать, чтобы его аккаунт ушёл с чужого домена
+const SAFEMSG={rules:'Сначала вставьте в Firebase новые правила базы. Затем выйдите и войдите снова.',toggle:'В Firebase откройте Authentication → Settings → User actions и снимите галочку «Email enumeration protection». Затем выйдите и войдите снова.',busy:'На ваш номер зарегистрирован второй аккаунт. В Firebase → Authentication удалите тот, чей адрес заканчивается на '+SAFE+', затем выйдите и войдите снова.'};
+const safeCard=()=>CLOUD&&!String(FB&&FB.auth.currentUser&&FB.auth.currentUser.email||'').endsWith(SAFE)?`<div class="ncard"><b>Аккаунт владельца ещё не защищён</b><span class="muted" style="font-size:13px">${SAFEMSG[st.safe]||'Выйдите и войдите снова, чтобы закончить защиту.'}</span></div>`:'';
 function profile(){
  const s=me();
  if(!s)return login();
- if(s.role==='owner')return`<div class="bar"><h1>Профиль</h1></div><div style="display:grid;justify-items:center;gap:8px;margin:12px 0 20px"><div class="av">${ic('chart')}</div><b style="font-size:20px">Владелец</b><span class="muted">${esc(S.settings.name)}</span>${realMail()?`<span class="muted">${esc(realMail())}</span>`:''}</div>${mailCard()}
+ if(s.role==='owner')return`<div class="bar"><h1>Профиль</h1></div><div style="display:grid;justify-items:center;gap:8px;margin:12px 0 20px"><div class="av">${ic('chart')}</div><b style="font-size:20px">Владелец</b><span class="muted">${esc(S.settings.name)}</span></div>${safeCard()}
  <div class="menu"><button data-tabgo="adm">${ic('chart')}<span>Панель владельца</span>${ic('chev','i chev')}</button>${standalone()?'':`<button data-install>${ic('plus')}<span>Установить на телефон</span>${ic('chev','i chev')}</button>`}<button data-logout>${ic('logout')}<span>Выйти</span></button></div>`;
  const u=prof();
- return`<div class="bar"><h1>Профиль</h1></div><div style="display:grid;justify-items:center;gap:6px;margin:12px 0 20px"><div class="av">${esc((u.name||'?')[0])}</div><b style="font-size:20px">${esc(u.name)}</b><span class="muted">${esc(fmtPh(s.phone))}</span>${realMail()?`<span class="muted">${esc(realMail())}</span>`:''}</div>${mailCard()}
+ return`<div class="bar"><h1>Профиль</h1></div><div style="display:grid;justify-items:center;gap:6px;margin:12px 0 20px"><div class="av">${esc((u.name||'?')[0])}</div><b style="font-size:20px">${esc(u.name)}</b><span class="muted">${esc(fmtPh(s.phone))}</span></div>
  <div class="menu"><button data-tabgo="orders">${ic('orders')}<span>Мои заказы</span>${ic('chev','i chev')}</button><button data-go="hist">${ic('box')}<span>История покупок</span>${ic('chev','i chev')}</button><button data-go="favs">${ic('heart')}<span>Избранное</span>${ic('chev','i chev')}</button><button data-go="addr">${ic('pin')}<span>Мои адреса</span>${ic('chev','i chev')}</button>${waNum()?`<button data-wa>${WAI}<span>Поддержка в WhatsApp</span>${ic('chev','i chev')}</button>`:''}${standalone()?'':`<button data-install>${ic('plus')}<span>Установить на телефон</span>${ic('chev','i chev')}</button>`}<button data-logout>${ic('logout')}<span>Выйти</span></button></div>`;
 }
 const EYE='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -879,10 +884,10 @@ function pwOk(a,b,min){const x=document.getElementById(a).value.trim(),y=documen
 function login(){
  const seg=`<div class="seg"><button data-lm="in" class="${st.lm==='in'?'on':''}">Вход</button><button data-lm="reg" class="${st.lm==='reg'?'on':''}">Регистрация</button></div>`,back=`<button type="button" class="link" data-lm="in" style="display:block;margin:6px auto">← Вход для покупателей</button>`;
  const h=`<div class="bar" style="justify-content:center;padding:14px 0 10px">${hLogo('big')}</div>`;
- if(st.lm==='own'&&CLOUD)return h+`<form class="form" id="fOwnC"><h2 style="font-size:26px">Вход для владельца</h2><label>Email или телефон владельца<input type="text" id="oPh" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>${pwF('Пароль','oPw','current-password',6)}<button class="btn">Войти</button><button type="button" class="link" data-forgot>Забыли пароль?</button><p class="muted">Аккаунт владельца один, создать второй нельзя.</p></form>${back}`;
+ if(st.lm==='own'&&CLOUD)return h+`<form class="form" id="fOwnC"><h2 style="font-size:26px">Вход для владельца</h2><label>Телефон владельца<input type="tel" id="oPh" inputmode="tel" autocomplete="username" required></label>${pwF('Пароль','oPw','current-password',6)}<button class="btn">Войти</button><p class="muted">Аккаунт владельца один, создать второй нельзя.</p></form>${back}`;
  if(st.lm==='own')return h+`<form class="form" id="fOwn"><h2 style="font-size:26px">Вход для владельца</h2><label>Логин<input type="text" id="oL" autocomplete="username" required></label>${pwF('Пароль','oP','current-password')}<button class="btn">Войти</button><p class="muted">Для демо: логин admin, пароль admin123. Смените их в панели → Настройки.</p></form>${back}`;
- if(st.lm==='reg')return h+seg+`<form class="form" id="fReg"><h2 style="font-size:26px">Создать аккаунт</h2><label>Имя<input type="text" id="rN" required></label><label>Email<input type="email" id="rE" inputmode="email" autocomplete="email" required></label><label>Телефон<input type="tel" id="rP" inputmode="tel" autocomplete="tel" placeholder="0555 123 456" required></label>${pw2('rW','rW2',CLOUD?6:4)}<button class="btn">Создать аккаунт</button><p class="muted">Входить вы будете по email и паролю. Телефон нужен, чтобы связаться с вами по заказу.</p></form>`;
- return h+seg+`<form class="form" id="fIn"><h2 style="font-size:26px">Вход в аккаунт</h2><label>Email или телефон<input type="text" id="iP" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>${pwF('Пароль','iW','current-password')}<button class="btn">Войти</button><button type="button" class="link" data-forgot>Забыли пароль?</button>${CLOUD?'<p class="muted">Регистрировались по номеру телефона? Введите номер вместо email.</p>':'<p class="muted">Для демо: телефон 0555000111, пароль 1234.</p>'}<button type="button" class="link owl" data-lm="own">Вход для владельца</button></form>${waNum()?`<button type="button" class="btn ghost" data-wa style="margin-top:14px">${WAI}Написать в поддержку в WhatsApp</button>`:''}${standalone()?'':`<button type="button" class="link" data-install style="display:block;margin:10px auto">Установить приложение на телефон</button>`}`;
+ if(st.lm==='reg')return h+seg+`<form class="form" id="fReg"><h2 style="font-size:26px">Создать аккаунт</h2><label>Имя<input type="text" id="rN" required></label><label>Телефон<input type="tel" id="rP" inputmode="tel" autocomplete="tel" placeholder="0555 123 456" required></label>${pw2('rW','rW2',CLOUD?6:4)}<button class="btn">Создать аккаунт</button><p class="muted">Входить вы будете по номеру телефона и паролю. По этому же номеру мы свяжемся с вами по заказу.</p></form>`;
+ return h+seg+`<form class="form" id="fIn"><h2 style="font-size:26px">Вход в аккаунт</h2><label>Телефон<input type="tel" id="iP" inputmode="tel" autocomplete="username" placeholder="0555 123 456" required></label>${pwF('Пароль','iW','current-password')}<button class="btn">Войти</button><button type="button" class="link" data-forgot>Забыли пароль?</button>${CLOUD?'':'<p class="muted">Для демо: телефон 0555000111, пароль 1234.</p>'}<button type="button" class="link owl" data-lm="own">Вход для владельца</button></form>${waNum()?`<button type="button" class="btn ghost" data-wa style="margin-top:14px">${WAI}Написать в поддержку в WhatsApp</button>`:''}${standalone()?'':`<button type="button" class="link" data-install style="display:block;margin:10px auto">Установить приложение на телефон</button>`}`;
 }
 
 function admin(){
@@ -1162,12 +1167,8 @@ document.addEventListener('click',e=>{
  if(d.lm){st.lm=d.lm;render();return}
  if('logout' in d){st.lm='in';if(CLOUD){FB&&pushOff().then(()=>FB.auth.signOut());return}S.session=null;save();tab('home');toast('Вы вышли');return}
  if('install' in d){installApp();return}
- if('linkmail' in d){(async()=>{
-  // У владельца адрес меняем, только когда правила базы уже узнают его по uid: иначе он потеряет панель
-  if(owner())try{await FB.db.collection('ownerCheck').doc('x').get({source:'server'})}catch(e){toast(/permission/i.test(e.code)?'Сначала вставьте в Firebase новые правила базы':'Нет соединения с интернетом');return}
-  sheet(`<form class="form" id="fLm"><h2 style="font-size:24px">Привязать email</h2><p class="muted">Мы отправим письмо со ссылкой. Когда вы её откроете, входить нужно будет по email, а не по номеру телефона. Пароль останется прежним, и его можно будет восстановить через почту.</p><label>Email<input type="email" id="lmE" inputmode="email" autocomplete="email" required></label>${pwF('Ваш пароль сейчас','lmW','current-password')}<button class="btn">Отправить письмо</button><button type="button" class="btn ghost" data-close>Отмена</button></form>`)})();return}
- if('notif' in d){askNotif();return}
- if('forgot' in d){if(!CLOUD){toast('В демо-версии письма не отправляются');return}const was=(document.getElementById('iP')||document.getElementById('oPh')).value.trim();sheet(`<form class="form" id="fFg"><h2 style="font-size:24px">Восстановить пароль</h2><p class="muted">Введите email, с которым вы регистрировались. Мы отправим письмо со ссылкой для нового пароля.</p><label>Email<input type="email" id="fgE" inputmode="email" autocomplete="email" value="${esc(was.includes('@')?was:'')}" required></label><button class="btn">Отправить письмо</button>${waNum()?`<p class="muted">Регистрировались по номеру телефона и не привязали email? Напишите нам.</p><button type="button" class="btn ghost" data-wa>${WAI}Написать в WhatsApp</button>`:''}<button type="button" class="btn ghost" data-close>Отмена</button></form>`);return}
+ if('waf' in d){if(waNum())window.open(waUrl('Здравствуйте! Не помню пароль от аккаунта на этот номер. Помогите восстановить вход'),'_blank','noopener');return}
+ if('forgot' in d){sheet(`<h2 style="font-size:24px;margin:0 0 10px">Забыли пароль?</h2><p>Напишите нам в WhatsApp с того номера, на который зарегистрирован аккаунт. Так мы убедимся, что номер ваш.</p><p>Мы удалим старый аккаунт, и вы сразу зарегистрируетесь с этим же номером и новым паролем.</p><p class="muted">Адреса, избранное и история заказов начнутся заново. Уже оформленные заказы мы доставим.</p>${waNum()?`<button class="btn" data-waf>${WAI}Написать в WhatsApp</button>`:''}<button class="btn ghost" data-close>Закрыть</button>`);return}
  if(d.adm){st.adm=d.adm;if(st.tab!=='adm'){st.tab='adm';st.stack=[{v:'adm'}]}render();scrollTo(0,0);const o=document.querySelector('.seg .on');if(o)o.scrollIntoView({block:'nearest',inline:'nearest'});return}
  if(d.of){st.ordF=d.of;render();return}
  if('newp' in d){editSheet(null);return}
@@ -1225,28 +1226,21 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('submit',e=>{
  e.preventDefault();const f=e.target,v=id=>document.getElementById(id).value.trim();
- if(f.id==='fOwnC'){cloudLogin(v('oPh'),v('oPw'));return}
+ if(f.id==='fOwnC'){cloudLogin(v('oPh'),v('oPw'),true);return}
  if(f.id==='fIn'&&CLOUD){cloudLogin(v('iP'),v('iW'));return}
- if(f.id==='fFg'){const em=v('fgE');if(!mailOk(em)){toast('Проверьте email');return}const b=f.querySelector('.btn');b.disabled=true;
-  FB.auth.sendPasswordResetEmail(em).catch(e=>{if(!/user-not-found/.test(e.code))throw e}).then(()=>mailSent('Если аккаунт с адресом '+em+' есть, на него придёт ссылка для нового пароля.')).catch(e=>{b.disabled=false;toast(authMsg(e))});return}
- if(f.id==='fLm'){const em=v('lmE'),u=FB.auth.currentUser;if(!u)return;if(!mailOk(em)){toast('Проверьте email');return}const b=f.querySelector('.btn');b.disabled=true;
-  (async()=>{await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,v('lmW')));
-   // номер был виден только в служебном email: до его замены сохраняем в профиль
-   await FB.db.collection('users').doc(u.uid).set({name:prof().name||'',phone:me().phone},{merge:true});
-   await u.verifyBeforeUpdateEmail(em);mailSent('Откройте письмо, которое пришло на '+em+', и нажмите на ссылку. После этого войдите с этим email и прежним паролем.')})().catch(e=>{b.disabled=false;toast(authMsg(e))});return}
- if(f.id==='fDone'){const ph=normPh(v('dP')),nm=v('dN'),u=FB.auth.currentUser;if(!u)return;if(!/^996\d{9}$/.test(ph)){toast('Введите номер полностью');return}const b=f.querySelector('.btn');b.disabled=true;
-  FB.db.collection('users').doc(u.uid).set({name:nm,phone:ph},{merge:true}).then(()=>{st.lock=false;closeS();onUser(u)}).catch(e=>{b.disabled=false;cErr(e)});return}
- if(f.id==='fReg'&&CLOUD){const ph=normPh(v('rP')),nm=v('rN'),em=v('rE');if(!mailOk(em)){toast('Проверьте email');return}if(!/^996\d{9}$/.test(ph)){toast('Введите номер полностью');return}const pw=pwOk('rW','rW2',6);if(!pw)return;
+ if(f.id==='fReg'&&CLOUD){const ph=normPh(v('rP')),nm=v('rN');if(!/^996\d{9}$/.test(ph)){toast('Введите номер полностью');return}const pw=pwOk('rW','rW2',6);if(!pw)return;
   const b=f.querySelector('.btn');b.disabled=true;holdAuth=true;
-  (async()=>{const {user}=await FB.auth.createUserWithEmailAndPassword(em,pw);
-   // если профиль не сохранился (пропал интернет), имя и телефон спросим при входе
-   await FB.db.collection('users').doc(user.uid).set({name:nm,phone:ph,favs:S.favs.guest||[],addrs:[],recent:[]},{merge:true}).then(()=>{pendReg={ph,nm}}).catch(e=>console.error(e));
-   user.sendEmailVerification().catch(e=>console.warn('письмо',e));release();toast('Аккаунт создан. Мы отправили письмо на '+em)
+  (async()=>{
+   // номер мог быть занят ещё на старом адресе (Firebase отвечает, только если выключена защита от перебора)
+   if((await FB.auth.fetchSignInMethodsForEmail(mailOf(ph,OLD)).catch(()=>[])).length)throw {code:'email-already'};
+   const {user}=await FB.auth.createUserWithEmailAndPassword(mailOf(ph),pw);pendReg={ph,nm};
+   await FB.db.collection('users').doc(user.uid).set({name:nm,phone:ph,favs:S.favs.guest||[],addrs:[],recent:[]},{merge:true}).catch(e=>console.error(e));
+   release();toast('Аккаунт создан')
   })().catch(e=>{holdAuth=false;b.disabled=false;toast(authMsg(e))});return}
- if(f.id==='fIn'){const id=v('iP'),u=S.users.find(x=>(id.includes('@')?x.email===id:normPh(x.phone)===normPh(id))&&x.pass===v('iW'));if(!u){toast('Неверный email, телефон или пароль');return}
+ if(f.id==='fIn'){const u=S.users.find(x=>normPh(x.phone)===normPh(v('iP'))&&x.pass===v('iW'));if(!u){toast('Неверный телефон или пароль');return}
   const g=S.carts.guest||{},gf=S.favs.guest||[];S.session={role:'user',phone:u.phone};const c=cart();for(const k in g)c[k]=(c[k]||0)+g[k];gf.forEach(x=>{if(!favs().includes(x))favs().push(x)});delete S.carts.guest;delete S.favs.guest;save();tab('home');toast('Здравствуйте, '+u.name+'!');return}
  if(f.id==='fReg'){const ph=v('rP').replace(/\s/g,'');if(normPh(ph).length<11){toast('Введите номер полностью');return}if(S.users.some(x=>normPh(x.phone)===normPh(ph))){toast('Этот телефон уже зарегистрирован');return}const pw=pwOk('rW','rW2',4);if(!pw)return;const nm=v('rN');
-  S.users.push({phone:ph,name:nm,email:v('rE'),pass:pw});S.session={role:'user',phone:ph};S.carts[ph]=S.carts.guest||{};S.favs[ph]=S.favs.guest||[];delete S.carts.guest;delete S.favs.guest;save();tab('home');toast('Аккаунт создан');return}
+  S.users.push({phone:ph,name:nm,pass:pw});S.session={role:'user',phone:ph};S.carts[ph]=S.carts.guest||{};S.favs[ph]=S.favs.guest||[];delete S.carts.guest;delete S.favs.guest;save();tab('home');toast('Аккаунт создан');return}
  if(f.id==='fOwn'){if(v('oL')===S.owner.login&&v('oP')===S.owner.pass){S.session={role:'owner'};save();st.adm='sum';tab('adm');toast('Вход выполнен')}else toast('Неверный логин или пароль');return}
  if(f.id==='fAddr'){const street=v('aS').trim(),known=STREETS.some(x=>x.toLowerCase()===street.toLowerCase());
   if(!known&&!f.dataset.sure){f.dataset.sure='1';toast('Такой улицы нет в списке Бишкека. Проверьте и нажмите ещё раз');return}
@@ -1277,12 +1271,18 @@ document.addEventListener('submit',e=>{
   supSave(s,[...f.querySelectorAll('input[name=uPid]:checked')].map(x=>x.value));closeS();st.adm='sup';render();toast(id?'Поставщик сохранён':'Поставщик добавлен');return}
 });
 
-const FAKE='@phone.uyut.app';let pendReg=null;
-// Настоящий email вошедшего покупателя. Старые аккаунты зарегистрированы по номеру, у них служебный адрес на FAKE
-const realMail=()=>{const e=FB&&FB.auth.currentUser&&FB.auth.currentUser.email||'';return e.endsWith(FAKE)?'':e};
-const mailOk=e=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)&&!e.toLowerCase().endsWith(FAKE);
-const mailSent=t=>sheet(`<div class="empty" style="padding:10px"><h3>Проверьте почту</h3><p>${esc(t)}</p><p>Письма нет? Посмотрите в папке «Спам».</p></div><button class="btn" data-close>Хорошо</button>`);
-async function cloudLogin(id,pw){try{await FB.auth.signInWithEmailAndPassword(id.includes('@')?id:mailOf(id),pw)}catch(e){toast(authMsg(e))}}
+let pendReg=null,fresh=false;
+// Сначала пробуем новый адрес номера, потом старый; владелец — наоборот: на новом адресе его номер мог занять чужой.
+// Самые старые аккаунты заведены на настоящий email: если ввести его в поле телефона, вход сработает, а дальше будет по номеру
+async function cloudLogin(id,pw,own){const a=id.includes('@')?[id]:[mailOf(id),mailOf(id,OLD)];if(own)a.reverse();
+ for(let i=0;i<a.length;i++)try{fresh=true;await FB.auth.signInWithEmailAndPassword(a[i],pw);return}catch(e){fresh=false;if(i===a.length-1||!/invalid-(login-)?cred|wrong-password|user-not-found/.test(e.code)){toast(authMsg(e));return}}}
+// Сразу после входа переводим аккаунт с чужого домена (или с настоящего email) на адрес номера. Пароль и заказы остаются
+async function toSafe(user,isO,phone){const em=user.email||'';if(em.endsWith(SAFE)||!fresh||!/^996\d{9}$/.test(phone))return;fresh=false;st.safe='';
+ // У владельца адрес меняем, только когда правила базы уже узнают его по uid: иначе он потеряет панель
+ if(isO)try{await FB.db.collection('ownerCheck').doc('x').get({source:'server'})}catch(e){if(/permission/i.test(e.code))st.safe='rules';render();return}
+ try{await user.updateEmail(mailOf(phone));if(!mailPh(em))toast('Теперь вы входите по номеру телефона')}
+ catch(e){console.warn('адрес',e.code);st.safe=/operation-not-allowed/.test(e.code)?'toggle':/already/.test(e.code)?'busy':''}
+ if(isO)render()}
 /* уведомления владельцу о новых заказах */
 const nNew=()=>owner()?S.orders.filter(o=>o.status==='new').length:0;
 let actx=null;document.addEventListener('pointerdown',()=>{try{if(!actx){actx=new (window.AudioContext||window.webkitAudioContext)()}if(actx.state==='suspended')actx.resume()}catch(e){}},{passive:true});
@@ -1316,7 +1316,7 @@ function installApp(){if(instEv){instEv.prompt();instEv.userChoice.then(r=>{if(r
 let holdAuth=false,onUser=null;
 const release=()=>{holdAuth=false;const u=FB.auth.currentUser;if((u||me())&&onUser)onUser(u)};
 function cErr(e){console.error(e);toast(/permission/i.test(e&&e.message)?'Нет прав на это действие':'Ошибка сети, попробуйте ещё раз')}
-const AUTHM=[['requires-recent-login','Выйдите и войдите снова, затем повторите'],['token-expired','Войдите снова'],['unauthorized-domain','Добавьте домен сайта в Firebase → Authentication → Authorized domains'],['operation-not-allowed','Вход по email и паролю не включён в Firebase'],['email-already','Такой аккаунт уже есть. Войдите или восстановите пароль'],['weak-password','Пароль — минимум 6 символов'],['quota','Слишком много писем за сегодня, попробуйте завтра'],['too-many','Слишком много попыток, подождите'],['network','Нет соединения с интернетом'],['invalid-email','Проверьте email'],['invalid','Неверный email, телефон или пароль'],['wrong-password','Неверный email, телефон или пароль'],['user-not-found','Неверный email, телефон или пароль']];
+const AUTHM=[['requires-recent-login','Выйдите и войдите снова, затем повторите'],['token-expired','Войдите снова'],['unauthorized-domain','Добавьте домен сайта в Firebase → Authentication → Authorized domains'],['operation-not-allowed','Вход по паролю не включён в Firebase (Email/Password)'],['email-already','Этот номер уже зарегистрирован. Войдите или восстановите пароль'],['weak-password','Пароль — минимум 6 символов'],['too-many','Слишком много попыток, подождите'],['network','Нет соединения с интернетом'],['invalid-email','Проверьте номер телефона'],['invalid','Неверный телефон или пароль'],['wrong-password','Неверный телефон или пароль'],['user-not-found','Неверный телефон или пароль']];
 function authMsg(e){const c=(e&&e.code)||'';for(const [k,m] of AUTHM)if(c.includes(k))return m;return 'Не получилось: '+(c||e&&e.message||'ошибка')}
 const clean=p=>{const o={...p};delete o.id;return JSON.parse(JSON.stringify(o))};
 function refresh(){if(cur().v==='reels'&&st.rSig===rsig())return;const a=document.activeElement;if(a&&A.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='sq'){a.addEventListener('blur',()=>render(),{once:true});return}render()}
@@ -1408,10 +1408,8 @@ async function cloudInit(){
 const em=user.email||'';
   const isO=await isOwn(user);
   let x={},bad=false;try{const d=await FB.db.collection('users').doc(user.uid).get();if(d.exists)x=d.data()}catch(e){console.error(e);bad=true}
-  if(!isO&&!x.phone&&!pendReg&&!em.endsWith(FAKE)){if(!user.providerData.some(p=>p.providerId==='password')){FB.auth.signOut();toast('Вход через Google отключён. Зарегистрируйтесь с email и паролем');return}
-   if(bad){toast('Не удалось загрузить профиль. Проверьте интернет и обновите страницу');return}
-   st.lock=true;sheet(`<form class="form" id="fDone"><h2 style="font-size:24px">Почти готово</h2><p class="muted">Укажите имя и телефон, чтобы мы могли связаться с вами по заказу.</p><label>Имя<input type="text" id="dN" autocomplete="name" required></label><label>Телефон<input type="tel" id="dP" inputmode="tel" autocomplete="tel" placeholder="0555 123 456" required></label><button class="btn">Сохранить</button></form>`);return}
-  const phone=x.phone||(pendReg&&pendReg.ph)||(em.endsWith(FAKE)?em.slice(1).split('@')[0]:'');
+  if(!isO&&!x.phone&&!pendReg&&!mailPh(em)){FB.auth.signOut();toast(bad?'Не удалось загрузить профиль. Проверьте интернет и войдите снова':'Войдите или зарегистрируйтесь по номеру телефона');return}
+  const phone=x.phone||(pendReg&&pendReg.ph)||mailPh(em);
   if(!x.name&&pendReg)x.name=pendReg.nm;pendReg=null;
   S.session={role:isO?'owner':'user',phone,uid:user.uid};
   try{S.profile={name:x.name||'',phone};
@@ -1432,7 +1430,7 @@ const em=user.email||'';
   save();
   pushReg();
   if(isO){st.adm='sum';tab('adm')}else tab('home');
-  toast((isO?'Вы вошли как владелец':'Здравствуйте'+(S.profile.name?', '+S.profile.name:'')+'!')+(realMail()?'':' Привяжите email в профиле'));
+  toast(isO?'Вы вошли как владелец':'Здравствуйте'+(S.profile.name?', '+S.profile.name:'')+'!');toSafe(user,isO,phone);
  });
 }
 try{if('serviceWorker' in navigator&&/^https:|^http:\/\/(localhost|127\.)/.test(location.href))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
