@@ -48,6 +48,12 @@ export const cleanOrd = (o: any) => {
   const n = (x: any) => (typeof x === 'number' && isFinite(x) ? x : 0);
   return {
     ...o, goods: n(o.goods), disc: n(o.disc), ship: n(o.ship), total: n(o.total), date: n(o.date),
-    items: (Array.isArray(o.items) ? o.items : []).filter((i: any) => i && typeof i === 'object').map((i: any) => ({ ...i, qty: n(i.qty), unit: n(i.unit) })),
+    items: (Array.isArray(o.items) ? o.items : []).filter((i: any) => i && typeof i === 'object').map((i: any) => ({ ...i, qty: n(o.at && o.q ? o.q[i.pid] : i.qty), unit: n(o.at && o.u ? o.u[i.pid] : i.unit) })),
   };
 };
+// Столько правила базы могут проверить за один заказ
+export const MAX_LINES = 15, MAX_QTY = 1000;
+export const once = (pr?: { d: string } | null) => !!pr && !/многораз/i.test(pr.d);
+export const firstOnly = (pr?: { d: string } | null) => once(pr) && /перв\S*\s+заказ/i.test(pr!.d);
+export const sortJ = (o: any) => JSON.stringify(o, (_, v) => (v && typeof v === 'object' && !Array.isArray(v)
+  ? Object.keys(v).sort().reduce((a: any, x) => { a[x] = v[x]; return a; }, {}) : v));

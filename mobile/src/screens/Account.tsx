@@ -163,7 +163,7 @@ export function OrderCard({ o, children, admin }: { o: Order; children?: React.R
       </View>
       <T mute size={14}>{date}{admin ? ` · ${o.name}, ${fmtPh(o.contact || o.phone)}${(o as any).phoneOk === false ? ' (номер не подтверждён по SMS)' : ''}` : ''}</T>
       <T mute size={14}>{[o.addr, o.shipName, o.payName, o.comment].filter(Boolean).join(' · ')}</T>
-      <T size={14}>{o.items.map(i => `${i.name} — ${i.qty} шт × ${s.money(i.unit)}${i.opt ? ' (опт)' : ''}`).join('\n')}</T>
+      <T size={14}>{o.items.map(i => `${(admin && s.P(i.pid)?.name) || i.name} — ${i.qty} шт × ${s.money(i.unit)}${i.opt ? ' (опт)' : ''}`).join('\n')}</T>
       {!!o.promo && <T mute size={14}>Промокод {o.promo}: −{s.money(o.disc || 0)}</T>}
       <T xb>Итого: {s.money(o.total)}</T>
       {!admin && <Steps status={o.status} />}

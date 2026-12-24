@@ -7,18 +7,17 @@ import {
   sendPasswordResetEmail, signInWithCredential, signInWithEmailAndPassword, signOut, updatePassword, type User,
 } from 'firebase/auth';
 import {
-  collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocs, onSnapshot, query, runTransaction, setDoc, updateDoc, where, writeBatch,
+  collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocFromServer, getDocs, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, ref as sref, uploadBytesResumable } from 'firebase/storage';
-import { auth, db, storage, functions } from './firebase';
-import { httpsCallable } from 'firebase/functions';
+import { auth, db, storage } from './firebase';
 import { deletePart, readPart, writePart } from './reelbytes';
 import { OWNER_HASH } from './config';
 import {
   DEFAULT_SETTINGS, PAY, SHIP, STAT, SMSG, WA_DEF, isDemo,
   type Addr, type Order, type Review, type OrderItem, type Product, type Reel, type Settings, type Status, type Supplier,
 } from './data';
-import { FAKE, authMsg, cleanOrd, mailOf, normPh, okQty, sha, uid as mkId } from './util';
+import { FAKE, authMsg, cleanOrd, firstOnly, MAX_LINES, MAX_QTY, mailOf, normPh, okQty, once, sortJ, sha, uid as mkId } from './util';
 import { buzz, notify, scheduleRemind, cancelRemind, setBadge } from './notify';
 
 export type Session = { role: 'user' | 'owner'; phone: string; uid: string } | null;
@@ -42,6 +41,7 @@ const clean = (p: Partial<Product>) => { const o: any = { ...p }; delete o.id; r
 function useShopState() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [fresh, setFresh] = useState({ p: false, s: false }); // пришли ли товары и настройки с сервера, а не из кэша
   const [loadErr, setLoadErr] = useState('');
   const [reelsRaw, setReels] = useState<Reel[]>([]);
   const [sups, setSups] = useState<Supplier[]>([]);
@@ -98,7 +98,7 @@ function useShopState() {
   const P = useCallback((id: string) => products.find(p => p.id === id), [products]);
   const money = useCallback((n: number) => Math.round(n).toLocaleString('ru-RU').replace(/\u202f|\u00a0/g, ' ') + ' ' + settings.cur, [settings.cur]);
   const retail = (p: Product) => Math.round(p.price * (1 - (p.disc || 0) / 100));
-  const unitFor = (p: Product, q: number) => (q >= settings.th && p.whole > 0 ? Math.min(p.whole, retail(p)) : retail(p));
+  const unitFor = (p: Product, q: number) => (q >= settings.th && p.whole > 0 ? Math.min(Math.round(p.whole), retail(p)) : retail(p));
   const isNew = (p: Product) => Date.now() - p.created < settings.newDays * 864e5;
   const soldMap = useMemo(() => {
     const m: Record<string, number> = {};
@@ -204,12 +204,14 @@ function useShopState() {
     const u1 = onSnapshot(collection(db, 'products'), q => {
       setProducts(q.docs.map(d => ({ ...(d.data() as any), id: d.id })));
       setLoaded(true); setLoadErr(''); clearTimeout(slow);
+      if (!q.metadata.fromCache) setFresh(f => (f.p ? f : { ...f, p: true }));
     }, e => { console.error(e); setLoaded(true); setLoadErr(String(e && (e as any).code || e)); clearTimeout(slow); });
     // рилсы читают все; если правила базы ещё не обновлены, раздел просто пуст
     const u4 = onSnapshot(collection(db, 'reviews'), q => setReviews(q.docs.map(d => ({ ...(d.data() as any), id: d.id }))), e => console.warn('reviews', e));
     const u3 = onSnapshot(collection(db, 'reels'), q => setReels(q.docs.map(d => ({ ...(d.data() as any), id: d.id }))), e => console.warn('reels', e));
     const u2 = onSnapshot(doc(db, 'meta', 'settings'), d => {
       if (d.exists()) setSettings(s => { const n = { ...s, ...(d.data() as any) }; if (n.name === 'Уютный дом') n.name = 'UiGo'; return n; });
+      if (!d.metadata.fromCache) setFresh(f => (f.s ? f : { ...f, s: true }));
     }, () => {});
     return () => { u1(); u2(); u3(); u4(); clearTimeout(slow); };
   }, []);
@@ -392,26 +394,19 @@ function useShopState() {
     if (!a) { toast('Добавьте адрес доставки'); return null; }
     const k = calc(); if (!k.items.length) { toast('Товаров нет в наличии'); return null; }
     if (!session) return null;
-    if (placing.current) return null; placing.current = true;
+    if (placing.current) return null;
+    if (k.items.length > MAX_LINES) { toast('В одном заказе может быть до ' + MAX_LINES + ' разных товаров. Остальные оформите вторым заказом'); return null; }
+    if (k.items.some(i => i.qty > MAX_QTY)) { toast('Не больше ' + MAX_QTY + ' шт одного товара в заказе. Для большей партии напишите нам'); return null; }
+    placing.current = true;
     // Номер попытки: повторная отправка того же заказа не создаст второй
     const oid = oidRef.current || (oidRef.current = doc(collection(db, 'orders')).id);
     try {
       let num: string;
       try {
-        // Заказ оформляет сервер: цены, скидку, доставку и остатки он берёт из базы
-        const r = await httpsCallable(functions, 'placeOrder')({
-          oid, items: k.items.map(i => ({ pid: i.pid, qty: i.qty })), ship: k.sh.id, pay: ck.pay,
-          promo: k.pr ? k.pr.code : '', addr: a.name + ': ' + a.text, total: k.total,
-        });
-        num = (r.data as any).num;
+        num = await safePlace(k, a, oid);
       } catch (e: any) {
-        const c = String(e && e.code || '').replace('functions/', '');
-        if (!['internal', 'not-found', 'unavailable'].includes(c)) {
-          oidRef.current = '';
-          toast(c === 'deadline-exceeded' ? 'Сервер не ответил. Проверьте «Мои заказы»' : String(e.message || 'Не удалось оформить заказ').replace(/\s*\[\d+\]$/, ''));
-          return null;
-        }
-        // Функция ещё не установлена в Firebase: по-старому. Новые правила базы этот путь закрывают.
+        if (!/permission/i.test((e && e.code) + ' ' + (e && e.message))) throw e;
+        // В базе ещё старые правила: оформляем по-старому. Новые правила этот путь закрывают.
         num = await directPlace(k, a, oid);
       }
       oidRef.current = '';
@@ -420,11 +415,56 @@ function useShopState() {
       return num;
     } catch (e: any) {
       const m = String(e && e.message || '');
-      toast(m.startsWith('stock:') ? 'Не хватает на складе: ' + m.slice(6) : 'Не удалось оформить заказ');
+      toast(m.startsWith('stock:') ? 'Не хватает на складе: ' + m.slice(6) : m.startsWith('say:') ? m.slice(4)
+        : /permission/i.test((e && e.code) + ' ' + m) ? 'Магазин не принял заказ: цены могли измениться. Откройте приложение заново и попробуйте ещё раз' : 'Не удалось оформить заказ. Проверьте интернет');
       if (!m.startsWith('stock:')) console.error(e);
       return null;
     } finally { placing.current = false; }
   }
+  // Заказ проверяют правила базы (firestore.rules.example на сайте): цены и промокоды они сверяют с meta/prices
+  async function safePlace(k: ReturnType<typeof calc>, a: Addr, oid: string): Promise<string> {
+    const me = session!, code = k.pr ? k.pr.code : '', first = firstOnly(k.pr), num = String(Date.now()).slice(-6);
+    const ref = doc(db, 'orders', oid), lock = doc(db, 'orderLocks', me.uid), use = once(k.pr) ? doc(db, 'promoUses', me.uid + '_' + code) : null;
+    const tel = (auth.currentUser?.phoneNumber || '').replace(/\D/g, '');
+    const firstMsg = 'say:Промокод ' + code + ' действует только на первый заказ. Уберите его и оформите снова';
+    if (first && orders.some(o => o.status !== 'cancel')) throw new Error(firstMsg);
+    await runTransaction(db, async tr => {
+      const refs = k.items.map(i => doc(db, 'products', i.pid));
+      const lk = await tr.get(lock), us = use ? await tr.get(use) : null, snaps = await Promise.all(refs.map(r => tr.get(r)));
+      if (us && us.exists()) throw new Error('say:Вы уже использовали промокод ' + code + '. Уберите его и оформите снова');
+      if (first && lk.exists()) throw new Error(firstMsg);
+      const L: any = lk.exists() ? lk.data() : null, same = L && Date.now() - L.start.toMillis() < 3600e3;
+      if (same && L.n >= 10) throw new Error('say:Слишком много заказов подряд. Попробуйте через час');
+      snaps.forEach((s, j) => { if (!(s.exists() && (s.data() as any).stock >= k.items[j].qty)) throw new Error('stock:' + k.items[j].name); });
+      snaps.forEach((s, j) => tr.update(refs[j], { stock: (s.data() as any).stock - k.items[j].qty, lastOrder: oid }));
+      tr.set(lock, same ? { start: L.start, n: L.n + 1, oid } : { start: serverTimestamp(), n: 1, oid });
+      if (use) tr.set(use, { uid: me.uid, oid });
+      // те же строки картами: по ним правила сверяют цены и количество (w — только опт)
+      const q: Record<string, number> = {}, u: Record<string, number> = {}, wq: Record<string, number> = {}, wu: Record<string, number> = {};
+      k.items.forEach(i => { q[i.pid] = i.qty; u[i.pid] = i.unit; if (i.qty >= settings.th && (P(i.pid)?.whole || 0) > 0) { wq[i.pid] = i.qty; wu[i.pid] = i.unit; } });
+      tr.set(ref, {
+        num, uid: me.uid, phone: tel || me.phone, contact: tel || me.phone, phoneOk: !!tel, name: (profile.name || '').slice(0, 60), addr: (a.name + ': ' + a.text).slice(0, 500),
+        items: k.items, pids: k.items.map(i => i.pid), q, u, wq, wu, goods: k.goods, ship: k.ship, shipName: k.sh.n, promo: code, disc: k.disc,
+        payName: (PAY.find(x => x.id === ck.pay) || PAY[0]).n, total: k.total, status: 'new', date: Date.now(), at: serverTimestamp(),
+      });
+    });
+    return num;
+  }
+  // Владелец: держим meta/prices в точности как витрина, так же как сайт (syncPrices в index.html)
+  useEffect(() => {
+    if (!owner || !fresh.p || !fresh.s) return;
+    const t = setTimeout(async () => {
+      try {
+        const r: Record<string, number> = {}, w: Record<string, number> = {}, promo: Record<string, any> = {};
+        products.forEach(p => { if (p.price > 0) { r[p.id] = retail(p); if (p.whole > 0) w[p.id] = Math.min(Math.round(p.whole), retail(p)); } });
+        promos.forEach(x => { if (!x.code.includes('/') && !promo[x.code]) promo[x.code] = { pct: x.pct, once: once(x), first: firstOnly(x) }; });
+        const th = Math.min(MAX_QTY, +settings.th || 10), qn = Array.from({ length: MAX_QTY }, (_, i) => i + 1);
+        const b = { r, w, th, qn, big: qn.slice(th - 1), promo }, ref = doc(db, 'meta', 'prices'), d = await getDocFromServer(ref);
+        if (!d.exists() || sortJ(d.data()) !== sortJ(b)) await setDoc(ref, b);
+      } catch (e) { console.warn('prices', e); }
+    }, 500);
+    return () => clearTimeout(t);
+  }, [owner, products, settings, fresh]);
   async function directPlace(k: ReturnType<typeof calc>, a: Addr, oid: string): Promise<string> {
     const ref = doc(db, 'orders', oid), num = String(Date.now()).slice(-6), session0 = session!;
     await runTransaction(db, async tr => {
@@ -446,6 +486,7 @@ function useShopState() {
     const was = o.status; if (was === st) return;
     const b = writeBatch(db);
     b.update(doc(db, 'orders', o.id), { status: st });
+    if ((o as any).at && o.promo && st === 'cancel') b.delete(doc(db, 'promoUses', (o as any).uid + '_' + o.promo));
     if ((st === 'cancel') !== (was === 'cancel')) o.items.forEach(i => {
       const p = productsRef.current.find(x => x.id === i.pid); if (!p || !okQty(i.qty)) return;
       b.update(doc(db, 'products', p.id), { stock: st === 'cancel' ? p.stock + i.qty : Math.max(0, p.stock - i.qty) });
