@@ -14,19 +14,106 @@ service cloud.firestore {
     }
 
     // Товары: читают все; создаёт, меняет и удаляет владелец.
-    // Остаток при заказе уменьшает серверная функция placeOrder, покупателю писать сюда нельзя.
+    // Покупатель может только уменьшить остаток, и только вместе со своим новым заказом
+    // и ровно на то количество, которое в нём указано.
     match /products/{id} {
+      // Порядок условий важен: на весь заказ у правил есть лимит в 1000 выражений
+      function byOrder() {
+        let n = request.resource.data;
+        let o = getAfter(/databases/$(database)/documents/orders/$(n.lastOrder)).data;
+        return n.diff(resource.data).affectedKeys().hasOnly(['stock', 'lastOrder'])
+          && o.at == request.time && n.stock >= 0 && resource.data.stock - n.stock == o.q[id];
+      }
       allow read: if true;
-      allow write: if isOwner();
+      allow create, delete: if isOwner();
+      allow update: if byOrder() || isOwner();
     }
 
-    // Заказы: создаёт только серверная функция placeOrder (functions/index.js), она берёт цены,
-    // скидку и остатки из базы. Покупатель видит свои заказы, владелец видит все и меняет статус.
-    // ВАЖНО: сначала установите функцию, потом публикуйте эти правила, иначе заказы не будут оформляться.
+    // Заказы: покупатель создаёт и видит свои, владелец видит все и меняет статус.
+    // Цены, порог опта и промокоды сверяются с meta/prices (его ведёт приложение владельца).
+    // ВАЖНО: до публикации этих правил владелец должен один раз войти на обновлённый сайт,
+    // чтобы появился meta/prices, иначе заказы не будут оформляться.
     match /orders/{id} {
-      allow create: if false;
+      // Заказ записан картами: q — количество по товарам, u — цена, wq и wu — то же только для опта.
+      // Карты сравниваются с базой целиком: правила не умеют циклы, а проверять строки по одной слишком дорого.
+      function has(part, whole) {
+        let x = part.diff(whole);
+        return x.addedKeys().size() == 0 && x.changedKeys().size() == 0;
+      }
+      function linesOk(d, b) {
+        let ids = d.pids.toSet();
+        let w = d.wq.keys().toSet();
+        let x = d.u.diff(b.r);
+        return ids.size() == d.pids.size() && d.q.keys().toSet() == ids && d.u.keys().toSet() == ids
+          && b.qn.hasAll(d.q.values())                                        // только целые от 1
+          && x.addedKeys().size() == 0 && x.changedKeys().hasOnly(w)          // цена из базы, кроме опта
+          && d.wu.keys().toSet() == w && has(d.wu, b.w) && has(d.wu, d.u)     // опт — оптовая цена из базы
+          && has(d.wq, d.q) && b.big.hasAll(d.wq.values());                   // и количество не меньше порога
+      }
+      function sum(q, u, p, n) {
+        return q[p[0]] * u[p[0]]
+          + (n > 1 ? q[p[1]] * u[p[1]]
+          + (n > 2 ? q[p[2]] * u[p[2]]
+          + (n > 3 ? q[p[3]] * u[p[3]]
+          + (n > 4 ? q[p[4]] * u[p[4]]
+          + (n > 5 ? q[p[5]] * u[p[5]]
+          + (n > 6 ? q[p[6]] * u[p[6]]
+          + (n > 7 ? q[p[7]] * u[p[7]]
+          + (n > 8 ? q[p[8]] * u[p[8]]
+          + (n > 9 ? q[p[9]] * u[p[9]]
+          + (n > 10 ? q[p[10]] * u[p[10]]
+          + (n > 11 ? q[p[11]] * u[p[11]]
+          + (n > 12 ? q[p[12]] * u[p[12]]
+          + (n > 13 ? q[p[13]] * u[p[13]]
+          + (n > 14 ? q[p[14]] * u[p[14]]
+          : 0): 0): 0): 0): 0): 0): 0): 0): 0): 0): 0): 0): 0): 0);
+      }
+      // Промокод: процент из базы; одноразовый занимает promoUses/{uid}_{код}; «первый заказ» — только без прошлых заказов
+      function promoOk(d, b) {
+        let p = b.promo[d.promo];
+        let use = /databases/$(database)/documents/promoUses/$(request.auth.uid + '_' + d.promo);
+        return d.disc == math.round(d.goods * p.pct / 100.0)
+          && (!p.once || (!exists(use) && getAfter(use).data.oid == id))
+          && (!p.first || !exists(/databases/$(database)/documents/orderLocks/$(request.auth.uid)));
+      }
+      function okOrder(d) {
+        let b = get(/databases/$(database)/documents/meta/prices).data;
+        let n = d.pids.size();
+        return d.uid == request.auth.uid && d.status == 'new' && d.at == request.time
+          && d.keys().hasOnly(['num', 'uid', 'phone', 'contact', 'phoneOk', 'name', 'addr', 'items', 'pids', 'q', 'u', 'wq', 'wu', 'goods', 'ship',
+            'shipName', 'promo', 'disc', 'payName', 'total', 'status', 'date', 'at'])
+          && id.matches('^[A-Za-z0-9]{20}$') && d.num.matches('^[0-9]{6}$') && d.date is int
+          && d.name.size() <= 60 && d.phone.size() <= 20 && d.contact == d.phone && d.addr.size() <= 500 && d.payName.size() <= 60
+          && d.phoneOk == ('phone_number' in request.auth.token)
+          && (!d.phoneOk || request.auth.token.phone_number == '+' + d.phone)
+          && d.items is list && d.items.size() == n && n >= 1 && n <= 15
+          && linesOk(d, b) && d.goods == sum(d.q, d.u, d.pids, n)
+          && (d.promo == '' ? d.disc == 0 : promoOk(d, b))
+          && d.ship == {'Самовывоз': 0, 'Обычная доставка': 150, 'Экспресс': 350}[d.shipName]
+          && d.total == d.goods - d.disc + d.ship
+          && getAfter(/databases/$(database)/documents/orderLocks/$(request.auth.uid)).data.oid == id;
+      }
+      allow create: if signedIn() && okOrder(request.resource.data);
       allow read: if isOwner() || (signedIn() && resource.data.uid == request.auth.uid);
       allow update, delete: if isOwner();
+    }
+
+    // Счётчик заказов покупателя: не больше 10 за час. Меняется в каждом заказе.
+    match /orderLocks/{uid} {
+      function fresh(d) { return d.start == request.time && d.n == 1; }
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid && fresh(request.resource.data);
+      allow update: if signedIn() && request.auth.uid == uid && (
+        (fresh(request.resource.data) && request.time > resource.data.start + duration.value(1, 'h'))
+        || (request.resource.data.start == resource.data.start && request.resource.data.n == resource.data.n + 1
+          && request.resource.data.n <= 10));
+    }
+
+    // Использованные промокоды: покупатель может только добавить свой, владелец — удалить при отмене заказа
+    match /promoUses/{id} {
+      allow get: if signedIn() && id.matches('^' + request.auth.uid + '_.*$');
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && id.matches('^' + request.auth.uid + '_.*$');
+      allow delete: if isOwner();
     }
 
     // Профиль покупателя: имя, избранное, адреса — только сам владелец профиля
