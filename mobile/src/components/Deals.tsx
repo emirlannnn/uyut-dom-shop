@@ -71,7 +71,7 @@ export function DealCard({ d, width }: { d: Deal; width: number }) {
         <View style={text}>
           <T size={14}>На первый заказ</T>
           <T h size={tight ? 38 : 44} style={{ marginTop: 2, marginBottom: 4 }}>−{d.pct}%</T>
-          <T style={{ lineHeight: 20 }}>{on ? 'Скидка уже в корзине' : 'Нажмите, и скидка появится в корзине'}</T>
+          <T style={{ lineHeight: 20 }}>{on ? 'Скидка учтётся в заказе' : 'Нажмите, и скидка учтётся в заказе'}</T>
           <View style={{ marginTop: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderRadius: 20, minHeight: 38, paddingHorizontal: 15 }}>
             {on && <Icon n="ok" size={18} color={OK} />}<T m size={14}>{d.code}</T>
           </View>
