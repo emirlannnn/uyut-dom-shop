@@ -1,5 +1,5 @@
 // Панель владельца: сводка, товары и остатки, заказы, настройки
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
@@ -7,7 +7,8 @@ import { ACC, F, NAVY, OK, RED, WARN, useTheme } from '../theme';
 import { CATS, STAT, initials, plural, type Order, type Product, type Settings, type Status, type Supplier, WA_DEF } from '../data';
 import { useShop } from '../store';
 import { daysAgo, fmtPh, normPh, okQty } from '../util';
-import { Bar, Btn, Check, Chip, Chips, Empty, Field, Icon, imgSource, ProductImage, Screen, Sec, Seg, Sheet, SupLine, T } from '../components/ui';
+import { Bar, Btn, Check, Chip, Chips, Empty, Field, Icon, imgSource, Photo, ProductImage, Screen, Sec, Seg, Sheet, SupLine, T } from '../components/ui';
+import { BgCutter, type Cutter } from '../components/BgCutter';
 import { NotifCard, OrderCard } from './Account';
 import { SmallBtn } from './Reviews';
 
@@ -224,10 +225,34 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
     (['price', 'whole'] as K[]).forEach(k => { if (by[k] === 'm') { if (+v > 0) nd[k] = priceBy(v, c[k]); } else nc[k] = mBy(v, d[k]); });
     setC(nc); setD(nd);
   }
+  // Фото: фон убираем сами и сразу показываем результат, исходное фото можно вернуть. Сохраняется то, что в d.img.
+  const cutter = useRef<Cutter>(null), run = useRef(0);
+  type Ph = { orig: string; now: 'orig' | 'cut' | 'cut2'; cut?: string; cut2?: string; plain?: boolean };
+  const [ph, setPh] = useState<Ph | null>(null);
+  const [cutting, setCutting] = useState(false);
+  useEffect(() => { run.current++; setPh(null); setCutting(false); }, [p]);
+  async function cut(h: Ph, k: 'cut' | 'cut2') {
+    const id = ++run.current;
+    let n: Ph = h;
+    if (!h[k]) {
+      setPh(h); setCutting(true);
+      try {
+        const r = await cutter.current!.cut(h.orig, k === 'cut2' ? 'plain' : 'auto');
+        if (id !== run.current) return;
+        if (r.url) n = { ...h, [k]: r.url, ...(k === 'cut' ? { plain: r.plain } : null) };
+        else s.toast('Товар не отделился от фона, оставил исходное фото');
+      } catch { if (id !== run.current) return; s.toast('Не удалось убрать фон. Проверьте интернет и попробуйте ещё раз'); }
+      setCutting(false);
+    }
+    const url = n[k];
+    if (url) { n = { ...n, now: k }; setD(x => ({ ...x, img: url })); }
+    setPh(n);
+  }
   async function pick() {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
     if (r.canceled || !r.assets[0]) return;
     const a = r.assets[0], m = 600;
+    let orig = '';
     try {
       const ctx = ImageManipulator.manipulate(a.uri);
       if (a.width && a.height && Math.max(a.width, a.height) > m) ctx.resize(a.width >= a.height ? { width: m } : { height: m });
@@ -235,11 +260,13 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
       // у JPEG нет прозрачности: фон PNG и WebP стал бы чёрным, поэтому их сохраняем в WebP
       const alpha = /png|webp/i.test(a.mimeType || a.fileName || a.uri);
       const out = await img.saveAsync({ compress: 0.8, format: alpha ? SaveFormat.WEBP : SaveFormat.JPEG, base64: true });
-      setD(x => ({ ...x, img: `data:image/${alpha ? 'webp' : 'jpeg'};base64,` + out.base64 }));
-      s.toast('Новое фото загружено');
-    } catch { s.toast('Не удалось открыть фото'); }
+      orig = `data:image/${alpha ? 'webp' : 'jpeg'};base64,` + out.base64;
+    } catch { s.toast('Не удалось открыть фото'); return; }
+    setD(x => ({ ...x, img: orig }));
+    await cut({ orig, now: 'orig' }, 'cut');
   }
   async function save() {
+    if (cutting) { s.toast('Подождите, фото ещё обрабатывается'); return; }
     if (!d.name.trim() || !(+d.price > 0) || d.stock === '') { s.toast('Заполните название, цену и остаток'); return; }
     const data: any = { name: d.name.trim(), cat: d.cat, price: +d.price, whole: +d.whole || 0, stock: Math.max(0, +d.stock || 0), disc: Math.min(90, Math.max(0, +d.disc || 0)), desc: d.desc.trim(), img: d.img };
     if (base) {
@@ -289,12 +316,21 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
       {!s.sups.length && <T mute size={12}>Поставщиков можно добавить в панели: «Поставщики».</T>}
       <Field label="Описание" multiline value={d.desc} onChangeText={x => setD({ ...d, desc: x })} />
       <T m size={14}>Фото</T>
-      <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-        <View style={{ width: 72, height: 72, borderRadius: 14, backgroundColor: t.tile, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-          {preview ? <Image source={preview} style={{ width: '100%', height: '100%' }} /> : <Icon n="image" color={t.mute} />}
+      <Btn kind="ghost" icon="image" title={preview ? 'Заменить фото' : 'Выбрать фото'} disabled={cutting} onPress={pick} />
+      {preview && <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+        <View style={{ width: 120, height: 120, borderRadius: 14, overflow: 'hidden', opacity: cutting ? 0.4 : 1 }}><Photo uri={preview.uri} /></View>
+        <View style={{ flex: 1, gap: 8 }}>
+          {cutting ? <T mute size={13}>Убираю фон… В первый раз это может занять до минуты</T>
+            : ph ? <>
+              <Chip title="Без фона" on={ph.now === 'cut'} onPress={() => cut(ph, 'cut')} />
+              {ph.plain && <Chip title="Другой способ" on={ph.now === 'cut2'} onPress={() => cut(ph, 'cut2')} />}
+              <Chip title="Исходное фото" on={ph.now === 'orig'} onPress={() => { setPh({ ...ph, now: 'orig' }); setD(x => ({ ...x, img: ph.orig })); }} />
+            </>
+              : preview.uri.slice(0, 40).includes('cut=1') ? <T mute size={13}>Фон уже убран</T>
+                : <Chip title="Убрать фон" on={false} onPress={() => cut({ orig: preview.uri, now: 'orig' }, 'cut')} />}
         </View>
-        <Btn kind="ghost" icon="image" title={preview ? 'Заменить фото' : 'Выбрать фото'} style={{ flex: 1 }} onPress={pick} />
-      </View>
+      </View>}
+      {!!p && <BgCutter ref={cutter} />}
       {!preview && <T mute size={13}>Без фото будет показан значок категории</T>}
       {!isNewP && <Check label="Показывать в новинках" value={neu} onChange={setNeu} />}
       <Btn title="Сохранить" loading={busy} onPress={save} />

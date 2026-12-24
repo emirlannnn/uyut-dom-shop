@@ -12,7 +12,7 @@ import { File, Paths } from 'expo-file-system';
 import { ACC, INK, NAVY, RED, useTheme } from '../theme';
 import { abs, type Product, type Reel } from '../data';
 import { useShop } from '../store';
-import { Btn, Empty, Field, Glyph, Icon, imgSource, T, Sheet } from '../components/ui';
+import { Btn, Empty, Field, Glyph, Icon, imgSource, Photo, T, Sheet } from '../components/ui';
 
 // ---- источник видео: ссылка или файл, собранный из частей в Firestore
 const srcCache: Record<string, Promise<string>> = {};
@@ -84,7 +84,7 @@ function ReelItem({ r, h, active, near, sound, setSound, onEdit }: {
         {p && (
           <Pressable onPress={() => nav.navigate('Product', { id: p.id })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(255,255,255,.94)', borderRadius: 16, padding: 8 }}>
             <View style={{ width: 48, height: 48, borderRadius: 10, overflow: 'hidden', backgroundColor: '#FFF6DD', alignItems: 'center', justifyContent: 'center' }}>
-              {pSrc ? <Image source={pSrc} style={{ width: '100%', height: '100%' }} /> : <Glyph cat={p.cat} size={30} />}
+              {pSrc ? <Photo uri={pSrc.uri} /> : <Glyph cat={p.cat} size={30} />}
             </View>
             <View style={{ flex: 1 }}>
               <T b size={13} color={INK} numberOfLines={1}>{p.name}</T>
