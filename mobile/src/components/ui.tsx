@@ -6,7 +6,7 @@ import {
 import { SvgXml } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { ACC, F, NAVY, RED, SHADOW, useTheme } from '../theme';
+import { ACC, F, NAVY, RED, useTheme } from '../theme';
 import { type Product } from '../data';
 import { useShop } from '../store';
 
@@ -24,7 +24,7 @@ const I: Record<string, string> = {
   pin: '<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
   truck: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',
   tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>',
-  wallet: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M16 12h5M3 9h18"/>', chev: '<path d="M9 5l7 7-7 7"/>',
+  wallet: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M16 12h5M3 9h18"/>', chev: '<path d="M9 5l7 7-7 7"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', warn: '<path d="M12 4l9 16H3zM12 10v4M12 17v.1"/>', redo: '<path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4h4"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', plus: '<path d="M12 5v14M5 12h14"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', logout: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
   box: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>', bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
@@ -85,15 +85,14 @@ export function Btn({ title, onPress, icon, kind = 'main', disabled, style, load
   title: string; onPress?: () => void; icon?: string; kind?: 'main' | 'ghost' | 'red' | 'outline'; disabled?: boolean; style?: StyleProp<ViewStyle>; loading?: boolean; left?: React.ReactNode;
 }) {
   const t = useTheme();
-  const bg = kind === 'main' ? t.btn : kind === 'red' ? RED : kind === 'outline' ? t.bg : t.tile;
+  const bg = kind === 'main' ? t.btn : kind === 'red' ? RED : kind === 'outline' ? t.bg : t.card;
   const fg = kind === 'main' ? t.btnInk : kind === 'red' ? '#fff' : t.ink;
   return (
     <Pressable onPress={onPress} disabled={disabled || loading} accessibilityRole="button"
       style={({ pressed }) => [{
-        backgroundColor: bg, borderRadius: 999, minHeight: 56, paddingHorizontal: kind === 'ghost' ? 14 : 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+        backgroundColor: bg, borderRadius: 12, minHeight: 52, paddingHorizontal: kind === 'ghost' ? 14 : 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
         opacity: disabled ? 0.4 : 1, transform: [{ scale: pressed ? 0.98 : 1 }],
-        ...(kind === 'outline' ? { borderWidth: 1.5, borderColor: t.line } : {}),
-        ...(kind === 'main' ? { shadowColor: NAVY, shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 4 } : {}),
+        ...(kind === 'outline' || kind === 'ghost' ? { borderWidth: 1, borderColor: t.line } : {}),
       }, style]}>
       {loading ? <ActivityIndicator color={fg} /> : <>{left}{icon && <Icon n={icon} color={icon === 'wa' && kind !== 'main' && kind !== 'red' ? WA_GREEN : fg} />}<T b size={kind === 'ghost' ? 15 : 16} color={fg}>{title}</T></>}
     </Pressable>
@@ -113,8 +112,8 @@ export function Badge({ n }: { n: number }) {
 export function Chip({ title, on, onPress }: { title: string; on?: boolean; onPress?: () => void }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} style={{ backgroundColor: on ? t.chipOn : t.card, borderRadius: 999, paddingHorizontal: 16, minHeight: 38, justifyContent: 'center', ...SHADOW, shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 1 }}>
-      <T b size={14} color={on ? t.chipOnInk : t.ink}>{title}</T>
+    <Pressable onPress={onPress} style={{ backgroundColor: on ? t.chipOn : t.card, borderRadius: 10, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center', borderWidth: 1, borderColor: on ? t.chipOn : t.line }}>
+      <T m size={14} color={on ? t.chipOnInk : t.ink}>{title}</T>
     </Pressable>
   );
 }
@@ -141,7 +140,7 @@ export function Foot({ children }: { children: React.ReactNode }) {
   const t = useTheme();
   const ins = useSafeAreaInsets();
   return (
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.card, ...SHADOW, shadowOpacity: 0.1, shadowOffset: { width: 0, height: -8 }, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14 + ins.bottom, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.card, borderTopWidth: 1, borderColor: t.line, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 + ins.bottom, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
       {children}
     </View>
   );
@@ -170,7 +169,7 @@ export function Lbl({ children, style }: { children: React.ReactNode; style?: St
 export function Hr() { const t = useTheme(); return <View style={{ height: 1, backgroundColor: t.line, marginVertical: 16 }} />; }
 export function Pill({ children, bg, color }: { children: React.ReactNode; bg?: string; color?: string }) {
   const t = useTheme();
-  return <View style={{ borderRadius: 6, backgroundColor: bg || t.tile, paddingHorizontal: 8, paddingVertical: 1 }}><T m size={12} color={color}>{children}</T></View>;
+  return <View style={{ borderRadius: 6, backgroundColor: bg || t.card, borderWidth: 1, borderColor: bg || t.line, paddingHorizontal: 8, paddingVertical: 1 }}><T m size={12} color={color}>{children}</T></View>;
 }
 
 export function Empty({ icon, title, text, children }: { icon?: string; title: string; text?: string; children?: React.ReactNode }) {
@@ -192,7 +191,7 @@ export function Field({ label, style, ...p }: TextInputProps & { label?: string;
     <View style={[{ gap: 6 }, style]}>
       {label && <T m size={14}>{label}</T>}
       <TextInput placeholderTextColor={t.mute} {...p}
-        style={{ minHeight: p.multiline ? 96 : 52, borderRadius: 14, backgroundColor: t.card, borderWidth: 1.5, borderColor: t.line, paddingHorizontal: 16, paddingVertical: p.multiline ? 14 : 0, fontSize: 16, color: t.ink, fontFamily: F.r, textAlignVertical: p.multiline ? 'top' : 'center' }} />
+        style={{ minHeight: p.multiline ? 96 : 52, borderRadius: 12, backgroundColor: t.card, borderWidth: 1.5, borderColor: t.line, paddingHorizontal: 16, paddingVertical: p.multiline ? 14 : 0, fontSize: 16, color: t.ink, fontFamily: F.r, textAlignVertical: p.multiline ? 'top' : 'center' }} />
     </View>
   );
 }
@@ -205,7 +204,7 @@ export function PwField({ label = 'Пароль', ...p }: TextInputProps & { lab
       <T m size={14}>{label}</T>
       <View style={{ justifyContent: 'center' }}>
         <TextInput placeholderTextColor={t.mute} autoCapitalize="none" autoCorrect={false} {...p} secureTextEntry={!show}
-          style={{ minHeight: 52, borderRadius: 14, backgroundColor: t.card, borderWidth: 1.5, borderColor: t.line, paddingLeft: 16, paddingRight: 128, fontSize: 16, color: t.ink, fontFamily: show ? F.mono : F.r, letterSpacing: show ? 1 : 0 }} />
+          style={{ minHeight: 52, borderRadius: 12, backgroundColor: t.card, borderWidth: 1.5, borderColor: t.line, paddingLeft: 16, paddingRight: 128, fontSize: 16, color: t.ink, fontFamily: show ? F.mono : F.r, letterSpacing: show ? 1 : 0 }} />
         <Pressable onPress={() => setShow(v => !v)} accessibilityRole="button" accessibilityLabel={show ? 'Скрыть пароль' : 'Показать пароль'}
           style={{ position: 'absolute', right: 6, height: 40, paddingHorizontal: 12, borderRadius: 20, backgroundColor: show ? NAVY : ACC, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Icon n="eye" size={16} sw={2.2} color={show ? ACC : NAVY} />
@@ -218,14 +217,14 @@ export function PwField({ label = 'Пароль', ...p }: TextInputProps & { lab
 // Подсказка под вторым паролем: совпадают или нет
 export function PwMatch({ a, b }: { a: string; b: string }) {
   if (!b) return null;
-  return <T b size={13} color={a === b ? '#1a8a3a' : RED} style={{ marginTop: -6 }}>{a === b ? '✓ Пароли совпадают' : 'Пароли не совпадают'}</T>;
+  return <T b size={13} color={a === b ? '#1a8a3a' : RED} style={{ marginTop: -6 }}>{a === b ? 'Пароли совпадают' : 'Пароли не совпадают'}</T>;
 }
 export function Check({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   const t = useTheme();
   return (
     <Pressable onPress={() => onChange(!value)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40 }} accessibilityRole="checkbox" accessibilityState={{ checked: value }}>
       <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: t.btn, backgroundColor: value ? t.btn : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-        {value && <T b size={13} color={t.btnInk}>✓</T>}
+        {value && <Icon n="ok" size={16} sw={3} color={t.btnInk} />}
       </View>
       <T m style={{ flex: 1 }}>{label}</T>
     </Pressable>
@@ -248,29 +247,45 @@ export function Seg({ items, value, onChange, scroll }: { items: [string, string
 export function OptRow({ icon, title, sub, right, radio, onPress }: { icon: string; title: string; sub?: string; right?: React.ReactNode; radio?: boolean; onPress?: () => void }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [card(t), { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, marginBottom: 14, borderWidth: 2, borderColor: radio ? RED : 'transparent', transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
-      <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: t.tile, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.btn, alignItems: 'center', justifyContent: 'center' }}><Icon n={icon} size={18} color={t.btnInk} /></View>
-      </View>
+    <Pressable onPress={onPress} style={({ pressed }) => [card(t), { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, marginBottom: 10, borderWidth: 1, borderColor: radio ? RED : t.line, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+      <Icon n={icon} color={RED} />
       <View style={{ flex: 1 }}><T b>{title}</T>{!!sub && <T mute size={13}>{sub}</T>}</View>
       {right}
       {radio !== undefined && <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: t.btn, alignItems: 'center', justifyContent: 'center' }}>{radio && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: t.btn }} />}</View>}
     </Pressable>
   );
 }
-export const card = (t: ReturnType<typeof useTheme>): ViewStyle => ({ backgroundColor: t.card, borderRadius: 22, ...SHADOW, shadowOpacity: 0.07 });
+export const card = (t: ReturnType<typeof useTheme>): ViewStyle => ({ backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.line });
+
+// Строки в одной карточке: способ доставки, оплата, адрес
+export function OptCard({ children }: { children: React.ReactNode }) {
+  const t = useTheme();
+  return <View style={[card(t), { paddingHorizontal: 14 }]}>{children}</View>;
+}
+export function OptLine({ icon, radio, title, sub, right, onPress, last }: { icon?: string; radio?: boolean; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; last?: boolean }) {
+  const t = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole={radio === undefined ? 'button' : 'radio'} accessibilityState={radio === undefined ? undefined : { checked: radio }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10, borderBottomWidth: last ? 0 : 1, borderColor: t.line }}>
+      {radio !== undefined && <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: t.btn, alignItems: 'center', justifyContent: 'center' }}>{radio && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: t.btn }} />}</View>}
+      {icon && <Icon n={icon} color={RED} />}
+      <View style={{ flex: 1 }}><T m>{title}</T>{!!sub && <T mute size={13}>{sub}</T>}</View>
+      {right}
+    </Pressable>
+  );
+}
 
 // ---- количество
 export function Qty({ value, onChange, small }: { value: number; onChange: (n: number) => void; small?: boolean }) {
   const t = useTheme();
   const [txt, setTxt] = useState(String(value));
   useEffect(() => setTxt(String(value)), [value]);
-  const s = small ? 30 : 36;
+  const s = small ? 38 : 40;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: t.tile, borderRadius: 999, padding: 4 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: t.tile, borderRadius: 12, padding: 2 }}>
       <Pressable accessibilityLabel="Меньше" onPress={() => onChange(value - 1)} style={{ width: s, height: s, borderRadius: s / 2, alignItems: 'center', justifyContent: 'center' }}><T xb size={20} color={t.btn}>−</T></Pressable>
       <TextInput value={txt} onChangeText={x => setTxt(x.replace(/\D/g, ''))} onEndEditing={() => onChange(Math.max(0, +txt || 0))} keyboardType="number-pad" accessibilityLabel="Количество"
-        style={{ width: small ? 42 : 48, textAlign: 'center', fontFamily: F.xb, fontSize: small ? 15 : 16, color: t.ink, padding: 0 }} />
+        style={{ width: small ? 36 : 44, textAlign: 'center', fontFamily: F.xb, fontSize: small ? 15 : 16, color: t.ink, padding: 0 }} />
       <Pressable accessibilityLabel="Больше" onPress={() => onChange(value + 1)} style={{ width: s, height: s, borderRadius: s / 2, alignItems: 'center', justifyContent: 'center' }}><T xb size={20} color={t.btn}>+</T></Pressable>
     </View>
   );
@@ -284,7 +299,7 @@ export function Sheet({ visible, onClose, title, children, lock }: { visible: bo
     <Modal visible={visible} transparent animationType="slide" onRequestClose={() => { if (!lock) onClose(); }} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,.5)' }]} onPress={() => !lock && onClose()} />
-        <View style={{ backgroundColor: t.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '90%' }}>
+        <View style={{ backgroundColor: t.bg, borderTopLeftRadius: 18, borderTopRightRadius: 18, maxHeight: '90%' }}>
           <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: t.line, alignSelf: 'center', marginTop: 12 }} />
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingTop: 14, paddingBottom: 24 + ins.bottom, gap: 14 }}>
             {title && <T b size={20} style={{ textAlign: 'center', paddingBottom: 12, borderBottomWidth: 1, borderColor: t.line }}>{title}</T>}
@@ -302,16 +317,20 @@ export function Toast() {
   const t = useTheme();
   const ins = useSafeAreaInsets();
   const op = useRef(new Animated.Value(0)).current;
-  const [txt, setTxt] = useState('');
+  const [msg, setMsg] = useState<typeof toastMsg>(null);
+  const hide = () => { op.stopAnimation(); op.setValue(0); setMsg(null); };
   useEffect(() => {
     if (!toastMsg) return;
-    setTxt(toastMsg.t);
+    setMsg(toastMsg);
     op.setValue(0);
-    Animated.sequence([Animated.timing(op, { toValue: 1, duration: 150, useNativeDriver: true }), Animated.delay(2000), Animated.timing(op, { toValue: 0, duration: 250, useNativeDriver: true })]).start();
+    Animated.sequence([Animated.timing(op, { toValue: 1, duration: 150, useNativeDriver: true }), Animated.delay(toastMsg.undo ? 4800 : 2000), Animated.timing(op, { toValue: 0, duration: 250, useNativeDriver: true })]).start(({ finished }) => { if (finished) setMsg(null); });
   }, [toastMsg]);
   return (
-    <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 20, right: 20, bottom: 96 + ins.bottom, alignItems: 'center', opacity: op }}>
-      {!!txt && <View style={{ backgroundColor: t.btn, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 12 }}><T m size={14} color={t.btnInk} style={{ textAlign: 'center' }}>{txt}</T></View>}
+    <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 20, right: 20, top: 12 + ins.top, alignItems: 'center', opacity: op }}>
+      {!!msg && <View pointerEvents={msg.undo ? 'auto' : 'none'} accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: t.ink, borderRadius: 12, paddingHorizontal: 18, paddingVertical: 12 }}>
+        <T m size={14} color="#fff" style={{ flexShrink: 1 }}>{msg.t}</T>
+        {msg.undo && <Pressable hitSlop={12} accessibilityRole="button" onPress={() => { msg.undo!(); hide(); }}><T xb size={14} color={ACC}>Вернуть</T></Pressable>}
+      </View>}
     </Animated.View>
   );
 }

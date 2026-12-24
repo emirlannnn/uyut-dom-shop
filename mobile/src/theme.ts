@@ -7,8 +7,6 @@ export const RED = '#E53E2F';
 export const INK = '#2A1D18';
 export const OK = '#1f9d55';
 export const WARN = '#d08a00';
-// тёплая тень, как box-shadow на сайте (rgba(160,90,0,…))
-export const SHADOW = { shadowColor: '#A05A00', shadowOpacity: 0.1, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 };
 
 const light = {
   dark: false, bg: '#FFFBF1', tile: '#FFF1CC', line: '#F6E6BE', ink: INK, mute: '#8C7A6B',

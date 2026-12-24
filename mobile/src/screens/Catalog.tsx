@@ -4,17 +4,24 @@ import { ReviewsBlock, Stars } from './Reviews';
 import { plural } from '../data';
 import { Image, Linking, NativeScrollEvent, NativeSyntheticEvent, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { BlurView } from 'expo-blur';
-import Svg, { Defs, LinearGradient as SvgGrad, Rect, Stop } from 'react-native-svg';
 import { HomeLogo } from '../components/HomeLogo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ACC, F, INK, NAVY, OK, RED, SHADOW, useTheme } from '../theme';
-import { CATS, catOf } from '../data';
-import { EMPTY_F, useShop, type Filters } from '../store';
+import { ACC, F, OK, RED, useTheme } from '../theme';
+import { CATS, catOf, SHIP } from '../data';
+import { countF, EMPTY_F, hit, useShop, type Filters } from '../store';
 import { Grid } from '../components/ProductCard';
 import { ReelButton, ReelsRow } from './Reels';
 import {
-  Bar, Btn, card, Chip, Chips, Empty, Foot, Glyph, Hr, Icon, IconBtn, imgSource, Lbl, Pill, ProductImage, Qty, Screen, Sec, Sheet, T, Field,
+  Bar, Btn, card, Chip, Chips, Empty, Foot, Glyph, Hr, Icon, IconBtn, imgSource, Lbl, OptCard, OptLine, Pill, ProductImage, Qty, Screen, Sec, Sheet, T, Field,
 } from '../components/ui';
+
+const hi = () => { const h = new Date().getHours(); return h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер'; };
+// Пока товары загружаются, показываем пустые карточки, а не «товаров нет»
+function Skeleton() {
+  const t = useTheme();
+  const one = <View style={{ flex: 1, backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.line, overflow: 'hidden', paddingBottom: 16, gap: 8 }}><View style={{ aspectRatio: 1, backgroundColor: t.tile }} /><View style={{ height: 12, borderRadius: 4, marginHorizontal: 12, backgroundColor: t.tile }} /><View style={{ height: 12, borderRadius: 4, marginHorizontal: 12, width: '40%', backgroundColor: t.tile }} /></View>;
+  return <View accessibilityLabel="Загружаем товары" style={{ gap: 12, marginTop: 24 }}>{[0, 1].map(i => <View key={i} style={{ flexDirection: 'row', gap: 12 }}>{one}{one}</View>)}</View>;
+}
 
 export function Home({ navigation }: any) {
   const s = useShop();
@@ -28,11 +35,13 @@ export function Home({ navigation }: any) {
   const banW = (width - 40) * 0.9;
   const catW = (width - 40 - 30) / 4;
   const open = (kind: string) => {
-    const f: Filters = { ...s.f, cats: [], sale: kind === 'sale', neu: kind === 'neu' };
+    const f: Filters = { ...EMPTY_F, cats: [], sale: kind === 'sale', neu: kind === 'neu' };
     if (kind.startsWith('cat:')) f.cats = [kind.slice(4)];
     s.setF(f); navigation.navigate('List');
   };
   const imgOf = (cat: string) => { const q = s.products.find(p => p.cat === cat && imgSource(p)); return q ? imgSource(q) : null; };
+  // подборка видна, только когда в ней есть из чего выбрать
+  const colls = COLLS.map(([title, sub, cat]) => ({ title, sub, cat, a: s.products.filter(p => p.cat === cat && imgSource(p)) })).filter(x => x.a.length > 1).map(x => ({ ...x, src: imgSource(x.a[1])! }));
   const u = s.session && s.session.role === 'user' ? s.profile : null;
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -43,40 +52,37 @@ export function Home({ navigation }: any) {
           <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,224,130,.38)' }]} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: ins.top + 6, paddingBottom: 6, paddingHorizontal: 20, minHeight: 58 + ins.top }}>
             <HomeLogo />
-            {u && !!u.name && <View style={{ flexShrink: 1 }}><T mute size={13}>Добрый день</T><T b size={18} numberOfLines={1}>{u.name}</T></View>}
+            {u && !!u.name && <View style={{ flexShrink: 1 }}><T mute size={13}>{hi()}</T><T b size={18} numberOfLines={1}>{u.name}</T></View>}
           </View>
         </View>
         <View style={{ paddingHorizontal: 20 }}>
-          <Pressable onPress={() => navigation.navigate('Search')} style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.sbox, borderRadius: 14, height: 52, paddingHorizontal: 14 }}>
+          <Pressable onPress={() => navigation.navigate('Search')} style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.sbox, borderRadius: 12, height: 52, paddingHorizontal: 14 }}>
             <Icon n="search" color={t.mute} /><T mute size={16} style={{ flex: 1 }}>Поиск товаров</T><Icon n="filter" color={t.mute} />
           </Pressable>
-          {!s.loaded && !s.loadErr && <Empty title="Загружаем товары…" />}
           {!s.products.length && !!s.loadErr && <Empty icon="box" title="Не удалось загрузить товары"
             text={s.loadErr === 'slow' ? 'Нет ответа от базы. Проверьте интернет на телефоне и перезапустите приложение.' : 'Ошибка базы: ' + s.loadErr} />}
-          {s.loaded && !s.loadErr && !s.products.length && <Empty icon="box" title="Товаров пока нет" text="Скоро здесь появятся товары." />}
           {sale.length > 0 && <>
-            <Sec title="Специальные предложения" more="Все" onMore={() => open('sale')} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={banW + 12} decelerationRate="fast" style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12, paddingBottom: 26 }}
+            <Sec title="Скидки" more="Все" onMore={() => open('sale')} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={banW + 12} decelerationRate="fast" style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}
               onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => setSlide(Math.round(e.nativeEvent.contentOffset.x / (banW + 12)))} scrollEventThrottle={32}>
               {sale.map(p => {
                 const src = imgSource(p);
                 return (
-                  <Pressable key={p.id} onPress={() => navigation.navigate('Product', { id: p.id })} style={{ width: banW, minHeight: 180, backgroundColor: RED, borderRadius: 28, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 8, overflow: 'hidden', shadowColor: RED, shadowOpacity: 0.24, shadowRadius: 9, shadowOffset: { width: 0, height: 8 }, elevation: 5 }}>
-                    <View style={{ position: 'absolute', right: -50, top: -60, width: 220, height: 220, borderRadius: 110, backgroundColor: 'rgba(255,255,255,.08)' }} />
-                    <View style={{ flex: 1 }}>
-                      <T xb size={42} color={ACC} style={{ lineHeight: 46, textShadowColor: 'rgba(120,20,10,.25)', textShadowOffset: { width: 0, height: 3 }, textShadowRadius: 0 }}>{p.disc}%</T>
-                      <T b size={16} color="#fff" style={{ marginTop: 6, marginBottom: 4 }}>{catOf(p.cat).n}</T>
-                      <T size={13} color="rgba(255,255,255,.8)" numberOfLines={2}>{p.name}</T>
-                      <View style={{ alignSelf: 'flex-start', marginTop: 12, backgroundColor: ACC, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 }}><T xb size={13} color={INK}>Смотреть</T></View>
+                  <Pressable key={p.id} onPress={() => navigation.navigate('Product', { id: p.id })} style={{ width: banW, height: 176, backgroundColor: RED, borderRadius: 16, flexDirection: 'row', overflow: 'hidden' }}>
+                    <View style={{ flex: 1, paddingVertical: 18, paddingLeft: 18, paddingRight: 12 }}>
+                      <T xb size={36} color={ACC} style={{ lineHeight: 40, letterSpacing: -1 }}>−{p.disc}%</T>
+                      <T m size={15} color="#fff" numberOfLines={2} style={{ marginTop: 6, lineHeight: 20 }}>{p.name}</T>
+                      <T xb size={16} color="#fff" style={{ marginTop: 'auto' }}>{s.money(s.retail(p))}</T>
+                      <T size={13} color="rgba(255,255,255,.85)" style={{ textDecorationLine: 'line-through' }}>{s.money(p.price)}</T>
                     </View>
-                    <View style={{ width: '42%', aspectRatio: 1, borderRadius: 20, backgroundColor: '#fff', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-                      {src ? <Image source={src} style={{ width: '100%', height: '100%' }} /> : <Glyph cat={p.cat} size={60} />}
+                    <View style={{ width: '48%', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+                      {src ? <Image source={src} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <Glyph cat={p.cat} size={80} />}
                     </View>
                   </Pressable>
                 );
               })}
             </ScrollView>
-            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: -10 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10 }}>
               {sale.map((_, i) => <View key={i} style={{ width: i === slide ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === slide ? RED : 'rgba(229,62,47,.25)' }} />)}
             </View>
           </>}
@@ -86,48 +92,44 @@ export function Home({ navigation }: any) {
               const src = imgOf(c.id);
               return (
                 <Pressable key={c.id} onPress={() => open('cat:' + c.id)} style={{ width: catW, alignItems: 'center', gap: 6 }} accessibilityLabel={c.n}>
-                  <View style={{ width: catW, height: catW, borderRadius: 24, backgroundColor: t.card, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', ...SHADOW, shadowOpacity: 0.1, shadowRadius: 7, shadowOffset: { width: 0, height: 4 } }}>
+                  <View style={{ width: catW, height: catW, borderRadius: 14, backgroundColor: t.card, borderWidth: 1, borderColor: t.line, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
                     {src ? <Image source={src} style={{ width: '100%', height: '100%' }} /> : <Glyph cat={c.id} size={catW * 0.5} />}
                   </View>
-                  <T b size={12} style={{ textAlign: 'center', lineHeight: 15 }} numberOfLines={2}>{c.n}</T>
+                  <T m size={12} style={{ textAlign: 'center', lineHeight: 15 }} numberOfLines={2}>{c.n}</T>
                 </Pressable>
               );
             })}
           </View>
-          <Sec title="Подборки" />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12, paddingBottom: 4 }}>
-            {COLLS.map(([title, sub, cat]) => {
-              const src = imgOf(cat) || (s.products.find(p => imgSource(p)) ? imgSource(s.products.find(p => imgSource(p))!) : null);
-              return (
-                <Pressable key={cat} onPress={() => open('cat:' + cat)} style={{ width: width * 0.72, height: 150, borderRadius: 24, overflow: 'hidden', backgroundColor: RED }}>
-                  {src ? <Image source={src} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', alignItems: 'flex-end', padding: 12 }]}><Glyph cat={cat} size={84} /></View>}
-                  <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
-                    <Defs><SvgGrad id="cg" x1="0" y1="1" x2="0" y2="0"><Stop offset="0" stopColor={RED} stopOpacity={0.92} /><Stop offset="0.65" stopColor={RED} stopOpacity={0} /></SvgGrad></Defs>
-                    <Rect x="0" y="0" width="100%" height="100%" fill="url(#cg)" />
-                  </Svg>
-                  <View style={{ position: 'absolute', left: 16, bottom: 14 }}>
-                    <T xb size={18} color="#fff">{title}</T>
-                    <T size={12} color="rgba(255,255,255,.85)">{sub}</T>
-                  </View>
+          {colls.length > 0 && <>
+            <Sec title="Подборки" />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 10 }}>
+              {colls.map(({ title, sub, cat, src }) => (
+                <Pressable key={cat} onPress={() => open('cat:' + cat)} style={{ width: width * 0.56, borderRadius: 16, borderWidth: 1, borderColor: t.line, overflow: 'hidden', backgroundColor: t.card }}>
+                  <Image source={src} style={{ width: '100%', height: 112 }} resizeMode="cover" />
+                  <View style={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12 }}><T b>{title}</T><T mute size={13}>{sub}</T></View>
                 </Pressable>
-              );
-            })}
-          </ScrollView>
+              ))}
+            </ScrollView>
+          </>}
           <ReelsRow />
           {neu.length > 0 && <><Sec title="Новинки" more="Все" onMore={() => open('neu')} /><Grid items={neu.slice(0, 4)} /></>}
           {pop.length > 0 ? <><Sec title="Популярное" more="Все" onMore={() => open('all')} /><Grid items={pop.slice(0, 6)} /></>
-            : s.loaded && <Empty icon="box" title="Товары скоро появятся" text={s.owner ? 'Добавьте первый товар в панели владельца.' : 'Мы готовим витрину. Загляните чуть позже.'} />}
+            : !s.loaded ? !s.loadErr && <Skeleton />
+            : !s.loadErr && <Empty icon="box" title="Товаров пока нет" text={s.owner ? 'Добавьте первый товар, и он сразу появится на витрине.' : 'Скоро выложим первые. Спросить о наличии можно в WhatsApp.'}>
+                {!s.owner && !!s.waNum() && <Btn kind="ghost" icon="wa" title="Написать" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по магазину ' + (s.settings.name || 'UiGo')))} />}
+              </Empty>}
         </View>
       </ScrollView>
     </View>
   );
 }
-const COLLS: [string, string, string][] = [['Для кухни', 'Всё для готовки', 'kitchen'], ['Уютная спальня', 'Пледы и бельё', 'textile'], ['Порядок в доме', 'Хранение', 'storage']];
+const COLLS: [string, string, string][] = [['Для кухни', 'Посуда и хранение продуктов', 'kitchen'], ['Спальня', 'Пледы, бельё, полотенца', 'textile'], ['Порядок в доме', 'Корзины и контейнеры', 'storage']];
 
-export function FilterSheet({ visible, onClose, onApply }: { visible: boolean; onClose: () => void; onApply?: () => void }) {
-  const s = useShop();
-  const [f, setF] = useState<Filters>(s.f);
-  useEffect(() => { if (visible) setF(s.f); }, [visible]);
+const SORTS = [['pop', 'Популярные'], ['new', 'Новые'], ['cheap', 'Дешевле'], ['exp', 'Дороже'], ['disc', 'Скидка']] as const;
+const SORT_N = { pop: 'популярные', new: 'новые', cheap: 'дешевле', exp: 'дороже', disc: 'со скидкой' };
+export function FilterSheet({ visible, onClose, value, onChange }: { visible: boolean; onClose: () => void; value: Filters; onChange: (f: Filters) => void }) {
+  const [f, setF] = useState<Filters>(value);
+  useEffect(() => { if (visible) setF(value); }, [visible]);
   const tog = (k: 'sale' | 'neu' | 'stock') => setF({ ...f, [k]: !f[k] });
   return (
     <Sheet visible={visible} onClose={onClose} title="Сортировка и фильтры">
@@ -139,12 +141,12 @@ export function FilterSheet({ visible, onClose, onApply }: { visible: boolean; o
         <Field label="до" value={f.max} onChangeText={v => setF({ ...f, max: v.replace(/\D/g, '') })} keyboardType="number-pad" style={{ flex: 1 }} />
       </View>
       <T b size={16}>Сортировка</T>
-      <Chips wrap>{([['pop', 'Популярные'], ['new', 'Новые'], ['cheap', 'Дешевле'], ['exp', 'Дороже'], ['disc', 'Скидка']] as const).map(([k, l]) => <Chip key={k} title={l} on={f.sort === k} onPress={() => setF({ ...f, sort: k })} />)}</Chips>
+      <Chips wrap>{SORTS.map(([k, l]) => <Chip key={k} title={l} on={f.sort === k} onPress={() => setF({ ...f, sort: k })} />)}</Chips>
       <T b size={16}>Показать</T>
       <Chips wrap>{([['sale', 'Акции'], ['neu', 'Новинки'], ['stock', 'В наличии']] as const).map(([k, l]) => <Chip key={k} title={l} on={f[k]} onPress={() => tog(k)} />)}</Chips>
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Btn kind="ghost" title="Сбросить" style={{ flex: 1 }} onPress={() => { s.setF(EMPTY_F); onClose(); }} />
-        <Btn title="Применить" style={{ flex: 1 }} onPress={() => { s.setF(f); onClose(); onApply && onApply(); }} />
+        <Btn kind="ghost" title="Сбросить" style={{ flex: 1 }} onPress={() => { onChange(EMPTY_F); onClose(); }} />
+        <Btn title="Применить" style={{ flex: 1 }} onPress={() => { onChange(f); onClose(); }} />
       </View>
     </Sheet>
   );
@@ -152,7 +154,7 @@ export function FilterSheet({ visible, onClose, onApply }: { visible: boolean; o
 
 export function List({ navigation }: any) {
   const s = useShop();
-  const [fo, setFo] = useState(false);
+  const [fo, setFo] = useState(false), [so, setSo] = useState(false);
   const f = s.f, a = s.filtered('');
   const title = f.sale && !f.cats.length ? 'Акции' : f.neu && !f.cats.length ? 'Новинки' : f.cats.length === 1 ? catOf(f.cats[0]).n : 'Все товары';
   return (
@@ -162,56 +164,63 @@ export function List({ navigation }: any) {
         <Chip title="Все" on={!f.cats.length} onPress={() => s.setF({ ...f, cats: [] })} />
         {CATS.map(c => <Chip key={c.id} title={c.n} on={f.cats.includes(c.id)} onPress={() => s.setF({ ...f, cats: [c.id] })} />)}
       </Chips>
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 14 }}>
-        <T mute size={12}>Найдено: {a.length}</T>
-        {s.fCount > 0 && <Pressable onPress={() => setFo(true)}><Pill>Фильтры: {s.fCount}</Pill></Pressable>}
+      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 40, marginTop: -8, marginBottom: 8 }}>
+        <T mute size={13}>{a.length} {plural(a.length, 'товар', 'товара', 'товаров')}</T>
+        {s.fCount > 0 && <Pressable onPress={() => setFo(true)} hitSlop={8}><Pill>Фильтры: {s.fCount}</Pill></Pressable>}
+        <Pressable onPress={() => setSo(true)} hitSlop={8} accessibilityLabel="Сортировка" style={{ marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 }}><T mute size={13}>Сначала</T><T b size={13}>{SORT_N[f.sort]}</T></Pressable>
       </View>
-      {a.length ? <Grid items={a} /> : <Empty icon="search" title="Ничего не найдено" text="Попробуйте убрать часть фильтров." />}
-      <FilterSheet visible={fo} onClose={() => setFo(false)} />
+      {a.length ? <Grid items={a} /> : !s.loaded ? <Skeleton /> : s.fCount
+        ? <Empty icon="search" title="Ничего не подошло" text="Попробуйте убрать часть фильтров."><Btn kind="ghost" title="Сбросить фильтры" style={{ alignSelf: 'stretch' }} onPress={() => s.setF(EMPTY_F)} /></Empty>
+        : <Empty icon="box" title="Здесь пока пусто" text="В этом разделе ещё нет товаров." />}
+      <FilterSheet visible={fo} onClose={() => setFo(false)} value={f} onChange={s.setF} />
+      <Sheet visible={so} onClose={() => setSo(false)} title="Показать сначала">
+        <OptCard>{SORTS.map(([k], i) => <OptLine key={k} title={SORT_N[k][0].toUpperCase() + SORT_N[k].slice(1)} radio={f.sort === k} last={i === SORTS.length - 1} onPress={() => { s.setF({ ...f, sort: k }); setSo(false); }} />)}</OptCard>
+      </Sheet>
     </Screen>
   );
 }
 
+const HINTS = ['плед', 'сковорода', 'полотенце', 'лампа', 'крем', 'контейнеры', 'ваза', 'шампунь', 'корзина', 'коврик'];
 export function Search({ navigation }: any) {
   const s = useShop();
   const t = useTheme();
   const [q, setQ] = useState('');
-  const [fo, setFo] = useState(false);
+  const [fo, setFo] = useState(false), [f, setF] = useState<Filters>(EMPTY_F);
   const tm = useRef<any>(null);
   const change = (v: string) => { setQ(v); clearTimeout(tm.current); tm.current = setTimeout(() => s.addRecent(v), 1200); };
   useEffect(() => () => clearTimeout(tm.current), []);
-  const res = q.trim() ? s.filtered(q) : null;
+  const res = q.trim() ? s.filtered(q, f) : null, fc = countF(f);
+  const pop = HINTS.filter(w => s.products.some(p => hit(p, w))).slice(0, 6);
   return (
     <Screen>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingTop: 6 }}>
         <IconBtn n="back" label="Назад" onPress={() => navigation.goBack()} />
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.sbox, borderRadius: 14, height: 52, paddingHorizontal: 14 }}>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.sbox, borderRadius: 12, height: 52, paddingHorizontal: 14 }}>
           <Icon n="search" color={t.mute} />
           <TextInput autoFocus value={q} onChangeText={change} onSubmitEditing={() => s.addRecent(q)} placeholder="Поиск товаров" placeholderTextColor={t.mute} returnKeyType="search" accessibilityLabel="Поиск"
             style={{ flex: 1, fontSize: 16, color: t.ink, fontFamily: F.r, height: '100%' }} />
-          <Pressable onPress={() => setFo(true)} accessibilityLabel="Фильтры"><Icon n="filter" color={s.fCount ? t.ink : t.mute} /></Pressable>
+          {!!q && <Pressable hitSlop={8} onPress={() => { clearTimeout(tm.current); setQ(''); }} accessibilityLabel="Очистить"><Icon n="x" size={18} color={t.mute} /></Pressable>}
+          <Pressable hitSlop={8} onPress={() => setFo(true)} accessibilityLabel="Фильтры"><Icon n="filter" color={fc ? RED : t.mute} /></Pressable>
         </View>
       </View>
       {res ? <>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: 12 }}>
-          <T b size={17} style={{ flex: 1 }} numberOfLines={1}>Результаты «{q}»</T><T mute size={14}>{res.length} шт</T>
-        </View>
-        {res.length ? <Grid items={res} /> : <Empty icon="search" title="Не найдено" text="К сожалению, по этому запросу ничего нет. Проверьте написание или попробуйте другое слово." />}
+        {res.length > 0 && <T mute size={13} style={{ marginVertical: 12 }}>Нашли {res.length} {plural(res.length, 'товар', 'товара', 'товаров')}{fc ? ` · фильтры: ${fc}` : ''}</T>}
+        {res.length ? <Grid items={res} /> : <Empty icon="search" title="Ничего не нашли" text={fc ? 'Попробуйте убрать фильтры или изменить запрос.' : 'Проверьте, нет ли опечатки, или спросите у нас.'}>
+          {!!s.waNum() && !s.owner && <Btn kind="ghost" icon="wa" title="Спросить в WhatsApp" style={{ alignSelf: 'stretch' }} onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Есть ли у вас «' + q.trim() + '»?'))} />}
+        </Empty>}
       </> : <>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, minHeight: 40 }}>
-          <T b size={17}>Недавние</T>
-          {s.recent.length > 0 && <Pressable onPress={s.clearRecent}><T b size={14}>Очистить</T></Pressable>}
-        </View>
-        {s.recent.length ? s.recent.map((r, i) => (
+        {s.recent.length > 0 && <Sec title="Недавние" more="Очистить" onMore={s.clearRecent} />}
+        {s.recent.map((r, i) => (
           <View key={r} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 46, borderBottomWidth: 1, borderColor: t.line }}>
             <Pressable style={{ flex: 1, minHeight: 46, justifyContent: 'center' }} onPress={() => { setQ(r); s.addRecent(r); }}><T mute>{r}</T></Pressable>
             <IconBtn n="x" label="Удалить" color={t.mute} onPress={() => s.delRecent(i)} />
           </View>
-        )) : <T mute size={14} style={{ marginTop: 8 }}>Здесь появятся ваши запросы.</T>}
-        <Sec title="Часто ищут" />
-        <Chips wrap>{['плед', 'сковорода', 'полотенце', 'лампа', 'крем', 'контейнеры'].map(w => <Chip key={w} title={w} onPress={() => { setQ(w); s.addRecent(w); }} />)}</Chips>
+        ))}
+        {pop.length > 0 && <><Sec title="Часто ищут" /><Chips wrap>{pop.map(w => <Chip key={w} title={w} onPress={() => { setQ(w); s.addRecent(w); }} />)}</Chips></>}
+        <Sec title="Разделы" />
+        <Chips wrap>{CATS.map(c => <Chip key={c.id} title={c.n} onPress={() => { s.setF({ ...EMPTY_F, cats: [c.id] }); navigation.navigate('List'); }} />)}</Chips>
       </>}
-      <FilterSheet visible={fo} onClose={() => setFo(false)} onApply={() => { if (!q.trim()) navigation.navigate('List'); }} />
+      <FilterSheet visible={fo} onClose={() => setFo(false)} value={f} onChange={v => { setF(v); if (!q.trim() && countF(v)) { s.setF(v); navigation.navigate('List'); } }} />
     </Screen>
   );
 }
@@ -233,7 +242,7 @@ export function ProductScreen({ route, navigation }: any) {
         <View style={{ paddingHorizontal: 20 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start', marginTop: 18, marginBottom: 8 }}>
             <T xb size={24} style={{ flex: 1, lineHeight: 28 }}>{p.name}</T>
-            <Pressable onPress={() => s.toggleFav(p.id)} accessibilityLabel="В избранное" hitSlop={6} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.card, alignItems: 'center', justifyContent: 'center', ...SHADOW, shadowRadius: 6, shadowOffset: { width: 0, height: 4 } }}>
+            <Pressable onPress={() => s.toggleFav(p.id)} accessibilityLabel="В избранное" hitSlop={6} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.card, borderWidth: 1, borderColor: t.line, alignItems: 'center', justifyContent: 'center' }}>
               <Icon n="heart" size={24} color={RED} fill={fav ? RED : 'none'} />
             </Pressable>
           </View>
@@ -259,17 +268,13 @@ export function ProductScreen({ route, navigation }: any) {
             {!!p.whole && <T mute size={13} style={{ borderTopWidth: 1, borderColor: t.line, paddingTop: 10 }}>{left > 0 ? `Ещё ${left} шт — и цена станет ${s.money(w)} за шт` : `Применена оптовая цена: ${s.money(u)} за шт`}</T>}
           </View>
           {s.owner && <SupNote pid={p.id} />}
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
-            {([['truck', 'Доставка', 'или самовывоз'], ['box', 'Опт', `от ${s.settings.th} шт`], ['tag', 'Скидки', 'и промокоды']] as const).map(([i, b, x]) => (
-              <View key={i} style={{ flex: 1, backgroundColor: t.card, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 8, alignItems: 'center', gap: 4, ...SHADOW, shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }}>
-                <Icon n={i} color={RED} /><T b size={12}>{b}</T><T mute size={11} style={{ textAlign: 'center' }}>{x}</T>
-              </View>
+          {!s.owner && <View style={{ gap: 10, marginTop: 16 }}>
+            {([['truck', `Доставка по Бишкеку: ${SHIP[1].d}, ${s.money(SHIP[1].p)}. Экспресс за 3 часа: ${s.money(SHIP[2].p)}`], ['box', 'Самовывоз бесплатно'], ['wallet', 'Оплата при получении или переводом']] as const).map(([i, x]) => (
+              <View key={i} style={{ flexDirection: 'row', gap: 10 }}><Icon n={i} size={20} color={RED} /><T size={14} style={{ flex: 1, lineHeight: 20 }}>{x}</T></View>
             ))}
-          </View>
-          {!!s.waNum() && !s.owner && <Btn kind="ghost" icon="wa" title="Спросить о товаре в WhatsApp" style={{ marginTop: 12 }} onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по товару «' + p.name + '»'))} />}
-          <Hr />
-          <Lbl style={{ marginTop: 0 }}>Описание</Lbl>
-          <T mute>{p.desc}</T>
+          </View>}
+          {!!s.waNum() && !s.owner && <Btn kind="ghost" icon="wa" title="Спросить о товаре" style={{ marginTop: 12 }} onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по товару «' + p.name + '»'))} />}
+          {!!p.desc && <><Hr /><Lbl style={{ marginTop: 0 }}>Описание</Lbl><T mute>{p.desc}</T></>}
           <ReelButton p={p} />
           <ReviewsBlock p={p} />
         </View>
@@ -279,8 +284,8 @@ export function ProductScreen({ route, navigation }: any) {
       </View>
       <Foot>
         <View><T mute size={12}>Итого</T><T xb size={22}>{s.money(u * q)}</T></View>
-        <Btn style={{ flex: 1 }} icon="cart" disabled={p.stock <= 0} title={p.stock > 0 ? (inC ? 'Обновить' : 'В корзину') : 'Нет в наличии'}
-          onPress={() => { if (s.setCart(p.id, q)) s.toast('Корзина обновлена'); }} />
+        {!s.owner && <Btn style={{ flex: 1 }} disabled={p.stock <= 0} title={p.stock <= 0 ? 'Нет в наличии' : !inC ? 'В корзину' : inC === q ? 'Перейти в корзину' : `Изменить на ${q} шт`}
+          onPress={() => { if (inC && inC === q) { navigation.popToTop(); navigation.navigate('Tabs', { screen: 'Cart' }); } else if (s.setCart(p.id, q)) s.toast(inC ? 'Количество изменено' : 'Добавлено в корзину'); }} />}
       </Foot>
     </View>
   );

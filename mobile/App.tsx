@@ -10,11 +10,11 @@ import { useFonts, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, M
 import { Unbounded_700Bold } from '@expo-google-fonts/unbounded';
 import { JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
 import { ShopProvider, useShop } from './src/store';
-import { F, RED, SHADOW, useTheme } from './src/theme';
+import { F, RED, useTheme } from './src/theme';
 import { Icon, Toast } from './src/components/ui';
 import { Splash } from './src/components/Splash';
 import { Home, List, Search, ProductScreen, Favs } from './src/screens/Catalog';
-import { Cart, CheckoutScreen, AddrScreen, ShipScreen, PromoScreen, PayScreen } from './src/screens/Checkout';
+import { Cart, CheckoutScreen, AddrScreen, PromoScreen } from './src/screens/Checkout';
 import { Orders, Profile } from './src/screens/Account';
 import { Admin } from './src/screens/Admin';
 import { Reels } from './src/screens/Reels';
@@ -32,23 +32,22 @@ function Tabs({ navigation }: any) {
   const t = useTheme();
   const role = s.session ? s.session.role : 'guest';
   const prev = useRef(role);
-  // как в веб-версии: после входа владельца — панель, после входа покупателя или выхода — главная
+  // как в веб-версии: после входа владельца — панель, после входа покупателя — корзина, если он оформлял заказ, иначе главная
   useEffect(() => {
     if (prev.current === role) return;
     prev.current = role;
-    navigation.navigate('Tabs', { screen: role === 'owner' ? 'Adm' : 'Home' });
+    const toCart = s.toCart.current; s.toCart.current = false;
+    navigation.navigate('Tabs', { screen: role === 'owner' ? 'Adm' : role === 'user' && toCart ? 'Cart' : 'Home' });
   }, [role]);
   const icon = (n: string) => ({ color, focused }: { color: string; focused: boolean }) => (
-    <View style={{ width: 38, height: 28, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? RED : 'transparent' }}>
-      <Icon n={n} size={20} color={focused ? '#fff' : color} sw={focused ? 2.2 : 1.8} />
-    </View>
+    <Icon n={n} size={22} color={focused ? RED : color} sw={focused ? 2.2 : 1.8} />
   );
   const badge = { backgroundColor: RED, color: '#fff', fontFamily: F.b, fontSize: 10 };
   return (
     <Tab.Navigator key={s.owner ? 'owner' : 'buyer'} screenOptions={{
       headerShown: false,
       tabBarActiveTintColor: t.btn, tabBarInactiveTintColor: t.mute,
-      tabBarStyle: { backgroundColor: '#fff', borderTopWidth: 0, borderTopLeftRadius: 26, borderTopRightRadius: 26, minHeight: 64, ...SHADOW, shadowOpacity: 0.08, shadowOffset: { width: 0, height: -6 } },
+      tabBarStyle: { backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: t.line, elevation: 0, shadowOpacity: 0, minHeight: 60 },
       tabBarLabelStyle: { fontFamily: F.sb, fontSize: 10, marginHorizontal: -4 },
       tabBarBadgeStyle: badge,
     }}>
@@ -83,9 +82,7 @@ function Root() {
         <Stack.Screen name="Checkout" component={CheckoutScreen} />
         <Stack.Screen name="Addr" component={AddrScreen} />
         <Stack.Screen name="History" component={History} />
-        <Stack.Screen name="Ship" component={ShipScreen} />
         <Stack.Screen name="Promo" component={PromoScreen} />
-        <Stack.Screen name="Pay" component={PayScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

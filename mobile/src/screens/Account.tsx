@@ -8,7 +8,7 @@ import { fmtPh, SAFE } from '../util';
 import { askPermission, permission, type Perm } from '../notify';
 import { Bar, Btn, card, Check, Empty, Field, Icon, OptRow, PwField, PwMatch, Screen, Seg, Sheet, T } from '../components/ui';
 import { HomeLogo } from '../components/HomeLogo';
-import { RateButtons, ReviewSheet } from './Reviews';
+import { RateButtons, ReviewSheet, SmallBtn } from './Reviews';
 
 export function Login() {
   const s = useShop();
@@ -92,7 +92,7 @@ export function NotifCard({ owner }: { owner?: boolean }) {
     : p === 'denied' ? 'Запрещены. Разрешите уведомления для UiGo в настройках телефона.'
       : p === 'none' ? 'Здесь уведомления недоступны.' : 'Включите, чтобы узнавать, когда заказ собирают, отправляют и доставляют.';
   return (
-    <View style={{ backgroundColor: t.tile, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 14, marginVertical: 14, gap: 8 }}>
+    <View style={{ backgroundColor: t.tile, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, marginVertical: 14, gap: 8 }}>
       <T b>{owner ? 'Уведомления о новых заказах' : 'Уведомления о заказе'}</T>
       <T mute size={13}>{text}</T>
       {p === 'default' && <Btn title="Включить уведомления" icon="bell" onPress={() => askPermission().then(setP)} />}
@@ -107,7 +107,7 @@ export function OrderCard({ o, children, admin }: { o: Order; children?: React.R
   const [bg, fg] = ST_BG[o.status] || [t.tile, t.ink];
   const date = new Date(o.date).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   return (
-    <View style={[card(t), { padding: 16, marginBottom: 14, gap: 6 }]}>
+    <View style={[card(t), { padding: 16, marginBottom: 10, gap: 6 }]}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
         <T xb>Заказ №{o.num}</T>
         <View style={{ backgroundColor: bg, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 3 }}><T b size={12} color={fg}>{STAT[o.status]}</T></View>
@@ -159,7 +159,12 @@ export function Orders({ navigation }: any) {
       <NotifCard />
       <Seg items={[['active', `Активные (${act.length})`], ['done', `Завершённые (${fin.length})`]]} value={f} onChange={k => setF(k as any)} />
       {f === 'done' && fin.some(o => o.status === 'done') && <OptRow icon="box" title="История покупок" sub="Купить снова и оценить товары" onPress={() => navigation.navigate('History')} />}
-      {a.length ? a.map(o => <OrderCard key={o.id} o={o}>{o.status === 'done' && <RateButtons pids={o.items} onRate={setRate} />}</OrderCard>) : <Empty icon="orders" title="Заказов нет" text={f === 'active' ? 'Оформите заказ, и он появится здесь.' : 'Здесь будут доставленные и отменённые заказы.'} />}
+      {a.length ? a.map(o => <OrderCard key={o.id} o={o}>
+        {o.status === 'done' && <RateButtons pids={o.items} onRate={setRate} />}
+        <View style={{ flexDirection: 'row', marginTop: 6 }}>{f === 'active'
+          ? !!s.waNum() && <SmallBtn icon="wa" title="Вопрос по заказу" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по заказу №' + o.num))} />
+          : <SmallBtn icon="redo" title="Повторить заказ" onPress={() => { if (s.repeatOrder(o)) navigation.navigate('Cart'); }} />}</View>
+      </OrderCard>) : <Empty icon="orders" title="Заказов нет" text={f === 'active' ? 'Оформите заказ, и он появится здесь.' : 'Здесь будут доставленные и отменённые заказы.'} />}
       <ReviewSheet pid={rate} onClose={() => setRate(null)} />
     </Screen>
   );
@@ -178,7 +183,7 @@ export function Profile({ navigation }: any) {
   const s = useShop();
   const t = useTheme();
   if (!s.session) return <Login />;
-  const av = (c: React.ReactNode) => <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: NAVY, alignItems: 'center', justifyContent: 'center' }}>{c}</View>;
+  const av = (c: React.ReactNode) => <View style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: NAVY, alignItems: 'center', justifyContent: 'center' }}>{c}</View>;
   const safeCard = s.safe !== 'ok' && (
     <View style={[card(t), { padding: 16, gap: 8, marginBottom: 14 }]}>
       <T b>Аккаунт владельца ещё не защищён</T>
@@ -188,7 +193,7 @@ export function Profile({ navigation }: any) {
   if (s.owner) return (
     <Screen>
       <Bar noBack title="Профиль" />
-      <View style={{ alignItems: 'center', gap: 8, marginTop: 12, marginBottom: 20 }}>{av(<Icon n="chart" color={ACC} size={30} />)}<T b size={20}>Владелец</T><T mute size={14}>{s.settings.name}</T></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8, marginBottom: 18 }}>{av(<Icon n="chart" color={ACC} size={26} />)}<View><T b size={20}>Владелец</T><T mute size={14}>{s.settings.name}</T></View></View>
       {safeCard}
       <View style={[card(t), { paddingHorizontal: 16, paddingVertical: 4 }]}>
         <MenuRow icon="chart" title="Панель владельца" onPress={() => navigation.navigate('Adm')} />
@@ -199,9 +204,9 @@ export function Profile({ navigation }: any) {
   return (
     <Screen>
       <Bar noBack title="Профиль" />
-      <View style={{ alignItems: 'center', gap: 6, marginTop: 12, marginBottom: 20 }}>
-        {av(<T xb size={28} color={ACC}>{(s.profile.name || '?')[0]}</T>)}
-        <T b size={20}>{s.profile.name}</T><T mute size={14}>{fmtPh(s.session.phone)}</T>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8, marginBottom: 18 }}>
+        {av(<T xb size={24} color={ACC}>{(s.profile.name || '?')[0]}</T>)}
+        <View style={{ flex: 1 }}><T b size={20}>{s.profile.name}</T><T mute size={14}>{fmtPh(s.session.phone)}</T></View>
       </View>
       <View style={[card(t), { paddingHorizontal: 16, paddingVertical: 4 }]}>
         <MenuRow icon="orders" title="Мои заказы" onPress={() => navigation.navigate('Orders')} />
