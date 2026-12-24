@@ -1,20 +1,14 @@
 // Логотип с живой лампой, как на сайте: лампа всё время качается и время от времени мигает.
+// Качается и при «Уменьшении движения» на телефоне: так просил владелец, движение маленькое.
 // Картинки те же, что у сайта: icons/hl-text.png (буквы), hl-shade.png (абажур), hl-glow.png (свет).
-import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, Image, View } from 'react-native';
 
 export function HomeLogo({ h = 52 }: { h?: number }) {
   const w = h * 240 / 161;
   const swing = useRef(new Animated.Value(0)).current; // −1 … 1
   const glow = useRef(new Animated.Value(1)).current;
-  const [reduce, setReduce] = useState(false);
   useEffect(() => {
-    AccessibilityInfo.isReduceMotionEnabled().then(setReduce).catch(() => {});
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
-    return () => sub.remove();
-  }, []);
-  useEffect(() => {
-    if (reduce) { swing.setValue(0); glow.setValue(1); return; }
     const to = (v: number) => Animated.timing(swing, { toValue: v, duration: 1200, easing: Easing.inOut(Easing.sin), useNativeDriver: true });
     const light = (v: number) => Animated.timing(glow, { toValue: v, duration: 60, useNativeDriver: true });
     swing.setValue(-1);
@@ -25,7 +19,7 @@ export function HomeLogo({ h = 52 }: { h?: number }) {
     ]));
     sw.start(); bl.start();
     return () => { sw.stop(); bl.stop(); };
-  }, [reduce]);
+  }, []);
   const rot = swing.interpolate({ inputRange: [-1, 1], outputRange: ['-9deg', '9deg'] });
   const dark = glow.interpolate({ inputRange: [0, 1], outputRange: [0.45, 0] });
   const abs = { position: 'absolute' as const, left: 0, top: 0, width: w, height: h };

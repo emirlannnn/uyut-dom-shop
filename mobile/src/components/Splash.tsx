@@ -35,8 +35,18 @@ export function Splash({ onDone, onStart }: { onDone: () => void; onStart?: () =
     let tm: any, alive = true;
     SplashScreen.hideAsync().catch(() => {});
     const raf = requestAnimationFrame(() => alive && AccessibilityInfo.isReduceMotionEnabled().then(reduce => {
-      if (reduce) { drop.setValue(1); light.setValue(1); letters.forEach(l => l.setValue(1)); tm = setTimeout(finish, 1200); onStart && onStart(); return; }
       const step = (v: number, d: number) => Animated.timing(light, { toValue: v, duration: 0, delay: d, useNativeDriver: true });
+      // «Уменьшение движения»: лампа не падает и буквы не вылетают, но лампа качается и мигает (просьба владельца)
+      if (reduce) {
+        drop.setValue(1); light.setValue(1); letters.forEach(l => l.setValue(1));
+        Animated.parallel([
+          Animated.timing(swing, { toValue: 1, duration: 2400, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+          Animated.sequence([Animated.delay(1050), step(0, 108), step(0.8, 90), step(0, 72), step(1, 90)]),
+        ]).start();
+        tm = setTimeout(finish, 2600);
+        onStart && onStart();
+        return;
+      }
       Animated.parallel([
         Animated.timing(drop, { toValue: 1, duration: 900, easing: Easing.bezier(0.2, 0.9, 0.3, 1.15), useNativeDriver: true }),
         Animated.sequence([Animated.delay(850), Animated.timing(swing, { toValue: 1, duration: 2400, easing: Easing.out(Easing.quad), useNativeDriver: true })]),
