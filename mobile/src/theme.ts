@@ -1,4 +1,4 @@
-// Цвета — как на сайте, дизайн v5 «яркий»: красный #E53E2F и жёлтый #FFC72C, тёплый серо-оранжевый фон.
+// Цвета — как на сайте, дизайн v5 «яркий»: красный #E53E2F и жёлтый #FFC72C, тёплый светлый фон.
 // Сайт всегда светлый (тёмной темы в v5 нет), поэтому и приложение всегда светлое.
 // NAVY — исторически «основной цвет бренда» (на сайте переменная --navy), теперь он красный.
 export const NAVY = '#E53E2F';
@@ -7,11 +7,13 @@ export const RED = '#E53E2F';
 export const INK = '#2A1D18';
 export const OK = '#1f9d55';
 export const WARN = '#d08a00';
+// подложка под фото товаров, такая же на сайте (PHBG в index.html)
+export const PHBG = '#EADCCB';
 
 const light = {
-  dark: false, bg: '#EFE2D2', tile: '#FFF1CC', line: '#E1CEB8', ink: INK, mute: '#736255',
+  dark: false, bg: '#FFFBF1', tile: '#FFF1CC', line: '#F6E6BE', ink: INK, mute: '#8C7A6B',
   btn: RED, btnInk: '#ffffff', chipOn: RED, chipOnInk: '#ffffff', warnBg: '#FFF1CC', warnInk: '#7a5200',
-  card: '#ffffff', ph: '#FBF5EE', sbox: '#ffffff',
+  card: '#ffffff', ph: '#FFF6DD', sbox: '#f1f3f8',
 };
 export type Theme = typeof light;
 export const useTheme = (): Theme => light;

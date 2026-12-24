@@ -12,7 +12,7 @@ import { countF, EMPTY_F, hit, useShop, type Filters } from '../store';
 import { Grid } from '../components/ProductCard';
 import { ReelButton, ReelsRow } from './Reels';
 import {
-  Bar, Btn, card, Chip, Chips, Empty, Foot, Glyph, Hr, Icon, IconBtn, imgSource, Lbl, OptCard, OptLine, Pill, ProductImage, Qty, Screen, Sec, Sheet, T, Field,
+  Bar, Btn, card, Chip, Chips, Empty, Foot, Glyph, Hr, Icon, IconBtn, imgSource, Lbl, OptCard, OptLine, Pill, Photo, ProductImage, Qty, Screen, Sec, Sheet, T, Field,
 } from '../components/ui';
 
 const hi = () => { const h = new Date().getHours(); return h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер'; };
@@ -76,7 +76,7 @@ export function Home({ navigation }: any) {
                       <T size={13} color="rgba(255,255,255,.85)" style={{ textDecorationLine: 'line-through' }}>{s.money(p.price)}</T>
                     </View>
                     <View style={{ width: '48%', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
-                      {src ? <Image source={src} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <Glyph cat={p.cat} size={80} />}
+                      {src ? <Photo uri={src.uri} /> : <Glyph cat={p.cat} size={80} />}
                     </View>
                   </Pressable>
                 );
@@ -93,7 +93,7 @@ export function Home({ navigation }: any) {
               return (
                 <Pressable key={c.id} onPress={() => open('cat:' + c.id)} style={{ width: catW, alignItems: 'center', gap: 6 }} accessibilityLabel={c.n}>
                   <View style={{ width: catW, height: catW, borderRadius: 14, backgroundColor: t.card, borderWidth: 1, borderColor: t.line, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-                    {src ? <Image source={src} style={{ width: '100%', height: '100%' }} /> : <Glyph cat={c.id} size={catW * 0.5} />}
+                    {src ? <Photo uri={src.uri} /> : <Glyph cat={c.id} size={catW * 0.5} />}
                   </View>
                   <T m size={12} style={{ textAlign: 'center', lineHeight: 15 }} numberOfLines={2}>{c.n}</T>
                 </Pressable>
@@ -105,7 +105,7 @@ export function Home({ navigation }: any) {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 10 }}>
               {colls.map(({ title, sub, cat, src }) => (
                 <Pressable key={cat} onPress={() => open('cat:' + cat)} style={{ width: width * 0.56, borderRadius: 16, borderWidth: 1, borderColor: t.line, overflow: 'hidden', backgroundColor: t.card }}>
-                  <Image source={src} style={{ width: '100%', height: 112 }} resizeMode="cover" />
+                  {src && <Photo uri={src.uri} style={{ height: 112 }} />}
                   <View style={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12 }}><T b>{title}</T><T mute size={13}>{sub}</T></View>
                 </Pressable>
               ))}

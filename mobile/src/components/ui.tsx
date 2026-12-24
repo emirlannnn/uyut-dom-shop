@@ -6,7 +6,7 @@ import {
 import { SvgXml } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { ACC, F, NAVY, RED, useTheme } from '../theme';
+import { ACC, F, NAVY, PHBG, RED, useTheme } from '../theme';
 import { type Product } from '../data';
 import { useShop } from '../store';
 
@@ -62,13 +62,22 @@ export function Glyph({ cat, size }: { cat: string; size: number }) {
 }
 
 export const imgSource = (p: Product) => (p.img ? { uri: p.img } : null);
+// Фото целиком, без обрезки, на подложке PHBG. Белый фон обычных фото сливается с ней (multiply);
+// у фото с пометкой cut=1 фон уже убран, подложка в них такая же.
+export function Photo({ uri, style }: { uri: string; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[{ width: '100%', height: '100%', backgroundColor: PHBG, isolation: 'isolate' }, style]}>
+      <Image source={{ uri }} style={[{ width: '100%', height: '100%' }, !uri.slice(0, 40).includes('cut=1') && { mixBlendMode: 'multiply' }]} resizeMode="contain" />
+    </View>
+  );
+}
 export function ProductImage({ p, style, radius = 20 }: { p: Product; style?: StyleProp<ViewStyle>; radius?: number }) {
   const t = useTheme();
   const src = imgSource(p);
   const [w, setW] = useState(0);
   return (
     <View onLayout={e => setW(e.nativeEvent.layout.width)} style={[{ backgroundColor: t.tile, borderRadius: radius, aspectRatio: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, style]}>
-      {src ? <Image source={src} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : w > 0 && <Glyph cat={p.cat} size={w * 0.46} />}
+      {src ? <Photo uri={src.uri} /> : w > 0 && <Glyph cat={p.cat} size={w * 0.46} />}
     </View>
   );
 }
