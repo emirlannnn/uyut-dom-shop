@@ -14,7 +14,24 @@
 
 Вход только по номеру телефона и паролю. При регистрации номер подтверждается кодом из SMS, по такому же коду восстанавливается пароль. Для этого в Firebase Console → Authentication → Sign-in method включите **Phone** (провайдер Email/Password тоже должен оставаться включённым, через него проверяется пароль), в Settings → SMS region policy разрешите Кыргызстан, а домен сайта должен быть в Authorized domains. SMS в Firebase работают только на тарифе Blaze и оплачиваются за каждое сообщение. Покупатели, зарегистрированные до входа по SMS, подтверждают номер в профиле («Подтвердить номер для восстановления»).
 
-Правила Firestore — в `firestore.rules.example`: замените `OWNER_EMAIL` на `p<номер владельца с кодом страны>@phone.uyut.app` и вставьте их в Firebase Console → Firestore → Правила. Фото товаров — примеры, созданные ИИ.
+### Защита заказов: установка
+
+Заказ оформляет серверная функция `placeOrder` (`functions/index.js`): она сама берёт цены, скидку и остатки из базы. Нужен тариф Blaze. Порядок важен: сначала функция, потом правила. Команды для Google Cloud Shell (замените `<номер>` на номер владельца с кодом страны, только цифры):
+
+```
+git clone https://github.com/emirlannnn/uyut-dom-shop && cd uyut-dom-shop
+npm install --prefix functions
+npx firebase-tools@14 login --no-localhost
+npx firebase-tools@14 deploy --only functions:placeOrder
+sed 's/OWNER_EMAIL/p<номер>@phone.uyut.app/' firestore.rules.example > firestore.rules
+npx firebase-tools@14 deploy --only firestore:rules
+```
+
+Правила можно вставить и вручную: Firebase Console → Firestore → Правила, заменив `OWNER_EMAIL`. Пока функция не установлена, сайт оформляет заказы по-старому, но после публикации новых правил без функции заказы работать не будут.
+
+Промокоды: каждый код действует один раз на покупателя. Если в описании есть «первый заказ», код сработает только без прошлых заказов. Если есть слово «многоразовый», ограничения нет.
+
+Фото товаров — примеры, созданные ИИ.
 
 ### Рилсы
 
