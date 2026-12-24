@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { NAVY, ACC, RED, WARN, useTheme } from '../theme';
-import { STAT, type Order } from '../data';
+import { colTx, STAT, type Order } from '../data';
 import { useShop } from '../store';
 import { fmtPh, SAFE } from '../util';
 import { askPermission, permission, type Perm } from '../notify';
@@ -114,7 +114,7 @@ export function OrderCard({ o, children, admin }: { o: Order; children?: React.R
       </View>
       <T mute size={14}>{date}{admin ? ` · ${o.name}, ${fmtPh(o.contact || o.phone)}${(o as any).phoneOk === true ? ' (номер подтверждён)' : ''}` : ''}</T>
       <T mute size={14}>{[o.addr, o.shipName, o.payName, o.comment].filter(Boolean).join(' · ')}</T>
-      <T size={14}>{o.items.map(i => `${(admin && s.P(i.pid)?.name) || i.name} — ${i.qty} шт × ${s.money(i.unit)}${i.opt ? ' (опт)' : ''}`).join('\n')}</T>
+      {o.items.map((i, n) => <T key={n} size={14}>{`${(admin && s.P(i.pid)?.name) || i.name} — ${i.qty} шт × ${s.money(i.unit)}${i.opt ? ' (опт)' : ''}`}{!!colTx(i) && <T b size={14}>{'\n' + colTx(i)}</T>}</T>)}
       {!!o.promo && <T mute size={14}>Промокод {o.promo}: −{s.money(o.disc || 0)}</T>}
       <T xb>Итого: {s.money(o.total)}</T>
       {!admin && <Steps status={o.status} />}

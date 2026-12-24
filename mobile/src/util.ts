@@ -38,7 +38,8 @@ export const cleanOrd = (o: any) => {
   const n = (x: any) => (typeof x === 'number' && isFinite(x) ? x : 0);
   return {
     ...o, goods: n(o.goods), disc: n(o.disc), ship: n(o.ship), total: n(o.total), date: n(o.date),
-    items: (Array.isArray(o.items) ? o.items : []).filter((i: any) => i && typeof i === 'object').map((i: any) => ({ ...i, qty: n(o.at && o.q ? o.q[i.pid] : i.qty), unit: n(o.at && o.u ? o.u[i.pid] : i.unit) })),
+    items: (Array.isArray(o.items) ? o.items : []).filter((i: any) => i && typeof i === 'object').map((i: any) => ({ ...i, qty: n(o.at && o.q ? o.q[i.pid] : i.qty), unit: n(o.at && o.u ? o.u[i.pid] : i.unit),
+      colors: (Array.isArray(i.colors) ? i.colors : []).filter((c: any) => c && typeof c.n === 'string' && okQty(c.q)).slice(0, 20).map((c: any) => ({ n: c.n.slice(0, 40), q: c.q })) })),
   };
 };
 // Столько правила базы могут проверить за один заказ

@@ -2,9 +2,10 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ACC, INK, NAVY, useTheme } from '../theme';
-import { plural, type Product, type Review } from '../data';
+import { cardKey, colorsOf, plural, type Product, type Review } from '../data';
 import { useShop } from '../store';
 import { Btn, card, Empty, Field, Hr, Icon, Lbl, Pill, ProductImage, Screen, Bar, Sheet, T } from '../components/ui';
+import { ColorSheet } from '../components/Colors';
 
 const GOLD = '#F5B52E', GREY = '#E3D9C6';
 const RSTX = ['Нажмите на звезду', 'Очень плохо', 'Плохо', 'Нормально', 'Хорошо', 'Отлично!'];
@@ -149,6 +150,7 @@ export function History({ navigation }: any) {
   const s = useShop();
   const t = useTheme();
   const [open, setOpen] = useState<string | null>(null);
+  const [buy, setBuy] = useState<Product | null>(null);
   if (!s.session || s.owner) return (
     <Screen><Bar title="История покупок" /><Empty icon="orders" title="Войдите, чтобы видеть покупки">
       <Btn title="Войти" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => navigation.navigate('Tabs', { screen: 'Me' })} />
@@ -184,7 +186,7 @@ export function History({ navigation }: any) {
                 <T mute size={12}>Последний раз {new Date(x.last).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })} · всего {x.qty} шт{x.times > 1 ? ` · ${x.times} ${plural(x.times, 'раз', 'раза', 'раз')}` : ''}</T>
                 {p ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
-                    <SmallBtn icon="cart" disabled={p.stock <= 0} title={p.stock > 0 ? 'Купить снова' : 'Нет в наличии'} onPress={() => { if (s.setCart(p.id, (s.cart[p.id] || 0) + 1)) s.toast('Добавлено в корзину'); }} />
+                    <SmallBtn icon="cart" disabled={p.stock <= 0} title={p.stock > 0 ? 'Купить снова' : 'Нет в наличии'} onPress={() => { if (colorsOf(p).length > 1) { setBuy(p); return; } const k = cardKey(p); if (s.setCart(k, (s.cart[k] || 0) + 1)) s.toast('Добавлено в корзину'); }} />
                     <SmallBtn hl={!rv} title={rv ? `Ваша оценка ${rv.stars}` : 'Оценить'} onPress={() => setOpen(p.id)} />
                   </View>
                 ) : <T mute size={12}>Товара больше нет в магазине</T>}
@@ -194,6 +196,7 @@ export function History({ navigation }: any) {
         })}
       </>}
       <ReviewSheet pid={open} onClose={() => setOpen(null)} />
+      <ColorSheet p={buy} onClose={() => setBuy(null)} />
     </Screen>
   );
 }
