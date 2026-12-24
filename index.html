@@ -554,7 +554,7 @@ save();
 const src=p=>p.img||'';
 const money=n=>Math.round(n).toLocaleString('ru-RU')+' '+S.settings.cur;
 const retail=p=>Math.round(p.price*(1-(p.disc||0)/100));
-const unitFor=(p,q)=>q>=S.settings.th&&p.whole>0?Math.min(p.whole,retail(p)):retail(p);
+const unitFor=(p,q)=>q>=S.settings.th&&p.whole>0?Math.min(Math.round(p.whole),retail(p)):retail(p);
 const isNew=p=>Date.now()-p.created<S.settings.newDays*864e5;
 const P=id=>S.products.find(p=>p.id===id);
 const me=()=>S.session;
@@ -605,7 +605,8 @@ const cartCount=()=>Object.keys(cart()).filter(P).reduce((a,k)=>a+Math.min(cart(
 const okQty=q=>Number.isInteger(q)&&q>0;
 // Заказ из базы мог прислать кто угодно: числа приводим к числам, чтобы вместо них нельзя было подсунуть код страницы
 const cleanOrd=o=>{const n=x=>typeof x==='number'&&isFinite(x)?x:0;return{...o,goods:n(o.goods),disc:n(o.disc),ship:n(o.ship),total:n(o.total),date:n(o.date),
- items:(Array.isArray(o.items)?o.items:[]).filter(i=>i&&typeof i==='object').map(i=>({...i,qty:n(i.qty),unit:n(i.unit)}))}};
+ // в новых заказах количество и цену берём из карт q и u: их проверили правила базы
+ items:(Array.isArray(o.items)?o.items:[]).filter(i=>i&&typeof i==='object').map(i=>({...i,qty:n(o.at&&o.q?o.q[i.pid]:i.qty),unit:n(o.at&&o.u?o.u[i.pid]:i.unit)}))}};
 const sold=id=>S.orders.filter(o=>o.status!=='cancel').reduce((a,o)=>a+o.items.filter(i=>i.pid===id&&okQty(i.qty)).reduce((x,i)=>x+i.qty,0),0);
 const promos=()=>String(S.settings.promos||'').split('\n').map(l=>l.trim().match(/^(\S+)\s+(\d+)\s*(.*)$/)).filter(Boolean).map(m=>({code:m[1].toUpperCase(),pct:Math.min(90,+m[2]),d:m[3]||''}));
 const img=(p,cls='ph')=>`<div class="${cls}">${src(p)?`<img src="${esc(src(p))}" alt="" loading="lazy">`:glyph(p.cat)}</div>`;
@@ -841,7 +842,7 @@ function ordCard(o,adm){
  return`<div class="ord"><div class="h"><span>Заказ №${esc(o.num)}</span><span class="st ${esc(o.status)}">${esc(STAT[o.status]||o.status)}</span></div>
  <div class="muted">${new Date(o.date).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}${adm?` · ${esc(o.name)}, ${esc(o.contact||o.phone)}${o.phoneOk===false?' (номер не подтверждён по SMS)':''}`:''}</div>
  <div class="muted">${esc(o.addr)}${o.shipName?` · ${esc(o.shipName)}`:''}${o.payName?` · ${esc(o.payName)}`:''}${o.comment?` · ${esc(o.comment)}`:''}</div>
- <div style="font-size:14px">${o.items.map(i=>`${esc(i.name)} — ${esc(i.qty)} шт × ${money(i.unit)}${i.opt?' (опт)':''}`).join('<br>')}</div>
+ <div style="font-size:14px">${o.items.map(i=>`${esc(adm&&P(i.pid)?P(i.pid).name:i.name)} — ${esc(i.qty)} шт × ${money(i.unit)}${i.opt?' (опт)':''}`).join('<br>')}</div>
  ${o.promo?`<div class="muted">Промокод ${esc(o.promo)}: −${money(o.disc||0)}</div>`:''}
  <div style="font-weight:800">Итого: ${money(o.total)}</div>
  ${!adm&&['new','work','ship'].includes(o.status)?`<div class="steps">${[['new','Принят'],['work','Собирается'],['ship','В пути'],['done','Доставлен']].map(([k,n],i,a)=>`<span class="${i<=a.findIndex(x=>x[0]===o.status)?'on':''}">${n}</span>`).join('')}</div>`:''}
@@ -1213,7 +1214,7 @@ document.addEventListener('change',e=>{
  if(t.dataset.ost){const o=S.orders.find(x=>x.id===t.dataset.ost),was=o.status;o.status=t.value;
   if(t.value==='cancel'&&was!=='cancel')o.items.forEach(i=>{const p=P(i.pid);if(p&&okQty(i.qty))p.stock+=i.qty});
   if(was==='cancel'&&t.value!=='cancel')o.items.forEach(i=>{const p=P(i.pid);if(p&&okQty(i.qty))p.stock=Math.max(0,p.stock-i.qty)});
-  if(CLOUD){const b=FB.db.batch();b.update(FB.db.collection('orders').doc(o.id),{status:o.status});if((t.value==='cancel')!==(was==='cancel'))o.items.forEach(i=>{const p=P(i.pid);if(p)b.update(FB.db.collection('products').doc(p.id),{stock:p.stock})});b.commit().catch(cErr)}
+  if(CLOUD){const b=FB.db.batch();b.update(FB.db.collection('orders').doc(o.id),{status:o.status});if(o.at&&o.promo&&t.value==='cancel')b.delete(FB.db.collection('promoUses').doc(o.uid+'_'+o.promo));if((t.value==='cancel')!==(was==='cancel'))o.items.forEach(i=>{const p=P(i.pid);if(p)b.update(FB.db.collection('products').doc(p.id),{stock:p.stock})});b.commit().catch(cErr)}
   save();render();toast('Статус: '+STAT[t.value]);return}
  if(t.id==='rlF'&&t.files[0]&&st.rup){const f=t.files[0];
   if(!/^video\//.test(f.type)&&!/\.(mp4|mov|webm|m4v|3gp)$/i.test(f.name)){toast('Выберите видеофайл');t.value='';return}
@@ -1341,23 +1342,57 @@ function refresh(){if(cur().v==='reels'&&st.rSig===rsig())return;const a=documen
 function cloudClean(){const a=S.products.filter(isDemo),r=(S.reels||[]).filter(x=>String(x.id).startsWith('demo-'));if(!a.length&&!r.length)return;
  const b=FB.db.batch();a.forEach(p=>b.delete(FB.db.collection('products').doc(p.id)));r.forEach(x=>b.delete(FB.db.collection('reels').doc(x.id)));
  b.commit().then(()=>toast('Демо-товары удалены: '+a.length+' шт')).catch(e=>console.error('clean',e))}
-// Заказ оформляет серверная функция placeOrder: цены, скидку, доставку и остатки она берёт из базы, а не с телефона.
+// Заказ проверяют правила базы (firestore.rules.example): цены и промокоды они сверяют с документом meta/prices,
+// который ведёт приложение владельца (syncPrices), а остаток можно уменьшить только вместе с заказом.
 // st.oid — номер попытки: повторная отправка того же заказа не создаст второй.
+const MAX_QTY=1000,MAX_LINES=15; // больше разных товаров правила базы за один раз проверить не могут
 let placing=false;
 async function cloudPlace(k,a){
- if(placing)return;placing=true;
- const oid=st.oid||(st.oid=FB.db.collection('orders').doc().id);
+ if(placing)return;
+ if(k.items.length>MAX_LINES){toast('В одном заказе может быть до '+MAX_LINES+' разных товаров. Остальные оформите вторым заказом');return}
+ if(k.items.some(i=>i.qty>MAX_QTY)){toast('Не больше '+MAX_QTY+' шт одного товара в заказе. Для большей партии напишите нам');return}
+ placing=true;const oid=st.oid||(st.oid=FB.db.collection('orders').doc().id);
  try{let num;
-  try{const r=await FB.fn.httpsCallable('placeOrder')({oid,items:k.items.map(i=>({pid:i.pid,qty:i.qty})),ship:k.sh.id,pay:st.ck.pay,promo:k.pr?k.pr.code:'',addr:a.name+': '+a.text,total:k.total});num=r.data.num}
-  catch(e){const c=String(e&&e.code||'').replace('functions/','');
-   if(!['internal','not-found','unavailable'].includes(c)){st.oid='';toast(c==='deadline-exceeded'?'Сервер не ответил. Проверьте «Мои заказы»':String(e.message||'Не удалось оформить заказ').replace(/\s*\[\d+\]$/,''));return}
-   // Функция ещё не установлена в Firebase: по-старому. Новые правила базы этот путь закрывают.
+  try{num=await safePlace(k,a,oid)}
+  catch(e){if(!/permission/i.test(e.code+' '+e.message))throw e;
+   // В базе ещё старые правила: оформляем по-старому. Новые правила этот путь закрывают.
    num=await directPlace(k,a,oid)}
   st.oid='';S.carts[key()]={};st.ck.promo='';save();st.myF='active';tab('orders');
   sheet(`<div class="empty" style="padding:10px"><div class="av" style="background:var(--btn);color:var(--btnInk)">✓</div><h3>Заказ №${esc(num)} оформлен</h3><p>Мы свяжемся с вами по телефону ${esc(me().phone)}.</p></div><button class="btn" data-close>Хорошо</button>`)
- }catch(e){const m=String(e&&e.message||'');toast(m.startsWith('stock:')?'Не хватает на складе: '+m.slice(6):'Не удалось оформить заказ');if(!m.startsWith('stock:'))console.error(e)}
+ }catch(e){const m=String(e&&e.message||'');console.error(e);
+  toast(m.startsWith('stock:')?'Не хватает на складе: '+m.slice(6):m.startsWith('say:')?m.slice(4):/permission/i.test((e&&e.code)+' '+m)?'Магазин не принял заказ: цены могли измениться. Обновите страницу и попробуйте ещё раз':'Не удалось оформить заказ. Проверьте интернет')}
  finally{placing=false}
 }
+const HOUR=3600e3,ORD_PER_HOUR=10;
+const once=pr=>pr&&!/многораз/i.test(pr.d),firstOnly=pr=>!!pr&&once(pr)&&/перв\S*\s+заказ/i.test(pr.d);
+async function safePlace(k,a,oid){
+ const db=FB.db,u=prof(),ref=db.collection('orders').doc(oid),lock=db.collection('orderLocks').doc(me().uid),now=firebase.firestore.FieldValue.serverTimestamp();
+ const code=k.pr?k.pr.code:'',use=once(k.pr)?db.collection('promoUses').doc(me().uid+'_'+code):null,num=String(Date.now()).slice(-6);
+ const tel=(FB.auth.currentUser.phoneNumber||'').replace(/\D/g,'');
+ if(firstOnly(k.pr)&&myOrders().some(o=>o.status!=='cancel'))throw new Error('say:Промокод '+code+' действует только на первый заказ. Уберите его и оформите снова');
+ await db.runTransaction(async tr=>{
+  const refs=k.items.map(i=>db.collection('products').doc(i.pid)),[lk,us,...snaps]=await Promise.all([tr.get(lock),use?tr.get(use):null,...refs.map(r=>tr.get(r))]);
+  if(us&&us.exists)throw new Error('say:Вы уже использовали промокод '+code+'. Уберите его и оформите снова');
+  if(firstOnly(k.pr)&&lk.exists)throw new Error('say:Промокод '+code+' действует только на первый заказ. Уберите его и оформите снова');
+  const L=lk.exists?lk.data():null,same=L&&Date.now()-L.start.toMillis()<HOUR;
+  if(same&&L.n>=ORD_PER_HOUR)throw new Error('say:Слишком много заказов подряд. Попробуйте через час');
+  snaps.forEach((s,j)=>{if(!(s.exists&&s.data().stock>=k.items[j].qty))throw new Error('stock:'+k.items[j].name)});
+  snaps.forEach((s,j)=>tr.update(refs[j],{stock:s.data().stock-k.items[j].qty,lastOrder:oid}));
+  tr.set(lock,same?{start:L.start,n:L.n+1,oid}:{start:now,n:1,oid});
+  if(use)tr.set(use,{uid:me().uid,oid});
+  // те же строки картами: по ним правила базы сверяют цены и количество (w — только опт)
+  const q={},u1={},wq={},wu={};k.items.forEach(i=>{q[i.pid]=i.qty;u1[i.pid]=i.unit;if(i.qty>=S.settings.th&&P(i.pid)&&P(i.pid).whole>0){wq[i.pid]=i.qty;wu[i.pid]=i.unit}});
+  tr.set(ref,{num,uid:me().uid,phone:tel||me().phone,contact:tel||me().phone,phoneOk:!!tel,name:String(u.name||'').slice(0,60),addr:(a.name+': '+a.text).slice(0,500),items:k.items,pids:k.items.map(i=>i.pid),q,u:u1,wq,wu,goods:k.goods,ship:k.ship,shipName:k.sh.n,promo:code,disc:k.disc,payName:(PAY.find(x=>x.id===st.ck.pay)||PAY[0]).n,total:k.total,status:'new',date:Date.now(),at:now});
+ });
+ return num;
+}
+// Владелец: держим meta/prices в точности как витрина. Правила базы считают по нему сумму заказа.
+let prT=null;const seen={p:false,s:false};
+function priceBook(){const r={},w={},promo={};S.products.forEach(p=>{if(p.price>0){r[p.id]=retail(p);if(p.whole>0)w[p.id]=Math.min(Math.round(p.whole),retail(p))}});
+ promos().forEach(x=>{if(!x.code.includes('/')&&!promo[x.code])promo[x.code]={pct:x.pct,once:!!once(x),first:firstOnly(x)}});const th=Math.min(MAX_QTY,+S.settings.th||10),qn=Array.from({length:MAX_QTY},(_,i)=>i+1);return{r,w,th,qn,big:qn.slice(th-1),promo}}
+const sortJ=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
+function syncPrices(){if(!CLOUD||!owner()||!seen.p||!seen.s)return;clearTimeout(prT);prT=setTimeout(async()=>{if(!owner())return;
+ try{const ref=FB.db.collection('meta').doc('prices'),b=priceBook(),d=await ref.get({source:'server'});if(!d.exists||sortJ(d.data())!==sortJ(b))await ref.set(b)}catch(e){console.error('prices',e)}},500)}
 async function directPlace(k,a,oid){
  const db=FB.db,u=prof(),ref=db.collection('orders').doc(oid),num=String(Date.now()).slice(-6);
  await db.runTransaction(async tr=>{
@@ -1372,14 +1407,14 @@ async function directPlace(k,a,oid){
 const loadJs=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
 async function cloudInit(){
  const v='13.4.0',b='https://cdn.jsdelivr.net/npm/firebase@'+v+'/';
- try{await loadJs(b+'firebase-app-compat.js');await loadJs(b+'firebase-auth-compat.js');await loadJs(b+'firebase-firestore-compat.js');await loadJs(b+'firebase-functions-compat.js');if(CFG.vapidKey&&'PushManager' in window&&'serviceWorker' in navigator)await loadJs(b+'firebase-messaging-compat.js').catch(()=>{})}catch(e){A.innerHTML='<div class="empty"><h3>Нет соединения</h3><p>Не удалось загрузить приложение. Проверьте интернет и обновите страницу.</p></div>';return}
- firebase.initializeApp(CFG.config);FB={auth:firebase.auth(),db:firebase.firestore(),fn:firebase.functions()};try{if(firebase.messaging&&firebase.messaging.isSupported())FB.msg=firebase.messaging()}catch(e){}
- if(CFG.emulator){FB.auth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});FB.auth.settings.appVerificationDisabledForTesting=true;FB.db.useEmulator('127.0.0.1',8080);FB.fn.useEmulator('127.0.0.1',5001)}
+ try{await loadJs(b+'firebase-app-compat.js');await loadJs(b+'firebase-auth-compat.js');await loadJs(b+'firebase-firestore-compat.js');if(CFG.vapidKey&&'PushManager' in window&&'serviceWorker' in navigator)await loadJs(b+'firebase-messaging-compat.js').catch(()=>{})}catch(e){A.innerHTML='<div class="empty"><h3>Нет соединения</h3><p>Не удалось загрузить приложение. Проверьте интернет и обновите страницу.</p></div>';return}
+ firebase.initializeApp(CFG.config);FB={auth:firebase.auth(),db:firebase.firestore()};try{if(firebase.messaging&&firebase.messaging.isSupported())FB.msg=firebase.messaging()}catch(e){}
+ if(CFG.emulator){FB.auth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});FB.auth.settings.appVerificationDisabledForTesting=true;FB.db.useEmulator('127.0.0.1',8080)}
  const ownerMail=CFG.ownerPhone?mailOf(CFG.ownerPhone):null;
- FB.db.collection('products').onSnapshot(q=>{S.products=q.docs.map(d=>({...d.data(),id:d.id}));refresh()},e=>console.error(e));
+ FB.db.collection('products').onSnapshot(q=>{S.products=q.docs.map(d=>({...d.data(),id:d.id}));if(!q.metadata.fromCache)seen.p=true;syncPrices();refresh()},e=>console.error(e));
  FB.db.collection('reels').onSnapshot(q=>{S.reels=q.docs.map(d=>({...d.data(),id:d.id}));refresh()},e=>console.error(e));
  FB.db.collection('reviews').onSnapshot(q=>{S.reviews=q.docs.map(d=>({...d.data(),id:d.id}));refresh()},e=>console.error('reviews',e));
- FB.db.collection('meta').doc('settings').onSnapshot(d=>{if(d.exists){Object.assign(S.settings,d.data());if(S.settings.name==='Уютный дом')S.settings.name='UiGo';refresh()}},()=>{});
+ FB.db.collection('meta').doc('settings').onSnapshot(d=>{if(d.exists){Object.assign(S.settings,d.data());if(S.settings.name==='Уютный дом')S.settings.name='UiGo'}if(!d.metadata.fromCache)seen.s=true;syncPrices();if(d.exists)refresh()},()=>{});
  let unsubO=null,unsubS=null;
  FB.auth.languageCode='ru';
  FB.auth.onAuthStateChanged(onUser=async user=>{if(holdAuth)return;
@@ -1396,7 +1431,7 @@ const em=user.email||'';
   try{S.profile={name:x.name||'',phone};
    S.favs[phone]=[...new Set([...(x.favs||[]),...(S.favs.guest||[])])];S.addrs[phone]=x.addrs||[];S.recent[phone]=x.recent||[];
    const g=S.carts.guest||{},c=S.carts[phone]||(S.carts[phone]={});for(const k in g)c[k]=(c[k]||0)+g[k];delete S.carts.guest;delete S.favs.guest}catch(e){console.error(e)}
-  if(isO)setTimeout(cloudClean,1500);
+  if(isO){setTimeout(cloudClean,1500);syncPrices()}
   if(isO)unsubS=FB.db.collection('suppliers').onSnapshot(q=>{const a=q.docs.map(d=>({...d.data(),id:d.id})),b=a.find(x=>x.id===COSTS);S.sups=a.filter(x=>x.id!==COSTS);S.costs=(b&&b.costs)||{};refresh()},e=>console.error(e));
   const oq=isO?FB.db.collection('orders'):FB.db.collection('orders').where('uid','==',user.uid);
   let first=true;
