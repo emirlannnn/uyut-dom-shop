@@ -1,10 +1,9 @@
 // Состояние магазина и работа с Firebase. Логика перенесена из index.html веб-версии,
-// данные те же: коллекции products, orders, users, logins, meta/settings.
+// данные те же: коллекции products, orders, users, meta/settings.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  createUserWithEmailAndPassword, deleteUser, EmailAuthProvider, linkWithCredential, onAuthStateChanged, PhoneAuthProvider,
-  sendPasswordResetEmail, signInWithCredential, signInWithEmailAndPassword, signOut, updatePassword, type User,
+  createUserWithEmailAndPassword, fetchSignInMethodsForEmail, onAuthStateChanged, signInWithEmailAndPassword, signOut, updateEmail, type User,
 } from 'firebase/auth';
 import {
   collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocFromServer, getDocs, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch,
@@ -17,7 +16,7 @@ import {
   DEFAULT_SETTINGS, PAY, SHIP, STAT, SMSG, WA_DEF, isDemo,
   type Addr, type Order, type Review, type OrderItem, type Product, type Reel, type Settings, type Status, type Supplier,
 } from './data';
-import { FAKE, authMsg, cleanOrd, firstOnly, MAX_LINES, MAX_QTY, mailOf, normPh, okQty, once, sortJ, sha, uid as mkId } from './util';
+import { OLD, SAFE, authMsg, cleanOrd, firstOnly, MAX_LINES, MAX_QTY, mailOf, mailPh, normPh, okQty, once, sortJ, sha, uid as mkId } from './util';
 import { buzz, notify, scheduleRemind, cancelRemind, setBadge } from './notify';
 
 export type Session = { role: 'user' | 'owner'; phone: string; uid: string } | null;
@@ -226,9 +225,22 @@ function useShopState() {
   }, [owner, nNew, nAct]);
 
   // ---- вход и выход
-  const lookup = async (ph: string) => { const d = await getDoc(doc(db, 'logins', normPh(ph))); return d.exists() ? (d.data() as any) : null; };
-  // Пока идёт вход по SMS (регистрация, новый пароль), смену пользователя обрабатываем сами, а потом release()
+  // Пока идёт регистрация, смену пользователя обрабатываем сами, а потом release()
   const hold = useRef(false);
+  // Только что вошли по паролю: можно сменить служебный адрес. safe — что мешает владельцу уйти с чужого домена
+  const justIn = useRef(false);
+  const [safe, setSafe] = useState<'' | 'ok' | 'rules' | 'toggle' | 'busy'>('');
+  // Владелец — аккаунт, чей uid записан в meta/owner. Адрес на phone.uyut.app для этого не годится: домен чужой.
+  // Пока документа нет, узнаём по старому адресу (OWNER_HASH) и сразу создаём его.
+  async function isOwn(user: User) {
+    const ref = doc(db, 'meta', 'owner');
+    let d: any = null;
+    try { d = await getDoc(ref); } catch (e) { console.error('owner', e); }
+    if (d && d.exists()) return d.data().uid === user.uid;
+    const ok = (await sha(user.email || '')) === OWNER_HASH;
+    if (ok && d) await setDoc(ref, { uid: user.uid }).catch(e => console.error('owner', e));
+    return ok;
+  }
   const onUserRef = useRef<(u: User | null) => void>(() => {});
   const release = () => { hold.current = false; onUserRef.current(auth.currentUser); };
 
@@ -240,19 +252,16 @@ function useShopState() {
       setOrders([]); setSups([]); setCosts({});
       if (!user) { setSession(null); setProfile({ name: '', phone: '' }); setAuthReady(true); setBadge(0); cancelRemind(); return; }
       const em = user.email || '';
-      const isO = (await sha(em)) === OWNER_HASH;
+      const isO = await isOwn(user);
       let x: any = {};
-      try { const d = await getDoc(doc(db, 'users', user.uid)); if (d.exists()) x = d.data(); } catch (e) { console.error(e); }
-      if (!isO && !x.phone && !pendReg.current && !em.endsWith(FAKE)) {
-        // аккаунт без телефона (раньше был вход через Google) — теперь вход только по номеру
-        signOut(auth); toast('Вход через Google отключён. Войдите или зарегистрируйтесь по номеру телефона'); return;
+      let bad = false;
+      try { const d = await getDoc(doc(db, 'users', user.uid)); if (d.exists()) x = d.data(); } catch (e) { console.error(e); bad = true; }
+      if (!isO && !x.phone && !pendReg.current && !mailPh(em)) {
+        signOut(auth); toast(bad ? 'Не удалось загрузить профиль. Проверьте интернет и войдите снова' : 'Войдите или зарегистрируйтесь по номеру телефона'); return;
       }
-      const phone: string = x.phone || (pendReg.current && pendReg.current.ph) || (em.endsWith(FAKE) ? em.slice(1).split('@')[0] : '');
+      const phone: string = x.phone || (pendReg.current && pendReg.current.ph) || mailPh(em);
       if (!x.name && pendReg.current) x.name = pendReg.current.nm;
       pendReg.current = null;
-      if (!isO && phone) lookup(phone).then(l => {
-        if (!l || l.email !== em || l.pend) return setDoc(doc(db, 'logins', phone), { email: em, uid: user.uid });
-      }).catch(e => console.warn('logins', e));
       setProfile({ name: x.name || '', phone });
       upd(l => {
         l.favs[phone] = [...new Set([...(x.favs || []), ...(l.favs.guest || [])])];
@@ -300,89 +309,54 @@ function useShopState() {
         first = false;
       }, e => console.error(e));
       toast(isO ? 'Вы вошли как владелец' : 'Здравствуйте' + (x.name ? ', ' + x.name : '') + '!');
+      if (em.endsWith(SAFE)) setSafe('ok'); else toSafe(user, isO, phone);
     };
     onUserRef.current = handler;
     const off = onAuthStateChanged(auth, u => { if (!hold.current) handler(u); });
     return () => { off(); if (unsubO) unsubO(); if (unsubS) unsubS(); };
   }, []);
 
-  async function login(phIn: string, pw: string) {
-    // Старые аккаунты с настоящим email входят по нему, остальные — по номеру
-    const id = phIn.trim();
-    try { await signInWithEmailAndPassword(auth, id.includes('@') ? id : mailOf(id), pw); return true; }
-    catch (e) { toast(authMsg(e)); return false; }
+  // Сначала пробуем новый адрес номера, потом старый; владелец — наоборот: на новом адресе его номер мог занять чужой.
+  // Самые старые аккаунты заведены на настоящий email: если ввести его в поле телефона, вход сработает, а дальше будет по номеру
+  async function login(phIn: string, pw: string, own = false) {
+    const id = phIn.trim(), a = id.includes('@') ? [id] : [mailOf(id), mailOf(id, OLD)];
+    if (own) a.reverse();
+    for (let i = 0; i < a.length; i++) {
+      try { justIn.current = true; await signInWithEmailAndPassword(auth, a[i], pw); return true; }
+      catch (e: any) {
+        justIn.current = false;
+        if (i === a.length - 1 || !/invalid-(login-)?cred|wrong-password|user-not-found/.test(e && e.code)) { toast(authMsg(e)); return false; }
+      }
+    }
+    return false;
   }
-  const hasPw = (u: User) => u.providerData.some(p => p.providerId === 'password');
-  // убрать «пустого» пользователя, который появился после входа по SMS без аккаунта
-  async function dropStray() { const u = auth.currentUser; if (u && !hasPw(u)) { try { await deleteUser(u); } catch { await signOut(auth); } } }
-  // Проверка формы регистрации. Вернёт номер (996...), если можно отправлять SMS
-  async function regCheck(nm: string, phIn: string, pw: string, pw2: string): Promise<string | null> {
-    const ph = normPh(phIn);
-    if (!nm.trim()) { toast('Введите имя'); return null; }
-    if (!/^996\d{9}$/.test(ph)) { toast('Введите номер полностью'); return null; }
-    if (pw.trim().length < 6) { toast('Пароль — минимум 6 символов'); return null; }
-    if (pw.trim() !== pw2.trim()) { toast('Пароли не совпадают'); return null; }
-    try {
-      if ((await sha(mailOf(ph))) === OWNER_HASH) { toast('Это номер владельца — войдите через «Вход для владельца»'); return null; }
-    } catch (e) { toast(authMsg(e)); return null; }
-    return ph;
+  // Сразу после входа переводим аккаунт с чужого домена (или с настоящего email) на адрес номера. Пароль и заказы остаются
+  async function toSafe(user: User, isO: boolean, phone: string) {
+    if (!justIn.current || !/^996\d{9}$/.test(phone)) return;
+    justIn.current = false; setSafe('');
+    // У владельца адрес меняем, только когда правила базы уже узнают его по uid: иначе он потеряет панель
+    if (isO) try { await getDocFromServer(doc(db, 'ownerCheck', 'x')); } catch (e: any) { if (/permission/i.test(e && e.code)) setSafe('rules'); return; }
+    const was = mailPh(user.email || '');
+    try { await updateEmail(user, mailOf(phone)); setSafe('ok'); if (!was) toast('Теперь вы входите по номеру телефона'); }
+    catch (e: any) { console.warn('адрес', e && e.code); setSafe(/operation-not-allowed/.test(e && e.code) ? 'toggle' : /already/.test(e && e.code) ? 'busy' : ''); }
   }
-  // Регистрация после кода из SMS: вход по телефону и привязка пароля к этому же аккаунту
-  async function registerSms(nm: string, ph: string, pwIn: string, vid: string, code: string) {
-    const pw = pwIn.trim();
+  async function register(nmIn: string, phIn: string, pwIn: string, pw2: string) {
+    const nm = nmIn.trim(), ph = normPh(phIn), pw = pwIn.trim();
+    if (!nm) { toast('Введите имя'); return; }
+    if (!/^996\d{9}$/.test(ph)) { toast('Введите номер полностью'); return; }
+    if (pw.length < 6) { toast('Пароль — минимум 6 символов'); return; }
+    if (pw !== pw2.trim()) { toast('Пароли не совпадают'); return; }
     hold.current = true;
     try {
-      const { user } = await signInWithCredential(auth, PhoneAuthProvider.credential(vid, code));
-      if (hasPw(user)) { await signOut(auth); throw { code: 'auth/email-already-in-use' }; }
-      const was = await lookup(ph);
-      if (was && was.uid !== user.uid && was.email !== mailOf(ph)) throw { code: 'auth/email-already-in-use' };
-      await linkWithCredential(user, EmailAuthProvider.credential(mailOf(ph), pw));
-      await Promise.all([
-        setDoc(doc(db, 'users', user.uid), { name: nm.trim(), phone: ph, favs: localRef.current.favs.guest || [], addrs: [], recent: [] }, { merge: true }),
-        setDoc(doc(db, 'logins', ph), { email: mailOf(ph), uid: user.uid }),
-      ]);
-      pendReg.current = { ph, nm: nm.trim() };
-      setProfile({ name: nm.trim(), phone: ph });
+      // номер мог быть занят ещё на старом адресе (Firebase отвечает, только если выключена защита от перебора)
+      if ((await fetchSignInMethodsForEmail(auth, mailOf(ph, OLD)).catch(() => [])).length) throw { code: 'auth/email-already-in-use' };
+      const { user } = await createUserWithEmailAndPassword(auth, mailOf(ph), pw);
+      pendReg.current = { ph, nm };
+      await setDoc(doc(db, 'users', user.uid), { name: nm, phone: ph, favs: localRef.current.favs.guest || [], addrs: [], recent: [] }, { merge: true }).catch(e => console.warn('profile', e));
       release();
       toast('Аккаунт создан');
-    } catch (e) { await dropStray(); release(); throw e; }
+    } catch (e) { hold.current = false; toast(authMsg(e)); }
   }
-  async function ownerLogin(phIn: string, pw: string, firstTime: boolean) {
-    const em = mailOf(phIn);
-    if ((await sha(em)) !== OWNER_HASH) { toast('Это не номер владельца'); return; }
-    try {
-      if (firstTime) {
-        const c = await createUserWithEmailAndPassword(auth, em, pw);
-        await setDoc(doc(db, 'users', c.user.uid), { name: 'Владелец', phone: normPh(phIn) }, { merge: true });
-      } else await signInWithEmailAndPassword(auth, em, pw);
-    } catch (e) { toast(authMsg(e)); }
-  }
-  // «Забыли пароль?» после кода из SMS
-  async function forgotSms(ph: string, vid: string, code: string): Promise<{ r: 'reset' | 'none' | 'old' | 'mail'; to?: string }> {
-    hold.current = true;
-    try {
-      const { user } = await signInWithCredential(auth, PhoneAuthProvider.credential(vid, code));
-      if (hasPw(user)) return { r: 'reset' };
-      const l = await lookup(ph).catch(() => null);
-      await dropStray(); release();
-      if (!l) return { r: 'none' };
-      if (l.email && !l.email.endsWith(FAKE)) { await sendPasswordResetEmail(auth, l.email); return { r: 'mail', to: l.email }; }
-      return { r: 'old' };
-    } catch (e) { await dropStray(); release(); throw e; }
-  }
-  async function setNewPassword(pw: string) {
-    const u = auth.currentUser; if (!u) return false;
-    try { await updatePassword(u, pw.trim()); release(); toast('Пароль изменён, вы вошли в аккаунт'); return true; }
-    catch (e) { toast(authMsg(e)); return false; }
-  }
-  async function cancelReset() { await signOut(auth).catch(() => {}); release(); }
-  // Подтвердить номер для аккаунтов, созданных до входа по SMS
-  async function linkPhone(vid: string, code: string) {
-    const u = auth.currentUser; if (!u) return;
-    await linkWithCredential(u, PhoneAuthProvider.credential(vid, code));
-    toast('Номер подтверждён. Пароль можно восстановить по SMS');
-  }
-  const hasPhone = () => !!auth.currentUser && auth.currentUser.providerData.some(p => p.providerId === 'phone');
   async function logout() { await cancelRemind(); await setBadge(0); await signOut(auth); toast('Вы вышли'); }
 
   function cErr(e: any) { console.warn(e); toast(/permission/i.test(e && e.message) ? 'Нет прав на это действие' : 'Ошибка сети, попробуйте ещё раз'); }
@@ -633,7 +607,7 @@ function useShopState() {
     P, money, retail, unitFor, isNew, sold, promos, filtered, calc,
     toggleFav, setCart, removeFromCart, addRecent, delRecent, clearRecent, addAddr, delAddr,
     reviews, revsOf, rstat, myRev, boughtIn, saveReview, deleteReview,
-    login, regCheck, registerSms, ownerLogin, forgotSms, setNewPassword, cancelReset, linkPhone, hasPhone, logout,
+    login, register, safe, logout,
     placeOrder, setStatus, saveProduct, deleteProduct, saveSettings,
   };
 }
