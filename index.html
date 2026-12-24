@@ -349,7 +349,7 @@ nav.tabs button.on svg.i{background:var(--acc);color:var(--navy);border-radius:1
 .reelrow>*{border-radius:22px}
 
 /* ===== Дизайн v5: красно-жёлтые цвета ===== */
-:root{--bg:#EFE2D2;--tile:#FFF1CC;--line:#E1CEB8;--ink:#2A1D18;--mute:#736255;--btn:#E53E2F;--btnInk:#fff;--navy:#E53E2F;--acc:#FFC72C;--red:#E53E2F}
+:root{--bg:#FFFBF1;--tile:#FFF1CC;--line:#F6E6BE;--ink:#2A1D18;--mute:#8C7A6B;--btn:#E53E2F;--btnInk:#fff;--navy:#E53E2F;--acc:#FFC72C;--red:#E53E2F}
 body{background:#FFE9A8}
 .sun{margin:0 -20px;padding:0 20px 22px;border-radius:0 0 34px 34px;position:relative;overflow:hidden;
  background:repeating-conic-gradient(from 0deg at 50% 0%,#FFC72C 0deg 7deg,#FFD95E 7deg 14deg)}
@@ -373,7 +373,7 @@ body{background:#FFE9A8}
 .cat img{mix-blend-mode:multiply}
 .coll::after{background:linear-gradient(0deg,rgba(229,62,47,.92),rgba(229,62,47,0) 65%)}
 .card{box-shadow:0 6px 20px rgba(160,90,0,.1)}
-.ph{background:#FBF5EE}
+.ph{background:#FFF6DD}
 .addc{background:var(--red);color:#fff;box-shadow:0 6px 14px rgba(229,62,47,.4)}
 .badge{background:var(--red)}
 .badge.n{background:#FFC72C;color:#2A1D18}
@@ -394,7 +394,7 @@ nav.tabs button.on svg.i{background:var(--red);color:#fff}
 input[type=text],input[type=tel],input[type=password],input[type=number],input[type=email],select,textarea{background:#fff;box-shadow:inset 0 0 0 1.5px var(--line)}
 .qty input[type=number]{box-shadow:none;background:none}
 /* шапка главной — как до яркого дизайна */
-.sbox{background:#fff;border-radius:14px;box-shadow:none;height:52px}
+.sbox{background:#f1f3f8;border-radius:14px;box-shadow:none;height:52px}
 .app>.bar .logo{height:46px}
 
 /* лампа в логотипе: всё время качается и время от времени мигает.
@@ -554,6 +554,18 @@ input[type=text],input[type=tel],input[type=password],input[type=number],input[t
 .card .pr{font-size:16px}.cbody .old{font-size:12px}.cbody .pr{column-gap:5px;flex-wrap:nowrap;white-space:nowrap}
 .menu svg.i,.sm svg{flex:none}
 .empty .btn svg.i{width:22px;height:22px}
+/* фото товара целиком, без обрезки, на серо-оранжевой подложке. Белый фон у обычных фото сливается с ней (multiply).
+   Фото с пометкой cut=1 уже без фона: подложка в них такая же (PHBG), смешивать не нужно */
+.ph:has(img),.hero:has(img),.cat i:has(img),.pbox{background:#EADCCB;isolation:isolate}
+.ph,.hero,.pbox{position:relative}
+.ph img,.hero img,.pbox img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
+.cat img{object-fit:contain;mix-blend-mode:multiply}
+.pbox{display:block}.pbox img,.ban .pbox img{background:none}.ban .pbox{height:100%;overflow:hidden;border-radius:0 16px 16px 0}.coll .pbox{height:112px;position:relative}
+.rprod img{object-fit:contain;background:#EADCCB}
+img[src*="cut=1"]{mix-blend-mode:normal!important}
+/* фото в форме товара */
+.pf{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:center}.pf .ph{width:120px;border-radius:14px}
+.pf .pbtn{display:flex;flex-direction:column;gap:8px}.pf .chip.on{pointer-events:none}.pf.busy .ph img{opacity:.35}
 </style>
 </head>
 <body>
@@ -763,11 +775,11 @@ function home(){
  return`<div class="bar hbar"><div style="display:flex;gap:10px;align-items:center;min-width:0">${hLogo()}${u?`<div class="hello"><small>${hi()}</small><b>${esc(u.name)}</b></div>`:''}</div></div>
  <button class="sbox" data-go="search">${ic('search')}<span style="flex:1">Поиск товаров</span>${ic('filter')}</button>
  ${sale.length?`<div class="sec"><h2>Скидки</h2><button class="more" data-list="sale">Все</button></div>
- <div class="banners" id="bans">${sale.map(p=>`<button class="ban" data-open="${p.id}"><div class="bt"><b>−${p.disc}%</b><h3>${esc(p.name)}</h3><p>${money(retail(p))} <s>${money(p.price)}</s></p></div>${src(p)?`<img src="${esc(src(p))}" alt="">`:glyph(p.cat)}</button>`).join('')}</div>
+ <div class="banners" id="bans">${sale.map(p=>`<button class="ban" data-open="${p.id}"><div class="bt"><b>−${p.disc}%</b><h3>${esc(p.name)}</h3><p>${money(retail(p))} <s>${money(p.price)}</s></p></div>${src(p)?`<span class="pbox"><img src="${esc(src(p))}" alt=""></span>`:glyph(p.cat)}</button>`).join('')}</div>
  <div class="dots" id="dots">${sale.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:''}
  <div class="sec"><h2>Категории</h2></div>
  <div class="cats">${CATS.slice(0,8).map(c=>{const q=S.products.find(p=>p.cat===c.id&&src(p));return`<button class="cat" data-list="cat:${c.id}"><i>${q?`<img src="${esc(src(q))}" alt="">`:glyph(c.id)}</i>${c.n}</button>`}).join('')}</div>
- ${(a=>a.length?`<div class="sec"><h2>Подборки</h2></div><div class="colls">${a.map(([t,d,c,q])=>`<button class="coll" data-list="cat:${c}"><img src="${esc(src(q))}" alt=""><span><b>${t}</b><small>${d}</small></span></button>`).join('')}</div>`:'')([['Для кухни','Посуда и хранение продуктов','kitchen'],['Спальня','Пледы, бельё, полотенца','textile'],['Порядок в доме','Корзины и контейнеры','storage']].map(x=>[...x,S.products.filter(p=>p.cat===x[2]&&src(p))]).filter(x=>x[3].length>1).map(x=>[...x.slice(0,3),x[3][1]]))}
+ ${(a=>a.length?`<div class="sec"><h2>Подборки</h2></div><div class="colls">${a.map(([t,d,c,q])=>`<button class="coll" data-list="cat:${c}"><i class="pbox"><img src="${esc(src(q))}" alt=""></i><span><b>${t}</b><small>${d}</small></span></button>`).join('')}</div>`:'')([['Для кухни','Посуда и хранение продуктов','kitchen'],['Спальня','Пледы, бельё, полотенца','textile'],['Порядок в доме','Корзины и контейнеры','storage']].map(x=>[...x,S.products.filter(p=>p.cat===x[2]&&src(p))]).filter(x=>x[3].length>1).map(x=>[...x.slice(0,3),x[3][1]]))}
  ${reelsHome()}
  ${neu.length?`<div class="sec"><h2>Новинки</h2><button class="more" data-list="neu">Все</button></div>${grid(neu.slice(0,4))}`:''}
  ${pop.length?`<div class="sec"><h2>Популярное</h2><button class="more" data-list="all">Все</button></div>${grid(pop.slice(0,6))}`:CLOUD&&!st.ready?`<div class="sec"><h2>Популярное</h2></div>${skel()}`:st.off?`<div class="empty" style="padding-top:24px">${ic('box','i i72')}<h3>Нет связи с магазином</h3><p>Проверьте интернет. Товары появятся сами, как только связь вернётся.</p></div>`:`<div class="empty" style="padding-top:24px">${ic('box','i i72')}<h3>Товаров пока нет</h3><p>${owner()?'Добавьте первый товар, и он сразу появится на витрине.':'Скоро выложим первые. Спросить о наличии можно в WhatsApp.'}</p>${!owner()&&waNum()?`<button class="btn ghost" data-wa style="max-width:260px">${WAI}Написать</button>`:''}${owner()?'<button class="btn" data-adm="prod" style="max-width:260px">Добавить товар</button>':''}</div>`}`;
@@ -1174,10 +1186,44 @@ function editSheet(p){
  <div id="pCalc"></div>
  <label>Поставщик<select id="pSup"><option value="">Свой товар (без поставщика)</option>${sups().map(s=>`<option value="${s.id}" ${!n&&supOf(p.id)===s?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>${S.sups&&S.sups.length?'':'<div class="muted" style="font-size:12px;margin-top:-6px">Поставщиков можно добавить в панели: «Поставщики».</div>'}
  <label>Описание<textarea id="pDs">${esc(p.desc)}</textarea></label>
- <label>Фото<input type="file" id="pI" accept="image/*"></label><div id="pIprev" class="muted">${src(p)?'Фото есть. Загрузите новое, чтобы заменить.':'Без фото будет показан значок категории'}</div>
+ <label>Фото<input type="file" id="pI" accept="image/*"></label><div id="pIprev"></div>
  ${n?'':`<label class="ck"><input type="checkbox" id="pNew" ${isNew(p)?'checked':''}>Показывать в новинках</label>`}
  <button class="btn">Сохранить</button>${n?'':`<button type="button" class="btn red" data-del="${p.id}">Удалить товар</button>`}<button type="button" class="btn ghost" data-close>Отмена</button></form>`);
- st.edit.c0=document.getElementById('pCo').value;calcForm('');
+ st.edit.c0=document.getElementById('pCo').value;calcForm('');photoForm();
+}
+// Фото в форме товара: показываем результат сразу, фон убираем сами, исходное фото можно вернуть.
+// st.edit.ph = {orig, cut, cut2, now, busy}; сохраняется то, что в st.edit.img
+const PHBG='#EADCCB';
+function photoForm(){
+ const el=document.getElementById('pIprev'),e=st.edit;if(!el)return;
+ if(!e.img){el.innerHTML=`<div class="muted">${e.busy?'Открываю фото…':'Без фото будет показан значок категории'}</div>`;return}
+ const h=e.ph||{},b=(k,t)=>`<button type="button" class="chip ${h.now===k?'on':''}" data-pv="${k}" ${e.busy?'disabled':''}>${t}</button>`;
+ el.innerHTML=`<div class="pf ${e.busy?'busy':''}"><div class="ph"><img src="${esc(e.img)}" alt="Фото товара"></div><div class="pbtn">${e.busy?`<div class="muted">${e.busy}</div>`:
+  e.ph?b('cut','Без фона')+(h.plain?b('cut2','Без фона, другой способ'):'')+b('orig','Исходное фото'):
+  /cut=1/.test(e.img)?'<div class="muted">Фон уже убран</div>':'<button type="button" class="chip" data-pv="cut">Убрать фон</button>'}</div></div>`;
+}
+const loadImg=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});
+let fonJs;const cutter=()=>fonJs=fonJs||new Promise((ok,no)=>{const s=document.createElement('script');s.src='fon.js';s.onload=ok;s.onerror=()=>{fonJs=null;no(new Error('fon.js'))};document.head.append(s)});
+async function photoCut(k){
+ const e=st.edit;if(!e||!e.img||e.busy)return;
+ const h=e.ph=e.ph||{orig:e.img,now:'orig'};
+ if(!h[k]){e.busy='Убираю фон…';photoForm();
+  const slow=setTimeout(()=>{if(e.busy){e.busy='Убираю фон… В первый раз это может занять до минуты';if(st.edit===e)photoForm()}},4000);
+  try{await cutter();const r=await cutPhoto(h.im||await loadImg(h.orig),PHBG,k==='cut2'?'plain':'auto');
+   if(r){h[k]=r.url;if(k==='cut')h.plain=r.plain}else toast('Товар не отделился от фона, оставил исходное фото')}
+  catch(x){toast('Не удалось убрать фон. Проверьте интернет и попробуйте ещё раз')}
+  clearTimeout(slow);e.busy=''}
+ if(h[k]){h.now=k;e.img=h[k]}
+ if(st.edit===e)photoForm();
+}
+async function photoPick(f){
+ const e=st.edit,url=URL.createObjectURL(f),old=e.img;if(e.busy)return;
+ e.busy='Открываю фото…';photoForm();
+ let im;try{im=await loadImg(url)}catch(x){e.busy='';e.img=old;if(st.edit===e)photoForm();toast('Не удалось открыть фото');return}
+ const k=Math.min(1,600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;
+ const g=c.getContext('2d');g.fillStyle=PHBG;g.fillRect(0,0,c.width,c.height);/* прозрачный фон в JPEG стал бы чёрным */g.drawImage(im,0,0,c.width,c.height);
+ const orig=c.toDataURL('image/jpeg',.8);e.busy='';e.img=orig;e.ph={orig,im,now:'orig'};
+ await photoCut('cut');URL.revokeObjectURL(url);
 }
 // Связь себестоимости, процента и цены в форме товара. st.edit.by помнит, что владелец ввёл сам: процент (m) или цену (p).
 function calcForm(id){
@@ -1259,6 +1305,7 @@ document.addEventListener('click',e=>{
  if(d.fc!==undefined){st.f.cats=d.fc?[d.fc]:[];render();return}
  if('filter' in d){filterSheet();return}
  if(d.sfc){const c=st.f.cats,i=c.indexOf(d.sfc);if(i>=0)c.splice(i,1);else c.push(d.sfc);t.classList.toggle('on');return}
+ if(d.pv){const h=st.edit&&st.edit.ph;if(d.pv==='orig'){h.now='orig';st.edit.img=h.orig;photoForm()}else photoCut(d.pv);return}
  if(d.ssort){st.f.sort=d.ssort;document.querySelectorAll('[data-ssort]').forEach(x=>x.classList.toggle('on',x===t));return}
  if(d.sflag){st.f[d.sflag]=!st.f[d.sflag];t.classList.toggle('on');return}
  if('freset' in d){st.f=EMPTY_F();closeS();render();return}
@@ -1341,7 +1388,7 @@ document.addEventListener('change',e=>{
   const pv=document.getElementById('rlPv');st.rup={file:f,poster:'',dur:0};pv.innerHTML='<span class="muted">Готовим обложку…</span>';
   st.rup.pp=rPoster(f).then(x=>{if(!st.rup||st.rup.file!==f)return;st.rup.poster=x.poster;st.rup.dur=x.dur;const m=Math.floor(x.dur/60),s=Math.round(x.dur%60);
    pv.innerHTML=(x.poster?`<img src="${x.poster}" alt="">`:'')+`<span class="muted">${esc(f.name)}<br>${(f.size/1048576).toFixed(1)} МБ${x.dur?` · ${m}:${String(s).padStart(2,'0')}`:''}</span>`});return}
- if(t.id==='pI'&&t.files[0]){const f=t.files[0],im=new Image(),url=URL.createObjectURL(f);im.onload=()=>{const m=600,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);/* прозрачный фон в JPEG стал бы чёрным */g.drawImage(im,0,0,c.width,c.height);st.edit.img=c.toDataURL('image/jpeg',.8);URL.revokeObjectURL(url);document.getElementById('pIprev').textContent='Новое фото загружено'};im.onerror=()=>toast('Не удалось открыть фото');im.src=url}
+ if(t.id==='pI'&&t.files[0]&&st.edit){photoPick(t.files[0]);t.value='';return}
 });
 document.addEventListener('submit',e=>{
  e.preventDefault();const f=e.target,v=id=>document.getElementById(id).value.trim();
@@ -1381,7 +1428,7 @@ document.addEventListener('submit',e=>{
    toast(e.big?'Видео больше 200 МБ. Обрежьте или сожмите его.':e.bigfs?'Видео больше 40 МБ. Пока хранилище не подключено, можно до 40 МБ: обрежьте или сожмите видео.':/permission/i.test(e.message)?'Нет прав: обновите правила базы':'Не удалось загрузить видео. Проверьте интернет.')});return}
  if(f.id==='fRe'){const r=(S.reels||[]).find(x=>x.id===f.dataset.id);if(!r)return;r.title=v('rlT');r.pid=document.getElementById('rlP').value;
   if(CLOUD)FB.db.collection('reels').doc(r.id).update({title:r.title,pid:r.pid}).catch(cErr);save();closeS();render();toast('Сохранено');return}
- if(f.id==='fP'){const id=f.dataset.id,p=id?P(id):{id:uid(),created:Date.now()};
+ if(f.id==='fP'){if(st.edit.busy){toast('Подождите, фото ещё обрабатывается');return}const id=f.dataset.id,p=id?P(id):{id:uid(),created:Date.now()};
   Object.assign(p,{name:v('pN'),cat:v('pC'),price:+v('pPr'),whole:+v('pW')||0,stock:Math.max(0,+v('pS')||0),disc:Math.min(90,Math.max(0,+v('pD')||0)),desc:v('pDs'),img:st.edit.img||''});
   const nb=document.getElementById('pNew');if(nb){if(nb.checked&&!isNew(p))p.created=Date.now();if(!nb.checked&&isNew(p))p.created=daysAgo(S.settings.newDays+1)}
   if(!id)S.products.push(p);if(CLOUD)FB.db.collection('products').doc(p.id).set(clean(p)).catch(cErr);if(v('pCo')!==st.edit.c0)saveCost(p.id,Math.max(0,+v('pCo')||0));const ps=document.getElementById('pSup');if(ps)linkSup(p.id,ps.value);save();closeS();render();toast(id?'Товар сохранён':'Товар добавлен');return}
