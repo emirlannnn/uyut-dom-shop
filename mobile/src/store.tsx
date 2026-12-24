@@ -12,7 +12,7 @@ import { deleteObject, getDownloadURL, ref as sref, uploadBytesResumable } from 
 import { auth, db, storage } from './firebase';
 import { deletePart, readPart, writePart } from './reelbytes';
 import { OWNER_HASH } from './config';
-import {
+import { catOf,
   DEFAULT_SETTINGS, PAY, SHIP, STAT, SMSG, WA_DEF, isDemo,
   type Addr, type Order, type Review, type OrderItem, type Product, type Reel, type Settings, type Status, type Supplier,
 } from './data';
@@ -30,6 +30,11 @@ type Local = {
 };
 
 const LKEY = 'uigo_mobile_v1';
+// Поиск: все слова запроса, «ё» = «е», последняя буква длинных слов не важна («пледы» найдёт «плед»)
+const nrm = (x: string) => String(x || '').toLowerCase().replace(/ё/g, 'е');
+const words = (q: string) => nrm(q).split(/[\s,.]+/).filter(Boolean).map(w => (w.length > 4 ? w.slice(0, -1) : w));
+export const hit = (p: Product, q: string) => { const t = nrm(p.name + ' ' + p.desc + ' ' + catOf(p.cat).n); return words(q).every(w => t.includes(w)); };
+export const countF = (f: Filters) => (f.cats.length > 1 ? f.cats.length : 0) + [f.sale, f.neu, f.stock, f.min !== '', f.max !== ''].filter(Boolean).length;
 export const EMPTY_F: Filters = { cats: [], min: '', max: '', sort: 'pop', sale: false, neu: false, stock: false };
 // Себестоимость видит только владелец: служебный документ в закрытой коллекции suppliers (как на сайте, см. index.html).
 // costs[id товара] = {время: цена}: новая закупочная цена не меняет прибыль старых заказов.
@@ -53,7 +58,7 @@ function useShopState() {
   const [local, setLocal] = useState<Local>({ carts: {}, favs: {}, addrs: {}, recent: {} });
   const [f, setF] = useState<Filters>(EMPTY_F);
   const [ck, setCk] = useState<Checkout>({ addr: null, ship: 'std', promo: '', pay: 'cash' });
-  const [toastMsg, setToastMsg] = useState<{ t: string; k: number } | null>(null);
+  const [toastMsg, setToastMsg] = useState<{ t: string; k: number; undo?: () => void } | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const pendReg = useRef<{ ph: string; nm: string } | null>(null);
   const localRef = useRef(local); localRef.current = local;
@@ -63,7 +68,10 @@ function useShopState() {
   const ordersRef = useRef(orders); ordersRef.current = orders;
   const localLoaded = useRef(false);
 
-  const toast = useCallback((t: string) => setToastMsg({ t, k: Date.now() }), []);
+  // undo — кнопка «Вернуть» в сообщении
+  const toast = useCallback((t: string, undo?: () => void) => setToastMsg({ t, k: Date.now(), undo }), []);
+  // гость нажал «Оформить»: после входа вернуть его в корзину, а не на главную
+  const toCart = useRef(false);
 
   // ---- локальное хранение (корзина, избранное гостя, история поиска)
   useEffect(() => {
@@ -110,11 +118,9 @@ function useShopState() {
   const cartCount = Object.keys(cart).filter(P).reduce((a, k) => a + Math.min(cart[k], Math.max(0, P(k)!.stock)), 0);
 
   function filtered(q: string, fl: Filters = f) {
-    q = (q || '').trim().toLowerCase();
-    const CATN: Record<string, string> = { kitchen: 'Кухня', textile: 'Текстиль', storage: 'Хранение', clean: 'Уборка', decor: 'Декор', light: 'Освещение', bath: 'Ванная', beauty: 'Косметика' };
     const a = products.filter(p => (!fl.cats.length || fl.cats.includes(p.cat)) && (!fl.sale || p.disc > 0) && (!fl.neu || isNew(p)) && (!fl.stock || p.stock > 0)
       && (fl.min === '' || retail(p) >= +fl.min) && (fl.max === '' || retail(p) <= +fl.max)
-      && (!q || (p.name + ' ' + p.desc + ' ' + (CATN[p.cat] || '')).toLowerCase().includes(q)));
+      && hit(p, q));
     const s = {
       pop: (x: Product, y: Product) => sold(y.id) - sold(x.id) || +(y.stock > 0) - +(x.stock > 0),
       new: (x: Product, y: Product) => y.created - x.created,
@@ -124,7 +130,7 @@ function useShopState() {
     }[fl.sort];
     return a.sort(s);
   }
-  const fCount = f.cats.length + [f.sale, f.neu, f.stock, f.min !== '', f.max !== '', f.sort !== 'pop'].filter(Boolean).length;
+  const fCount = countF(f);
 
   function calc() {
     let goods = 0; const items: OrderItem[] = [];
@@ -156,7 +162,21 @@ function useShopState() {
     if (q > p.stock) { toast(`На складе только ${p.stock} шт`); return false; }
     return true;
   };
-  const removeFromCart = (id: string) => upd(l => { delete (l.carts[key] || {})[id]; });
+  // Убираем сразу, без лишнего вопроса: в сообщении есть «Вернуть»
+  const removeFromCart = (id: string) => {
+    const q = cart[id]; if (!q) return;
+    oidRef.current = '';
+    upd(l => { delete (l.carts[key] || {})[id]; });
+    toast('Убрали из корзины', () => { oidRef.current = ''; upd(l => { (l.carts[key] || (l.carts[key] = {}))[id] = q; }); });
+  };
+  const repeatOrder = (o: Order) => {
+    const have = (o.items || []).filter(i => { const p = P(i.pid); return p && p.stock > 0; });
+    if (!have.length) { toast('Этих товаров сейчас нет в наличии'); return false; }
+    oidRef.current = '';
+    upd(l => { const c = l.carts[key] || (l.carts[key] = {}); have.forEach(i => { c[i.pid] = Math.min(Math.floor(P(i.pid)!.stock), (c[i.pid] || 0) + i.qty); }); });
+    toast(have.length < o.items.length ? 'Добавили в корзину, кроме закончившихся' : 'Товары из заказа в корзине');
+    return true;
+  };
   const addRecent = (q: string) => {
     q = q.trim(); if (!q) return;
     upd(l => { const r = l.recent[key] || (l.recent[key] = []); const i = r.indexOf(q); if (i >= 0) r.splice(i, 1); r.unshift(q); r.length = Math.min(r.length, 8); });
@@ -167,7 +187,7 @@ function useShopState() {
     const a: Addr = { ...extra, id: mkId(), name, text };
     upd(l => { (l.addrs[key] || (l.addrs[key] = [])).push(a); });
     setCk(c => ({ ...c, addr: a.id }));
-    toast('Адрес добавлен');
+    toast('Адрес сохранён');
   };
 
   const delAddr = (id: string) => {
@@ -364,7 +384,7 @@ function useShopState() {
   // ---- заказ
   const placing = useRef(false), oidRef = useRef('');
   async function placeOrder(): Promise<string | null> {
-    const a = addrs.find(x => x.id === ck.addr) || addrs[0];
+    const a = ck.ship === 'pick' ? { id: '', name: 'Самовывоз', text: 'покупатель заберёт сам' } : addrs.find(x => x.id === ck.addr) || addrs[0];
     if (!a) { toast('Добавьте адрес доставки'); return null; }
     const k = calc(); if (!k.items.length) { toast('Товаров нет в наличии'); return null; }
     if (!session) return null;
@@ -605,7 +625,7 @@ function useShopState() {
     saveSupplier, deleteSupplier, waNum, waUrl, updateReel, deleteReel, uploadReel, reelParts, orders, session, profile, owner, authReady, cart, favs, addrs, recent, cartCount, nNew,
     f, setF, ck, setCk, fCount, toastMsg, toast,
     P, money, retail, unitFor, isNew, sold, promos, filtered, calc,
-    toggleFav, setCart, removeFromCart, addRecent, delRecent, clearRecent, addAddr, delAddr,
+    toggleFav, setCart, removeFromCart, repeatOrder, toCart, addRecent, delRecent, clearRecent, addAddr, delAddr,
     reviews, revsOf, rstat, myRev, boughtIn, saveReview, deleteReview,
     login, register, safe, logout,
     placeOrder, setStatus, saveProduct, deleteProduct, saveSettings,
