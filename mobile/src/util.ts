@@ -11,24 +11,23 @@ export const fmtPh = (p: string) => {
   const d = String(p || '');
   return /^996\d{9}$/.test(d) ? `+996 ${d.slice(3, 6)} ${d.slice(6, 9)} ${d.slice(9)}` : d;
 };
-export const FAKE = '@phone.uyut.app';
-export const mailOf = (ph: string) => 'p' + normPh(ph) + FAKE;
+// Firebase хранит вход по номеру как служебный адрес. SAFE — домен самого проекта Firebase, OLD — чужой домен, от него уходим
+export const SAFE = '@uigo-b6535.firebaseapp.com', OLD = '@phone.uyut.app';
+export const mailOf = (ph: string, dom = SAFE) => 'p' + normPh(ph) + dom;
+export const mailPh = (e: string) => { const m = /^p(\d+)(@.+)$/.exec(e || ''); return m && (m[2] === SAFE || m[2] === OLD) ? m[1] : ''; };
 export const sha = (s: string) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, s);
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 export const daysAgo = (d: number) => Date.now() - d * 864e5;
-// Настоящий email: служебные адреса аккаунтов, созданных по номеру, не подходят
-export const mailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && !e.toLowerCase().endsWith(FAKE);
 export function authMsg(e: any) {
   const c: string = (e && e.code) || '';
   if (c.includes('requires-recent-login')) return 'Выйдите и войдите снова, затем повторите';
   if (c.includes('token-expired')) return 'Войдите снова';
-  if (c.includes('quota')) return 'Слишком много писем за сегодня, попробуйте завтра';
-  if (c.includes('invalid-email')) return 'Проверьте email';
-  if (c.includes('email-already')) return 'Такой аккаунт уже есть. Войдите или восстановите пароль';
-  if (c.includes('invalid') || c.includes('wrong-password') || c.includes('user-not-found')) return 'Неверный email, телефон или пароль';
+  if (c.includes('invalid-email')) return 'Проверьте номер телефона';
+  if (c.includes('email-already')) return 'Этот номер уже зарегистрирован. Войдите или восстановите пароль';
+  if (c.includes('invalid') || c.includes('wrong-password') || c.includes('user-not-found')) return 'Неверный телефон или пароль';
   if (c.includes('weak-password')) return 'Пароль — минимум 6 символов';
   if (c.includes('too-many')) return 'Слишком много попыток, подождите';
-  if (c.includes('operation-not-allowed')) return 'Вход по email и паролю не включён в Firebase';
+  if (c.includes('operation-not-allowed')) return 'Вход по паролю не включён в Firebase (Email/Password)';
   if (c.includes('network')) return 'Нет соединения с интернетом';
   return 'Не получилось: ' + (c || String((e && e.message) || e));
 }

@@ -20,7 +20,6 @@ function makeAuth(): Auth {
   }
 }
 export const auth = makeAuth();
-auth.languageCode = 'ru'; // письма от Firebase на русском
 // В React Native потоковое соединение Firestore (WebChannel) часто не работает, и данные не приходят.
 // Поэтому на телефоне — всегда long polling.
 export const db = initializeFirestore(app, Platform.OS === 'web' ? { experimentalAutoDetectLongPolling: true } : { experimentalForceLongPolling: true });
