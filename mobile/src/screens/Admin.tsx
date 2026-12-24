@@ -232,8 +232,10 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
       const ctx = ImageManipulator.manipulate(a.uri);
       if (a.width && a.height && Math.max(a.width, a.height) > m) ctx.resize(a.width >= a.height ? { width: m } : { height: m });
       const img = await ctx.renderAsync();
-      const out = await img.saveAsync({ compress: 0.8, format: SaveFormat.JPEG, base64: true });
-      setD(x => ({ ...x, img: 'data:image/jpeg;base64,' + out.base64 }));
+      // у JPEG нет прозрачности: фон PNG и WebP стал бы чёрным, поэтому их сохраняем в WebP
+      const alpha = /png|webp/i.test(a.mimeType || a.fileName || a.uri);
+      const out = await img.saveAsync({ compress: 0.8, format: alpha ? SaveFormat.WEBP : SaveFormat.JPEG, base64: true });
+      setD(x => ({ ...x, img: `data:image/${alpha ? 'webp' : 'jpeg'};base64,` + out.base64 }));
       s.toast('Новое фото загружено');
     } catch { s.toast('Не удалось открыть фото'); }
   }
