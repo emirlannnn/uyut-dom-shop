@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { ACC, F, NAVY, PHBG, RED, useTheme } from '../theme';
 import { type Product } from '../data';
-import { useShop } from '../store';
+import { usePics, useShop } from '../store';
 
 // ---- иконки (те же контуры, что в веб-версии)
 const I: Record<string, string> = {
@@ -71,9 +71,11 @@ export function Photo({ uri, style }: { uri: string; style?: StyleProp<ViewStyle
     </View>
   );
 }
-export function ProductImage({ p, style, radius = 20 }: { p: Product; style?: StyleProp<ViewStyle>; radius?: number }) {
-  const t = useTheme();
-  const src = imgSource(p);
+// color — показать фото этого цвета, если оно есть
+export function ProductImage({ p, color, style, radius = 20 }: { p: Product; color?: string; style?: StyleProp<ViewStyle>; radius?: number }) {
+  const t = useTheme(), s = useShop();
+  usePics(p, !!color && p.imgColor !== color);
+  const src = imgSource({ ...p, img: s.photoFor(p, color) });
   const [w, setW] = useState(0);
   return (
     <View onLayout={e => setW(e.nativeEvent.layout.width)} style={[{ backgroundColor: t.tile, borderRadius: radius, aspectRatio: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, style]}>

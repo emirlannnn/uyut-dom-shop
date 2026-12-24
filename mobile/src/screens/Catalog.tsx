@@ -14,6 +14,7 @@ import { ReelButton, ReelsRow } from './Reels';
 import {
   Bar, Btn, card, Chip, Chips, Empty, Foot, Glyph, Hr, Icon, IconBtn, imgSource, Lbl, OptCard, OptLine, Pill, Photo, ProductImage, Qty, Screen, Sec, Sheet, T, Field,
 } from '../components/ui';
+import { Gallery } from '../components/Gallery';
 import { ColorChips } from '../components/Colors';
 
 const hi = () => { const h = new Date().getHours(); return h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер'; };
@@ -243,7 +244,7 @@ export function ProductScreen({ route, navigation }: any) {
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 130 }}>
-        <ProductImage p={p} radius={0} style={{ width: '100%', maxHeight: 440 }} />
+        <Gallery p={p} color={color} />
         <View style={{ paddingHorizontal: 20 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start', marginTop: 18, marginBottom: 8 }}>
             <T xb size={24} style={{ flex: 1, lineHeight: 28 }}>{p.name}</T>

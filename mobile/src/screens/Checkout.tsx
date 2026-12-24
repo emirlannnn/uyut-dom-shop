@@ -24,7 +24,7 @@ export function Cart({ navigation }: any) {
     const id = p.id;
     if (q <= 0) return (
       <View key={k} style={[card(t), { flexDirection: 'row', gap: 12, padding: 12, marginBottom: 10, alignItems: 'center' }]}>
-        <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 88 }}><ProductImage p={p} radius={12} /></Pressable>
+        <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 88 }}><ProductImage p={p} color={pick ? '' : col} radius={12} /></Pressable>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
             <T b onPress={() => navigation.navigate('Product', { id })} style={{ flex: 1, lineHeight: 20 }}>{p.name}</T>
@@ -44,7 +44,7 @@ export function Cart({ navigation }: any) {
     tot += u * q;
     return (
       <View key={k} style={[card(t), { flexDirection: 'row', gap: 12, padding: 12, marginBottom: 10, alignItems: 'center' }]}>
-        <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 88 }}><ProductImage p={p} radius={12} /></Pressable>
+        <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 88 }}><ProductImage p={p} color={pick ? '' : col} radius={12} /></Pressable>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
             <T b onPress={() => navigation.navigate('Product', { id })} style={{ flex: 1, lineHeight: 20 }}>{p.name}</T>
@@ -108,7 +108,7 @@ export function CheckoutScreen({ navigation }: any) {
         <OptCard>
           {k.items.map(i => (
             <View key={i.pid} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderColor: t.line }}>
-              <View style={{ width: 48 }}><ProductImage p={s.P(i.pid)!} radius={10} /></View>
+              <View style={{ width: 48 }}><ProductImage p={s.P(i.pid)!} color={i.colors?.[0]?.n} radius={10} /></View>
               <View style={{ flex: 1 }}><T size={14}>{i.name}</T><T mute size={13}>{i.qty} шт × {s.money(i.unit)}{i.opt ? ', опт' : ''}</T>{!!colTx(i) && <T mute size={13}>{colTx(i)}</T>}</View>
               <T b size={14}>{s.money(i.qty * i.unit)}</T>
             </View>
