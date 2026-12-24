@@ -138,7 +138,7 @@ export function Reels({ route, navigation }: any) {
 
   const top = (
     <View style={{ position: 'absolute', left: 0, right: 0, top: 0, paddingTop: ins.top + 6, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }} pointerEvents="box-none">
-      <T xb size={24} color={a.length ? '#fff' : t.ink} style={a.length ? { textShadowColor: 'rgba(0,0,0,.5)', textShadowRadius: 6 } : undefined}>Рилсы</T>
+      <T h size={24} color={a.length ? '#fff' : t.ink} style={a.length ? { textShadowColor: 'rgba(0,0,0,.5)', textShadowRadius: 6 } : undefined}>Рилсы</T>
       {s.owner && <Pressable onPress={() => setForm('new')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: ACC, borderRadius: 12, paddingHorizontal: 14, minHeight: 44 }}>
         <Icon n="plus" size={18} color={INK} /><T b size={14} color={INK}>Загрузить</T>
       </Pressable>}

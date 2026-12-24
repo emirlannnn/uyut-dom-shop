@@ -1,7 +1,7 @@
 // Профиль, вход и регистрация покупателя, скрытый вход владельца, мои заказы
 import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, useWindowDimensions, View } from 'react-native';
-import { ACC, INK, useTheme } from '../theme';
+import { SOFT, ACC, INK, useTheme } from '../theme';
 import { colTx, plural, STAT, type Order } from '../data';
 import { useShop } from '../store';
 import { fmtPh, SAFE } from '../util';
@@ -24,7 +24,7 @@ export function Login() {
     <Screen>
       {head}
       <View style={{ gap: 14 }}>
-        <T xb size={27}>Вход для владельца</T>
+        <T h size={26}>Вход для владельца</T>
         <Field label="Телефон владельца" value={ph} onChangeText={setPh} keyboardType="phone-pad" autoComplete="tel" />
         <PwField value={pw} onChangeText={setPw} autoComplete="current-password" />
         <Btn title="Войти" loading={busy} onPress={() => run(() => s.login(ph, pw.trim(), true))} />
@@ -40,7 +40,7 @@ export function Login() {
       <Seg items={[['in', 'Вход'], ['reg', 'Регистрация']]} value={mode} onChange={k => go(k as any)} />
       {mode === 'reg' ? (
         <View style={{ gap: 14 }}>
-          <T xb size={27}>Создать аккаунт</T>
+          <T h size={26}>Создать аккаунт</T>
           <Field label="Имя" value={nm} onChangeText={setNm} autoComplete="name" />
           <Field label="Телефон" value={ph} onChangeText={setPh} keyboardType="phone-pad" autoComplete="tel" placeholder="0555 123 456" />
           <PwField value={pw} onChangeText={setPw} autoComplete="new-password" />
@@ -51,7 +51,7 @@ export function Login() {
         </View>
       ) : (
         <View style={{ gap: 14 }}>
-          <T xb size={27}>Вход в аккаунт</T>
+          <T h size={26}>Вход в аккаунт</T>
           <Field label="Телефон" value={ph} onChangeText={setPh} keyboardType="phone-pad" autoComplete="tel" placeholder="0555 123 456" />
           <PwField value={pw} onChangeText={setPw} autoComplete="current-password" />
           <Btn title="Войти" loading={busy} onPress={() => run(() => s.login(ph, pw.trim()))} />
@@ -61,7 +61,7 @@ export function Login() {
         </View>
       )}
       <Sheet visible={fg} onClose={() => setFg(false)}>
-        <T xb size={24}>Забыли пароль?</T>
+        <T h size={24}>Забыли пароль?</T>
         <T>Напишите нам в WhatsApp с того номера, на который зарегистрирован аккаунт. Так мы убедимся, что номер ваш.</T>
         <T>Мы удалим старый аккаунт, и вы сразу зарегистрируетесь с этим же номером и новым паролем.</T>
         <T mute size={14}>Адреса, избранное и история заказов начнутся заново. Уже оформленные заказы мы доставим.</T>
@@ -175,7 +175,7 @@ function MenuRow({ icon, title, note, onPress, chev = true }: { icon: string; ti
   const t = useTheme();
   return (
     <Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 58, borderBottomWidth: chev ? 1 : 0, borderColor: t.line }}>
-      <Icon n={icon} /><T m size={16} style={{ flex: 1 }}>{title}</T>{!!note && <View style={{ backgroundColor: ACC, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 2 }}><T b size={14}>{note}</T></View>}{chev && <Icon n="chev" color={t.mute} />}
+      <Icon n={icon} /><T m size={16} style={{ flex: 1 }}>{title}</T>{!!note && <View style={{ backgroundColor: SOFT, borderRadius: 12, paddingHorizontal: 11, paddingVertical: 2 }}><T b size={14}>{note}</T></View>}{chev && <Icon n="chev" color={t.mute} />}
     </Pressable>
   );
 }
@@ -185,7 +185,7 @@ export function Profile({ navigation }: any) {
   const t = useTheme();
   if (!s.session) return <Login />;
   const nAct = s.orders.filter(o => !['done', 'cancel'].includes(o.status)).length;
-  const av = (c: React.ReactNode) => <View style={{ width: 60, height: 60, borderRadius: 20, backgroundColor: ACC, alignItems: 'center', justifyContent: 'center' }}>{c}</View>;
+  const av = (c: React.ReactNode) => <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: SOFT, alignItems: 'center', justifyContent: 'center' }}>{c}</View>;
   const safeCard = s.safe !== 'ok' && (
     <View style={[card(t), { padding: 16, gap: 8, marginBottom: 14 }]}>
       <T b>Аккаунт владельца ещё не защищён</T>
@@ -195,7 +195,7 @@ export function Profile({ navigation }: any) {
   if (s.owner) return (
     <Screen>
       <Bar noBack title="Профиль" />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8, marginBottom: 18 }}>{av(<Icon n="chart" size={28} />)}<View><T xb size={23}>Владелец</T><T mute size={14}>{s.settings.name}</T></View></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8, marginBottom: 18 }}>{av(<Icon n="chart" size={28} />)}<View><T h size={23}>Владелец</T><T mute size={14}>{s.settings.name}</T></View></View>
       {safeCard}
       <View style={[card(t), { paddingHorizontal: 16, paddingVertical: 4 }]}>
         <MenuRow icon="chart" title="Панель владельца" onPress={() => navigation.navigate('Adm')} />
@@ -207,8 +207,8 @@ export function Profile({ navigation }: any) {
     <Screen>
       <Bar noBack title="Профиль" />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8, marginBottom: 18 }}>
-        {av(<T xb size={27}>{(s.profile.name || '?')[0]}</T>)}
-        <View style={{ flex: 1 }}><T xb size={23}>{s.profile.name}</T><T mute size={16}>{fmtPh(s.session.phone)}</T></View>
+        {av(<T h size={25}>{(s.profile.name || '?')[0]}</T>)}
+        <View style={{ flex: 1 }}><T h size={23}>{s.profile.name}</T><T mute size={16}>{fmtPh(s.session.phone)}</T></View>
       </View>
       <View style={[card(t), { paddingHorizontal: 16, paddingVertical: 4 }]}>
         <MenuRow icon="orders" title="Мои заказы" note={nAct ? `${nAct} ${plural(nAct, 'активный', 'активных', 'активных')}` : undefined} onPress={() => navigation.navigate('MyOrders')} />

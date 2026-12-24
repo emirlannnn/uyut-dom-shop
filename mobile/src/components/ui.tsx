@@ -37,7 +37,7 @@ const I: Record<string, string> = {
 export const WA_GREEN = '#25D366';
 const WA_PATH = 'M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z';
 // hl — заливка первой фигуры: так отмечена открытая вкладка внизу
-export function Icon({ n, size = 22, color, fill = 'none', sw = 1.9, hl }: { n: string; size?: number; color?: string; fill?: string; sw?: number; hl?: string }) {
+export function Icon({ n, size = 22, color, fill = 'none', sw = 1.6, hl }: { n: string; size?: number; color?: string; fill?: string; sw?: number; hl?: string }) {
   const t = useTheme();
   const c = color || t.ink;
   // настоящий логотип WhatsApp (форма из Simple Icons), зелёный, если цвет не задан явно
@@ -49,17 +49,16 @@ export function Icon({ n, size = 22, color, fill = 'none', sw = 1.9, hl }: { n: 
 
 // ---- рисунки категорий: на главной и вместо фото, если его нет
 const G: Record<string, string> = {
-  kitchen:'<path d="M12 27h40v15a10 10 0 0 1-10 10H22a10 10 0 0 1-10-10z" fill="#E53E2F"/><path d="M12 31H6M52 31h6" stroke="#2A1D18" stroke-width="5" stroke-linecap="round"/><path d="M14 23a18 9 0 0 1 36 0z" fill="#FFC72C"/><rect x="9" y="22" width="46" height="5" rx="2.5" fill="#2A1D18"/><circle cx="32" cy="11.5" r="3.5" fill="#2A1D18"/>',
-  textile:'<rect x="9" y="40" width="46" height="13" rx="6.5" fill="#2A1D18"/><rect x="9" y="26" width="46" height="13" rx="6.5" fill="#E53E2F"/><rect x="9" y="12" width="46" height="13" rx="6.5" fill="#FFC72C"/><path d="M40 12v13M46 12v13M40 40v13M46 40v13" stroke="#fff" stroke-width="2.5"/>',
-  storage:'<path d="M20 24V17a12 9 0 0 1 24 0v7" fill="none" stroke="#2A1D18" stroke-width="4.5"/><path d="M10 28h44l-4 21a5 5 0 0 1-5 4H19a5 5 0 0 1-5-4z" fill="#FFC72C"/><path d="M12.5 37h39M14.200 45.5h35.600M24 30l2 22M40 30l-2 22" stroke="#2A1D18" stroke-width="2.5"/><rect x="7" y="22" width="50" height="8" rx="4" fill="#E53E2F"/>',
-  clean:'<path d="M22 27h16l5 8v15a5 5 0 0 1-5 5H22a5 5 0 0 1-5-5V35z" fill="#E53E2F"/><path d="M24 20h12v7H24z" fill="#FFC72C"/><path d="M20 9h17l6 5v6H20z" fill="#2A1D18"/><path d="M40 20l3 7" stroke="#2A1D18" stroke-width="3.5" stroke-linecap="round"/><rect x="22" y="37" width="16" height="10" rx="3" fill="#fff"/><circle cx="51" cy="11" r="2.5" fill="#2A1D18"/><circle cx="57" cy="17" r="2.5" fill="#2A1D18"/><circle cx="51" cy="21" r="2" fill="#2A1D18"/>',
-  decor:'<path d="M31 34V17M31 34l-9-12M31 34l10-13" stroke="#2A1D18" stroke-width="3" stroke-linecap="round"/><circle cx="31" cy="12" r="6.5" fill="#FFC72C"/><circle cx="19" cy="20" r="5.5" fill="#FFC72C"/><circle cx="44" cy="19" r="5.5" fill="#FFC72C"/><path d="M23 31h17c-1 5 8 7 8 14 0 6-5 10-9 10H24c-4 0-9-4-9-10 0-7 9-9 8-14z" fill="#E53E2F"/><path d="M16 43h31" stroke="#fff" stroke-width="3"/>',
-  light:'<path d="M32 4v16" stroke="#2A1D18" stroke-width="3.5" stroke-linecap="round"/><path d="M17 42l-9 15h48l-9-15z" fill="#fff"/><circle cx="32" cy="41" r="7" fill="#E53E2F"/><path d="M11 41a21 23 0 0 1 42 0z" fill="#FFC72C"/><rect x="26" y="14" width="12" height="7" rx="2.5" fill="#2A1D18"/>',
-  beauty:'<path d="M15 27V16l12-6v17z" fill="#E53E2F"/><rect x="13" y="25" width="16" height="10" fill="#FFC72C"/><rect x="10" y="34" width="22" height="20" rx="3" fill="#2A1D18"/><rect x="36" y="38" width="20" height="16" rx="4" fill="#fff"/><rect x="34" y="30" width="24" height="10" rx="3.5" fill="#E53E2F"/>',
-  bath:'<path d="M16 32V15a6 6 0 0 1 12 0" stroke="#2A1D18" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="41" cy="25" r="6" fill="#FFC72C"/><path d="M34 27h16l5 6H33z" fill="#FFC72C"/><path d="M47 24l5 1.5-5 1.5z" fill="#2A1D18"/><path d="M17 50l-3 6M47 50l3 6" stroke="#2A1D18" stroke-width="4.5" stroke-linecap="round"/><path d="M8 34h48v4a14 14 0 0 1-14 14H22A14 14 0 0 1 8 38z" fill="#E53E2F"/><rect x="5" y="31" width="54" height="6" rx="3" fill="#2A1D18"/>',
-};
+  kitchen: '<path fill="#FFD55E" d="M12 20.500a12 7.500 0 0 1 24 0z"/><path d="M9.500 20.500h29M12 20.500V33a5 5 0 0 0 5 5h14a5 5 0 0 0 5-5V20.500M12 26.500H7.500M36 26.500h4.500"/><circle cx="24" cy="10.500" r="2"/>',
+  textile: '<rect x="10" y="29" width="28" height="9" rx="4.500"/><rect fill="#FFD55E" x="10" y="20" width="28" height="9" rx="4.500"/><rect x="12" y="11" width="24" height="9" rx="4.500"/><path d="M30 20v9M34 20v9M10.500 33.500H33M12.500 15.500H31"/>',
+  storage: '<path d="M15 20a9 10.500 0 0 1 18 0"/><path d="M12 25l2.400 11.500A3 3 0 0 0 17.300 39h13.400a3 3 0 0 0 2.900-2.500L36 25M20 25l1 14M28 25l-1 14M13.300 32h21.400"/><rect fill="#FFD55E" x="9" y="20" width="30" height="5" rx="2.500"/>',
+  clean: '<path d="M18 21h8l4 6v10a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V27z"/><path fill="#FFD55E" d="M14 29h16v7H14z"/><path d="M19 21v-5h6v5M16 9h11l4 3.500V16H16zM28.500 16l2 4.500M36 9.500l2.500-1M36.500 13h2.700M36 16.500l2.500 1"/>',
+  decor: '<path fill="#FFD55E" d="M19.500 25h9c-.4 3 5 5 5 9 0 3.500-2.700 6-5.500 6h-8c-2.800 0-5.500-2.500-5.500-6 0-4 5.400-6 5-9z"/><path d="M24 25V9M24 19c-4 0-7-2-7.500-6 4 0 7 2 7.500 6zM24 15.500c.3-4 3-6 7-6.500 0 4-3 6.500-7 6.500z"/>',
+  light: '<path d="M24 6v9M20 28a4 4 0 0 0 8 0M24 36v3.500M15.500 34.500l-2 3M32.500 34.500l2 3"/><path fill="#FFD55E" d="M11 28a13 13 0 0 1 26 0z"/>',
+  beauty: '<path fill="#FFD55E" d="M12.500 24v-8.500l6-4.500v13z"/><path d="M10.500 24h10v15h-10zM10.500 28.500h10M27 29.500h10.500V36a3 3 0 0 1-3 3H30a3 3 0 0 1-3-3z"/><rect x="25.500" y="24" width="13.500" height="5.500" rx="2"/>',
+  bath: '<path d="M12.500 25V13a4.500 4.500 0 0 1 9 0M18.500 13h6M16 37l-1.500 3M32 37l1.500 3"/><path fill="#FFD55E" d="M8.500 25h31v3a9.500 9.500 0 0 1-9.500 9.500H18A9.500 9.500 0 0 1 8.500 28z"/><circle cx="31" cy="18.500" r="2.500"/><circle cx="36" cy="13.500" r="1.500"/>'};
 export function Glyph({ cat, size }: { cat: string; size: number }) {
-  return <SvgXml xml={`<svg viewBox="0 0 64 64">${G[cat] || G.decor}</svg>`} width={size} height={size} />;
+  return <SvgXml xml={`<svg viewBox="0 0 48 48" fill="none" stroke="${INK}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">${G[cat] || G.decor}</svg>`} width={size} height={size} />;
 }
 
 export const imgSource = (p: Product) => (p.img ? { uri: p.img } : null);
@@ -86,23 +85,12 @@ export function ProductImage({ p, color, style, radius = 20 }: { p: Product; col
   );
 }
 
-// ---- текст: b — полужирный, xb — цена или заголовок. Крупный полужирный тоже набираем шрифтом заголовков
-export function T({ style, b, xb, m, mute, size, color, ...r }: React.ComponentProps<typeof Text> & { b?: boolean; xb?: boolean; m?: boolean; mute?: boolean; size?: number; color?: string }) {
+// ---- текст: h — заголовок (Prata), b и xb — полужирный, xb для цен и чисел
+export function T({ style, h, b, xb, m, mute, size, color, ...r }: React.ComponentProps<typeof Text> & { h?: boolean; b?: boolean; xb?: boolean; m?: boolean; mute?: boolean; size?: number; color?: string }) {
   const t = useTheme();
-  const fs = size || 15, disp = xb || (b && fs >= 18);
-  const s: TextStyle = { color: color || (mute ? t.mute : t.ink), fontFamily: disp ? F.disp : b ? F.b : m ? F.m : F.r, fontSize: fs, ...(disp ? { letterSpacing: -0.02 * fs } : null) };
+  const fs = size || 15;
+  const s: TextStyle = { color: color || (mute ? t.mute : t.ink), fontFamily: h ? F.head : b || xb ? F.b : m ? F.m : F.r, fontSize: fs, ...(h ? { lineHeight: Math.round(fs * 1.27) } : null) };
   return <Text {...r} style={[s, style]} />;
-}
-
-// ---- ценник: жёлтая бирка с дырочкой. hole — цвет того, что под биркой
-export function PriceTag({ children, size = 17, hole }: { children: React.ReactNode; size?: number; hole?: string }) {
-  const t = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: size * 0.32, backgroundColor: ACC, borderRadius: 7, paddingLeft: size * 0.42, paddingRight: size * 0.5, paddingVertical: size * 0.14 }}>
-      <View style={{ width: size * 0.42, height: size * 0.42, borderRadius: size, backgroundColor: hole || t.bg }} />
-      <T xb size={size} color={INK} numberOfLines={1}>{children}</T>
-    </View>
-  );
 }
 
 // ---- кнопки
@@ -116,11 +104,11 @@ export function Btn({ title, onPress, icon, kind = 'main', disabled, style, load
   return (
     <Pressable onPress={onPress} disabled={disabled || loading} accessibilityRole="button"
       style={({ pressed }) => [{
-        backgroundColor: bg, borderRadius: 14, minHeight: 54, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+        backgroundColor: bg, borderRadius: 27, minHeight: 54, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
         opacity: disabled ? 0.4 : 1, transform: [{ scale: pressed ? 0.98 : 1 }],
-        ...(kind !== 'main' ? { borderWidth: 1.5, borderColor: kind === 'red' ? RED : t.edge } : {}),
+        ...(kind !== 'main' ? { borderWidth: 1, borderColor: kind === 'red' ? RED : t.rim } : {}),
       }, style]}>
-      {loading ? <ActivityIndicator color={fg} /> : <>{left}{icon && <Icon n={icon} color={icon === 'wa' && kind !== 'main' ? WA_GREEN : fg} />}<Text style={{ fontFamily: F.b, fontSize: kind === 'ghost' ? 16 : 17, color: fg, textAlign: 'center', flexShrink: 1 }}>{title}</Text></>}
+      {loading ? <ActivityIndicator color={fg} /> : <>{left}{icon && <Icon n={icon} color={icon === 'wa' && kind !== 'main' ? WA_GREEN : fg} />}<Text style={{ fontFamily: F.m, fontSize: kind === 'ghost' ? 16 : 17, color: fg, textAlign: 'center', flexShrink: 1 }}>{title}</Text></>}
     </Pressable>
   );
 }
@@ -138,8 +126,8 @@ export function Badge({ n }: { n: number }) {
 export function Chip({ title, on, onPress }: { title: string; on?: boolean; onPress?: () => void }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!on }} style={{ backgroundColor: on ? t.chipOn : t.card, borderRadius: 12, paddingHorizontal: 15, minHeight: 44, justifyContent: 'center', borderWidth: 1.5, borderColor: on ? t.chipOn : t.line }}>
-      <T m size={15} color={on ? t.chipOnInk : t.ink}>{title}</T>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!on }} style={{ backgroundColor: on ? t.chipOn : t.card, borderRadius: 22, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: on ? t.chipOn : t.line }}>
+      <T size={15} color={on ? t.chipOnInk : t.ink}>{title}</T>
     </Pressable>
   );
 }
@@ -176,35 +164,35 @@ export function Bar({ title, right, noBack }: { title?: string; right?: React.Re
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64 }}>
       {!noBack && <View style={{ marginLeft: -10, marginRight: -8 }}><IconBtn n="back" label="Назад" onPress={() => nav.goBack()} /></View>}
-      <T xb size={24} numberOfLines={1} style={{ flex: 1 }}>{title}</T>
+      <T h size={23} numberOfLines={1} style={{ flex: 1 }}>{title}</T>
       {right}
     </View>
   );
 }
 export function Sec({ title, more, onMore }: { title: string; more?: string; onMore?: () => void }) {
-  const { width } = useWindowDimensions();
+  const { width } = useWindowDimensions(), t = useTheme();
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 32, marginBottom: 12 }}>
-      <T xb size={width < 350 ? 20 : 24} style={{ flexShrink: 1 }}>{title}</T>
-      {more && <Pressable onPress={onMore} accessibilityRole="button" hitSlop={8} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2 }}><T b>{more}</T>{more !== 'Очистить' && <Icon n="chev" size={18} />}</Pressable>}
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 38, marginBottom: 12 }}>
+      <T h size={width < 350 ? 20 : 24} style={{ flexShrink: 1 }}>{title}</T>
+      {more && <Pressable onPress={onMore} accessibilityRole="button" hitSlop={8} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2 }}><T m mute>{more}</T>{more !== 'Очистить' && <Icon n="chev" size={18} color={t.mute} />}</Pressable>}
     </View>
   );
 }
 export function Lbl({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
-  return <T xb size={19} style={[{ marginTop: 26, marginBottom: 10 }, style]}>{children}</T>;
+  return <T h size={20} style={[{ marginTop: 28, marginBottom: 12 }, style]}>{children}</T>;
 }
 export function Hr() { const t = useTheme(); return <View style={{ height: 1, backgroundColor: t.line, marginVertical: 16 }} />; }
 export function Pill({ children, bg, color }: { children: React.ReactNode; bg?: string; color?: string }) {
   const t = useTheme();
-  return <View style={{ borderRadius: 8, backgroundColor: bg || t.tile, paddingHorizontal: 9, paddingVertical: 3 }}><T m size={13} color={color}>{children}</T></View>;
+  return <View style={{ borderRadius: 14, backgroundColor: bg || t.tile, paddingHorizontal: 11, paddingVertical: 4 }}><T m size={13} color={color}>{children}</T></View>;
 }
 
 export function Empty({ icon, title, text, children }: { icon?: string; title: string; text?: string; children?: React.ReactNode }) {
   const t = useTheme();
   return (
     <View style={{ alignItems: 'center', paddingVertical: 40, paddingHorizontal: 16, gap: 10 }}>
-      {icon && <View style={{ width: 104, height: 104, borderRadius: 32, backgroundColor: ACC, alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}><Icon n={icon} size={48} sw={1.7} /></View>}
-      <T xb size={24} style={{ textAlign: 'center' }}>{title}</T>
+      {icon && <View style={{ width: 104, height: 104, borderRadius: 52, backgroundColor: t.tile, alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}><Icon n={icon} size={42} sw={1.4} /></View>}
+      <T h size={24} style={{ textAlign: 'center' }}>{title}</T>
       {text && <T mute style={{ textAlign: 'center' }}>{text}</T>}
       {children}
     </View>
@@ -218,7 +206,7 @@ export function Field({ label, style, ...p }: TextInputProps & { label?: string;
     <View style={[{ gap: 6 }, style]}>
       {label && <T m size={14}>{label}</T>}
       <TextInput placeholderTextColor={t.mute} {...p}
-        style={{ minHeight: p.multiline ? 110 : 54, borderRadius: 14, backgroundColor: t.card, borderWidth: 1.5, borderColor: t.edge, paddingHorizontal: 16, paddingVertical: p.multiline ? 14 : 0, fontSize: 16, color: t.ink, fontFamily: F.r, textAlignVertical: p.multiline ? 'top' : 'center' }} />
+        style={{ minHeight: p.multiline ? 110 : 54, borderRadius: 16, backgroundColor: t.card, borderWidth: 1, borderColor: t.edge, paddingHorizontal: 16, paddingVertical: p.multiline ? 14 : 0, fontSize: 16, color: t.ink, fontFamily: F.r, textAlignVertical: p.multiline ? 'top' : 'center' }} />
     </View>
   );
 }
@@ -231,7 +219,7 @@ export function PwField({ label = 'Пароль', ...p }: TextInputProps & { lab
       <T m size={14}>{label}</T>
       <View style={{ justifyContent: 'center' }}>
         <TextInput placeholderTextColor={t.mute} autoCapitalize="none" autoCorrect={false} {...p} secureTextEntry={!show}
-          style={{ minHeight: 54, borderRadius: 14, backgroundColor: t.card, borderWidth: 1.5, borderColor: t.edge, paddingLeft: 16, paddingRight: 128, fontSize: 16, color: t.ink, fontFamily: show ? F.mono : F.r, letterSpacing: show ? 1 : 0 }} />
+          style={{ minHeight: 54, borderRadius: 16, backgroundColor: t.card, borderWidth: 1, borderColor: t.edge, paddingLeft: 16, paddingRight: 128, fontSize: 16, color: t.ink, fontFamily: show ? F.mono : F.r, letterSpacing: show ? 1 : 0 }} />
         <Pressable onPress={() => setShow(v => !v)} accessibilityRole="button" accessibilityLabel={show ? 'Скрыть пароль' : 'Показать пароль'}
           style={{ position: 'absolute', right: 5, height: 44, paddingHorizontal: 13, borderRadius: 11, backgroundColor: t.tile, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Icon n="eye" size={18} /><T m size={14}>{show ? 'Скрыть' : 'Показать'}</T>
@@ -259,7 +247,7 @@ export function Check({ label, value, onChange }: { label: string; value: boolea
 export function Seg({ items, value, onChange, scroll }: { items: [string, string][]; value: string; onChange: (k: string) => void; scroll?: boolean }) {
   const t = useTheme();
   const btns = items.map(([k, l]) => (
-    <Pressable key={k} onPress={() => onChange(k)} accessibilityRole="tab" accessibilityState={{ selected: value === k }} style={{ flexGrow: 1, flexShrink: scroll ? 0 : 1, flexBasis: scroll ? 'auto' : 0, paddingHorizontal: scroll ? 10 : 0, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderColor: value === k ? t.ink : 'transparent' }}>
+    <Pressable key={k} onPress={() => onChange(k)} accessibilityRole="tab" accessibilityState={{ selected: value === k }} style={{ flexGrow: 1, flexShrink: scroll ? 0 : 1, flexBasis: scroll ? 'auto' : 0, paddingHorizontal: scroll ? 10 : 0, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderColor: value === k ? t.ink : 'transparent' }}>
       <T b={value === k} m size={15} color={value === k ? t.ink : t.mute} numberOfLines={1}>{l}</T>
     </Pressable>
   ));
@@ -312,10 +300,10 @@ export function Qty({ value, onChange, small }: { value: number; onChange: (n: n
   useEffect(() => setTxt(String(value)), [value]);
   const s = small ? 42 : 44;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.tile, borderRadius: 12 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.tile, borderRadius: 22 }}>
       <Pressable accessibilityLabel="Меньше" onPress={() => onChange(value - 1)} style={{ width: s, height: s, borderRadius: s / 2, alignItems: 'center', justifyContent: 'center' }}><T m size={23}>−</T></Pressable>
       <TextInput value={txt} onChangeText={x => setTxt(x.replace(/\D/g, ''))} onEndEditing={() => onChange(Math.max(0, +txt || 0))} keyboardType="number-pad" accessibilityLabel="Количество"
-        style={{ width: small ? 36 : 44, textAlign: 'center', fontFamily: F.disp, fontSize: 17, color: t.ink, padding: 0 }} />
+        style={{ width: small ? 36 : 44, textAlign: 'center', fontFamily: F.b, fontSize: 17, color: t.ink, padding: 0 }} />
       <Pressable accessibilityLabel="Больше" onPress={() => onChange(value + 1)} style={{ width: s, height: s, borderRadius: s / 2, alignItems: 'center', justifyContent: 'center' }}><T m size={23}>+</T></Pressable>
     </View>
   );
@@ -332,7 +320,7 @@ export function Sheet({ visible, onClose, title, children, lock }: { visible: bo
         <View style={{ backgroundColor: t.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26, maxHeight: '90%' }}>
           <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: t.line, alignSelf: 'center', marginTop: 12 }} />
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingTop: 14, paddingBottom: 24 + ins.bottom, gap: 14 }}>
-            {title && <T xb size={24}>{title}</T>}
+            {title && <T h size={24}>{title}</T>}
             {children}
           </ScrollView>
         </View>
