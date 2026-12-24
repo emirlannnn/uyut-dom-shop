@@ -7,7 +7,7 @@ import {
   sendPasswordResetEmail, signInWithCredential, signInWithEmailAndPassword, signOut, updatePassword, type User,
 } from 'firebase/auth';
 import {
-  collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocs, onSnapshot, query, runTransaction, setDoc, updateDoc, where, writeBatch,
+  collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocFromServer, getDocs, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, ref as sref, uploadBytesResumable } from 'firebase/storage';
 import { auth, db, storage } from './firebase';
@@ -17,7 +17,7 @@ import {
   DEFAULT_SETTINGS, PAY, SHIP, STAT, SMSG, WA_DEF, isDemo,
   type Addr, type Order, type Review, type OrderItem, type Product, type Reel, type Settings, type Status, type Supplier,
 } from './data';
-import { FAKE, authMsg, mailOf, normPh, sha, uid as mkId } from './util';
+import { FAKE, authMsg, cleanOrd, firstOnly, MAX_LINES, MAX_QTY, mailOf, normPh, okQty, once, sortJ, sha, uid as mkId } from './util';
 import { buzz, notify, scheduleRemind, cancelRemind, setBadge } from './notify';
 
 export type Session = { role: 'user' | 'owner'; phone: string; uid: string } | null;
@@ -41,6 +41,7 @@ const clean = (p: Partial<Product>) => { const o: any = { ...p }; delete o.id; r
 function useShopState() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [fresh, setFresh] = useState({ p: false, s: false }); // пришли ли товары и настройки с сервера, а не из кэша
   const [loadErr, setLoadErr] = useState('');
   const [reelsRaw, setReels] = useState<Reel[]>([]);
   const [sups, setSups] = useState<Supplier[]>([]);
@@ -97,7 +98,7 @@ function useShopState() {
   const P = useCallback((id: string) => products.find(p => p.id === id), [products]);
   const money = useCallback((n: number) => Math.round(n).toLocaleString('ru-RU').replace(/\u202f|\u00a0/g, ' ') + ' ' + settings.cur, [settings.cur]);
   const retail = (p: Product) => Math.round(p.price * (1 - (p.disc || 0) / 100));
-  const unitFor = (p: Product, q: number) => (q >= settings.th && p.whole > 0 ? Math.min(p.whole, retail(p)) : retail(p));
+  const unitFor = (p: Product, q: number) => (q >= settings.th && p.whole > 0 ? Math.min(Math.round(p.whole), retail(p)) : retail(p));
   const isNew = (p: Product) => Date.now() - p.created < settings.newDays * 864e5;
   const soldMap = useMemo(() => {
     const m: Record<string, number> = {};
@@ -130,7 +131,7 @@ function useShopState() {
     let goods = 0; const items: OrderItem[] = [];
     for (const id in cart) {
       const p = P(id); if (!p) continue;
-      const q = Math.min(cart[id], p.stock); if (q <= 0) continue;
+      const q = Math.floor(Math.min(cart[id], p.stock)); if (!(q > 0)) continue;
       const u = unitFor(p, q); goods += u * q;
       items.push({ pid: id, name: p.name, qty: q, unit: u, opt: q >= settings.th && p.whole > 0 && u < retail(p) });
     }
@@ -150,7 +151,8 @@ function useShopState() {
   const setCart = (id: string, q: number) => {
     const p = P(id); if (!p) return false;
     if (owner) { toast('Владелец не оформляет заказы. Войдите как покупатель.'); return false; }
-    const nq = Math.max(0, Math.min(p.stock, q));
+    q = Math.floor(q) || 0; oidRef.current = '';
+    const nq = Math.max(0, Math.min(Math.floor(p.stock), q));
     upd(l => { const c = l.carts[key] || (l.carts[key] = {}); if (nq <= 0) delete c[id]; else c[id] = nq; });
     if (q > p.stock) { toast(`На складе только ${p.stock} шт`); return false; }
     return true;
@@ -202,12 +204,14 @@ function useShopState() {
     const u1 = onSnapshot(collection(db, 'products'), q => {
       setProducts(q.docs.map(d => ({ ...(d.data() as any), id: d.id })));
       setLoaded(true); setLoadErr(''); clearTimeout(slow);
+      if (!q.metadata.fromCache) setFresh(f => (f.p ? f : { ...f, p: true }));
     }, e => { console.error(e); setLoaded(true); setLoadErr(String(e && (e as any).code || e)); clearTimeout(slow); });
     // рилсы читают все; если правила базы ещё не обновлены, раздел просто пуст
     const u4 = onSnapshot(collection(db, 'reviews'), q => setReviews(q.docs.map(d => ({ ...(d.data() as any), id: d.id }))), e => console.warn('reviews', e));
     const u3 = onSnapshot(collection(db, 'reels'), q => setReels(q.docs.map(d => ({ ...(d.data() as any), id: d.id }))), e => console.warn('reels', e));
     const u2 = onSnapshot(doc(db, 'meta', 'settings'), d => {
       if (d.exists()) setSettings(s => { const n = { ...s, ...(d.data() as any) }; if (n.name === 'Уютный дом') n.name = 'UiGo'; return n; });
+      if (!d.metadata.fromCache) setFresh(f => (f.s ? f : { ...f, s: true }));
     }, () => {});
     return () => { u1(); u2(); u3(); u4(); clearTimeout(slow); };
   }, []);
@@ -268,7 +272,7 @@ function useShopState() {
       let first = true;
       const sk = 'uigo_st_' + user.uid;
       unsubO = onSnapshot(oq, async q => {
-        const list = q.docs.map(d => ({ ...(d.data() as any), id: d.id })) as Order[];
+        const list = q.docs.map(d => cleanOrd({ ...(d.data() as any), id: d.id })) as Order[];
         setOrders(list);
         if (isO) {
           if (!first) q.docChanges().forEach(c => {
@@ -303,15 +307,10 @@ function useShopState() {
   }, []);
 
   async function login(phIn: string, pw: string) {
-    const ph = normPh(phIn), fake = mailOf(ph);
-    let x: any = null; try { x = await lookup(ph); } catch {}
-    const tries = [...new Set([x && x.email, x && x.pend, fake].filter(Boolean))] as string[];
-    let err: any;
-    for (const em of tries) {
-      try { await signInWithEmailAndPassword(auth, em, pw); return true; }
-      catch (e: any) { err = e; if (!/invalid|wrong-password|user-not-found/.test(e.code || '')) break; }
-    }
-    toast(authMsg(err)); return false;
+    // Старые аккаунты с настоящим email входят по нему, остальные — по номеру
+    const id = phIn.trim();
+    try { await signInWithEmailAndPassword(auth, id.includes('@') ? id : mailOf(id), pw); return true; }
+    catch (e) { toast(authMsg(e)); return false; }
   }
   const hasPw = (u: User) => u.providerData.some(p => p.providerId === 'password');
   // убрать «пустого» пользователя, который появился после входа по SMS без аккаунта
@@ -325,7 +324,6 @@ function useShopState() {
     if (pw.trim() !== pw2.trim()) { toast('Пароли не совпадают'); return null; }
     try {
       if ((await sha(mailOf(ph))) === OWNER_HASH) { toast('Это номер владельца — войдите через «Вход для владельца»'); return null; }
-      if (await lookup(ph)) { toast('Этот телефон уже зарегистрирован. Войдите или восстановите пароль'); return null; }
     } catch (e) { toast(authMsg(e)); return null; }
     return ph;
   }
@@ -336,6 +334,8 @@ function useShopState() {
     try {
       const { user } = await signInWithCredential(auth, PhoneAuthProvider.credential(vid, code));
       if (hasPw(user)) { await signOut(auth); throw { code: 'auth/email-already-in-use' }; }
+      const was = await lookup(ph);
+      if (was && was.uid !== user.uid && was.email !== mailOf(ph)) throw { code: 'auth/email-already-in-use' };
       await linkWithCredential(user, EmailAuthProvider.credential(mailOf(ph), pw));
       await Promise.all([
         setDoc(doc(db, 'users', user.uid), { name: nm.trim(), phone: ph, favs: localRef.current.favs.guest || [], addrs: [], recent: [] }, { merge: true }),
@@ -388,33 +388,97 @@ function useShopState() {
   function cErr(e: any) { console.warn(e); toast(/permission/i.test(e && e.message) ? 'Нет прав на это действие' : 'Ошибка сети, попробуйте ещё раз'); }
 
   // ---- заказ
+  const placing = useRef(false), oidRef = useRef('');
   async function placeOrder(): Promise<string | null> {
     const a = addrs.find(x => x.id === ck.addr) || addrs[0];
     if (!a) { toast('Добавьте адрес доставки'); return null; }
     const k = calc(); if (!k.items.length) { toast('Товаров нет в наличии'); return null; }
     if (!session) return null;
-    const ref = doc(collection(db, 'orders')), num = String(Date.now()).slice(-6);
+    if (placing.current) return null;
+    if (k.items.length > MAX_LINES) { toast('В одном заказе может быть до ' + MAX_LINES + ' разных товаров. Остальные оформите вторым заказом'); return null; }
+    if (k.items.some(i => i.qty > MAX_QTY)) { toast('Не больше ' + MAX_QTY + ' шт одного товара в заказе. Для большей партии напишите нам'); return null; }
+    placing.current = true;
+    // Номер попытки: повторная отправка того же заказа не создаст второй
+    const oid = oidRef.current || (oidRef.current = doc(collection(db, 'orders')).id);
     try {
-      await runTransaction(db, async tr => {
-        const refs = k.items.map(i => doc(db, 'products', i.pid)), snaps = [];
-        for (const r of refs) snaps.push(await tr.get(r));
-        snaps.forEach((s, j) => { const have = s.exists() ? (s.data() as any).stock : 0; if (have < k.items[j].qty) throw new Error('stock:' + k.items[j].name); });
-        snaps.forEach((s, j) => tr.update(refs[j], { stock: (s.data() as any).stock - k.items[j].qty }));
-        tr.set(ref, {
-          num, uid: session.uid, phone: session.phone, name: profile.name || '', contact: session.phone, addr: a.name + ': ' + a.text,
-          items: k.items, goods: k.goods, ship: k.ship, shipName: k.sh.n, promo: k.pr ? k.pr.code : '', disc: k.disc,
-          payName: (PAY.find(x => x.id === ck.pay) || PAY[0]).n, total: k.total, status: 'new', date: Date.now(),
-        });
-      });
+      let num: string;
+      try {
+        num = await safePlace(k, a, oid);
+      } catch (e: any) {
+        if (!/permission/i.test((e && e.code) + ' ' + (e && e.message))) throw e;
+        // В базе ещё старые правила: оформляем по-старому. Новые правила этот путь закрывают.
+        num = await directPlace(k, a, oid);
+      }
+      oidRef.current = '';
       upd(l => { l.carts[key] = {}; });
       setCk(c => ({ ...c, promo: '' }));
       return num;
     } catch (e: any) {
       const m = String(e && e.message || '');
-      toast(m.startsWith('stock:') ? 'Не хватает на складе: ' + m.slice(6) : 'Не удалось оформить заказ');
+      toast(m.startsWith('stock:') ? 'Не хватает на складе: ' + m.slice(6) : m.startsWith('say:') ? m.slice(4)
+        : /permission/i.test((e && e.code) + ' ' + m) ? 'Магазин не принял заказ: цены могли измениться. Откройте приложение заново и попробуйте ещё раз' : 'Не удалось оформить заказ. Проверьте интернет');
       if (!m.startsWith('stock:')) console.error(e);
       return null;
-    }
+    } finally { placing.current = false; }
+  }
+  // Заказ проверяют правила базы (firestore.rules.example на сайте): цены и промокоды они сверяют с meta/prices
+  async function safePlace(k: ReturnType<typeof calc>, a: Addr, oid: string): Promise<string> {
+    const me = session!, code = k.pr ? k.pr.code : '', first = firstOnly(k.pr), num = String(Date.now()).slice(-6);
+    const ref = doc(db, 'orders', oid), lock = doc(db, 'orderLocks', me.uid), use = once(k.pr) ? doc(db, 'promoUses', me.uid + '_' + code) : null;
+    const tel = (auth.currentUser?.phoneNumber || '').replace(/\D/g, '');
+    const firstMsg = 'say:Промокод ' + code + ' действует только на первый заказ. Уберите его и оформите снова';
+    if (first && orders.some(o => o.status !== 'cancel')) throw new Error(firstMsg);
+    await runTransaction(db, async tr => {
+      const refs = k.items.map(i => doc(db, 'products', i.pid));
+      const lk = await tr.get(lock), us = use ? await tr.get(use) : null, snaps = await Promise.all(refs.map(r => tr.get(r)));
+      if (us && us.exists()) throw new Error('say:Вы уже использовали промокод ' + code + '. Уберите его и оформите снова');
+      if (first && lk.exists()) throw new Error(firstMsg);
+      const L: any = lk.exists() ? lk.data() : null, same = L && Date.now() - L.start.toMillis() < 3600e3;
+      if (same && L.n >= 10) throw new Error('say:Слишком много заказов подряд. Попробуйте через час');
+      snaps.forEach((s, j) => { if (!(s.exists() && (s.data() as any).stock >= k.items[j].qty)) throw new Error('stock:' + k.items[j].name); });
+      snaps.forEach((s, j) => tr.update(refs[j], { stock: (s.data() as any).stock - k.items[j].qty, lastOrder: oid }));
+      tr.set(lock, same ? { start: L.start, n: L.n + 1, oid } : { start: serverTimestamp(), n: 1, oid });
+      if (use) tr.set(use, { uid: me.uid, oid });
+      // те же строки картами: по ним правила сверяют цены и количество (w — только опт)
+      const q: Record<string, number> = {}, u: Record<string, number> = {}, wq: Record<string, number> = {}, wu: Record<string, number> = {};
+      k.items.forEach(i => { q[i.pid] = i.qty; u[i.pid] = i.unit; if (i.qty >= settings.th && (P(i.pid)?.whole || 0) > 0) { wq[i.pid] = i.qty; wu[i.pid] = i.unit; } });
+      tr.set(ref, {
+        num, uid: me.uid, phone: tel || me.phone, contact: tel || me.phone, phoneOk: !!tel, name: (profile.name || '').slice(0, 60), addr: (a.name + ': ' + a.text).slice(0, 500),
+        items: k.items, pids: k.items.map(i => i.pid), q, u, wq, wu, goods: k.goods, ship: k.ship, shipName: k.sh.n, promo: code, disc: k.disc,
+        payName: (PAY.find(x => x.id === ck.pay) || PAY[0]).n, total: k.total, status: 'new', date: Date.now(), at: serverTimestamp(),
+      });
+    });
+    return num;
+  }
+  // Владелец: держим meta/prices в точности как витрина, так же как сайт (syncPrices в index.html)
+  useEffect(() => {
+    if (!owner || !fresh.p || !fresh.s) return;
+    const t = setTimeout(async () => {
+      try {
+        const r: Record<string, number> = {}, w: Record<string, number> = {}, promo: Record<string, any> = {};
+        products.forEach(p => { if (p.price > 0) { r[p.id] = retail(p); if (p.whole > 0) w[p.id] = Math.min(Math.round(p.whole), retail(p)); } });
+        promos.forEach(x => { if (!x.code.includes('/') && !promo[x.code]) promo[x.code] = { pct: x.pct, once: once(x), first: firstOnly(x) }; });
+        const th = Math.min(MAX_QTY, +settings.th || 10), qn = Array.from({ length: MAX_QTY }, (_, i) => i + 1);
+        const b = { r, w, th, qn, big: qn.slice(th - 1), promo }, ref = doc(db, 'meta', 'prices'), d = await getDocFromServer(ref);
+        if (!d.exists() || sortJ(d.data()) !== sortJ(b)) await setDoc(ref, b);
+      } catch (e) { console.warn('prices', e); }
+    }, 500);
+    return () => clearTimeout(t);
+  }, [owner, products, settings, fresh]);
+  async function directPlace(k: ReturnType<typeof calc>, a: Addr, oid: string): Promise<string> {
+    const ref = doc(db, 'orders', oid), num = String(Date.now()).slice(-6), session0 = session!;
+    await runTransaction(db, async tr => {
+      const refs = k.items.map(i => doc(db, 'products', i.pid)), snaps = [];
+      for (const r of refs) snaps.push(await tr.get(r));
+      snaps.forEach((s, j) => { const have = s.exists() ? (s.data() as any).stock : 0; if (have < k.items[j].qty) throw new Error('stock:' + k.items[j].name); });
+      snaps.forEach((s, j) => tr.update(refs[j], { stock: (s.data() as any).stock - k.items[j].qty }));
+      tr.set(ref, {
+        num, uid: session0.uid, phone: session0.phone, name: profile.name || '', contact: session0.phone, addr: a.name + ': ' + a.text,
+        items: k.items, goods: k.goods, ship: k.ship, shipName: k.sh.n, promo: k.pr ? k.pr.code : '', disc: k.disc,
+        payName: (PAY.find(x => x.id === ck.pay) || PAY[0]).n, total: k.total, status: 'new', date: Date.now(),
+      });
+    });
+    return num;
   }
 
   // ---- владелец
@@ -422,8 +486,9 @@ function useShopState() {
     const was = o.status; if (was === st) return;
     const b = writeBatch(db);
     b.update(doc(db, 'orders', o.id), { status: st });
+    if ((o as any).at && o.promo && st === 'cancel') b.delete(doc(db, 'promoUses', (o as any).uid + '_' + o.promo));
     if ((st === 'cancel') !== (was === 'cancel')) o.items.forEach(i => {
-      const p = productsRef.current.find(x => x.id === i.pid); if (!p) return;
+      const p = productsRef.current.find(x => x.id === i.pid); if (!p || !okQty(i.qty)) return;
       b.update(doc(db, 'products', p.id), { stock: st === 'cancel' ? p.stock + i.qty : Math.max(0, p.stock - i.qty) });
     });
     try { await b.commit(); toast('Статус: ' + STAT[st]); } catch (e) { cErr(e); }
