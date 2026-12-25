@@ -1,11 +1,12 @@
 // Заставка UiGo: лампа опускается и качается, свет мигает, луч и буквы проявляются (~3.7 с).
-// Та же картинка, что в веб-версии (SVG), анимация — через Animated. Цвета — дизайн v5: красный фон, тёплый свет.
+// Та же картинка, что в веб-версии (SVG), анимация — через Animated. Цвета — дизайн v8: мягкий жёлтый фон, белый свет, как у карточки промокода в «Акциях».
 import React, { useEffect, useRef, useState } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { F } from '../theme';
+import { ACC, F, INK, SOFT } from '../theme';
+import { LETTERS } from './logo';
 
 const VB = '140 -40 800 820';
 const VW = 800, VH = 820, OX = 140, OY = -40;
@@ -64,24 +65,15 @@ export function Splash({ onDone, onStart }: { onDone: () => void; onStart?: () =
   }, [laid]);
 
   // точка подвеса лампы и центр лампочки в пикселях экрана
-  const pivot = { x: (436 - OX) * k, y: (-60 - OY) * k };
-  const bulb = { x: (436 - OX) * k, y: (432 - OY) * k };
+  const pivot = { x: (454 - OX) * k, y: (-60 - OY) * k };
+  const bulb = { x: (454 - OX) * k, y: (432 - OY) * k };
   const rot = swing.interpolate({ inputRange: [0, 0.15, 0.35, 0.55, 0.75, 1], outputRange: ['0deg', '5deg', '-3.5deg', '2deg', '-1deg', '0deg'] });
   const ty = drop.interpolate({ inputRange: [0, 1], outputRange: [-520 * k, 0] });
   const layer = StyleSheet.absoluteFill;
-  const LETTERS: [string, number][] = [['U', 188], ['ı', 398], ['G', 486], ['o', 702]];
+
 
   return (
-    <Animated.View onLayout={() => setLaid(true)} style={[StyleSheet.absoluteFill, { zIndex: 100, backgroundColor: '#E53E2F', alignItems: 'center', justifyContent: 'center', opacity: out.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ scale: out.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }] }]}>
-      {/* фон как на сайте: radial-gradient(120% 80% at 50% 40%, #F0584A, #E53E2F 55%, #C42F21) */}
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
-        <Defs>
-          <RadialGradient id="bg" cx="50%" cy="40%" rx="120%" ry="80%" fx="50%" fy="40%">
-            <Stop offset="0" stopColor="#F0584A" /><Stop offset="0.55" stopColor="#E53E2F" /><Stop offset="1" stopColor="#C42F21" />
-          </RadialGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#bg)" />
-      </Svg>
+    <Animated.View onLayout={() => setLaid(true)} style={[StyleSheet.absoluteFill, { zIndex: 100, backgroundColor: SOFT, alignItems: 'center', justifyContent: 'center', opacity: out.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ scale: out.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }] }]}>
       <Pressable style={StyleSheet.absoluteFill} onPress={finish} accessibilityLabel="Пропустить заставку" />
       <View pointerEvents="none" style={{ width: W, height: H }}>
         {/* луч */}
@@ -89,46 +81,45 @@ export function Splash({ onDone, onStart }: { onDone: () => void; onStart?: () =
           <Svg width={W} height={H} viewBox={VB}>
             <Defs>
               <LinearGradient id="cone" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor="#FFF3CF" stopOpacity={0.6} /><Stop offset="0.55" stopColor="#FFE7A3" stopOpacity={0.22} /><Stop offset="1" stopColor="#FFE7A3" stopOpacity={0} />
+                <Stop offset="0" stopColor="#fff" stopOpacity={0.95} /><Stop offset="1" stopColor="#fff" stopOpacity={0} />
               </LinearGradient>
-              <ClipPath id="cc"><Path d="M406 432 L466 432 L660 760 L212 760 Z" /></ClipPath>
+              <ClipPath id="cc"><Path d="M376 432H532L700 780H208Z" /></ClipPath>
             </Defs>
-            <Path d="M406 432 L466 432 L660 760 L212 760 Z" fill="url(#cone)" />
-            <G clipPath="url(#cc)" fill="#FFF3CF" opacity={0.8}>
+            <Path d="M376 432H532L700 780H208Z" fill="url(#cone)" />
+            <G clipPath="url(#cc)" fill={ACC} opacity={0.8}>
               <Circle cx="400" cy="560" r="3" /><Circle cx="470" cy="610" r="2.2" /><Circle cx="350" cy="660" r="2.6" /><Circle cx="520" cy="690" r="2" /><Circle cx="300" cy="720" r="2.4" />
             </G>
           </Svg>
         </Animated.View>
         {/* буквы UiGo */}
-        {LETTERS.map(([ch, x], i) => (
-          <Animated.View key={ch} style={[layer, { opacity: letters[i], transform: [{ translateY: letters[i].interpolate({ inputRange: [0, 1], outputRange: [60 * k, 0] }) }, { scale: letters[i].interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] }]}>
+        {LETTERS.map((d, i) => (
+          <Animated.View key={d} style={[layer, { opacity: letters[i], transform: [{ translateY: letters[i].interpolate({ inputRange: [0, 1], outputRange: [60 * k, 0] }) }, { scale: letters[i].interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] }]}>
             <Svg width={W} height={H} viewBox={VB}>
-              <SvgText x={x} y={720} fill="#fff" fontSize={292} fontWeight="800" fontFamily={F.logo}>{ch}</SvgText>
+              <G transform="translate(170 720) scale(0.291)"><Path d={d} fill={INK} /></G>
             </Svg>
           </Animated.View>
         ))}
         {/* лампа */}
         <Animated.View style={[layer, { transformOrigin: `${pivot.x}px ${pivot.y}px`, transform: [{ translateY: ty }, { rotate: rot }] }]}>
-          <Svg width={W} height={H} viewBox={VB} style={layer}>
-            <Line x1="436" y1="-60" x2="436" y2="330" stroke="#FFC72C" strokeWidth={12} />
-          </Svg>
+          {/* шнур обычной полосой: он тянется выше рисунка, до верха экрана, а Svg обрезал бы его */}
+          <View style={{ position: 'absolute', left: pivot.x - 3 * k, top: -1000, width: 6 * k, height: 1000 + (310 - OY) * k, backgroundColor: INK }} />
           <Animated.View style={[layer, { opacity: Animated.multiply(light, pulse) }]}>
             <Svg width={W} height={H} viewBox={VB}>
               <Defs>
-                <RadialGradient id="glow"><Stop offset="0" stopColor="#FFE7A3" stopOpacity={0.9} /><Stop offset="0.4" stopColor="#FFC72C" stopOpacity={0.35} /><Stop offset="1" stopColor="#FFC72C" stopOpacity={0} /></RadialGradient>
+                <RadialGradient id="glow"><Stop offset="0" stopColor="#fff" stopOpacity={0.9} /><Stop offset="1" stopColor="#fff" stopOpacity={0} /></RadialGradient>
               </Defs>
-              <Circle cx="436" cy="440" r="120" fill="url(#glow)" />
+              <Circle cx="454" cy="440" r="120" fill="url(#glow)" />
             </Svg>
           </Animated.View>
-          <Svg width={W} height={H} viewBox={VB} style={layer}><Circle cx="436" cy="432" r="30" fill="#9E2A1E" /></Svg>
+          <Svg width={W} height={H} viewBox={VB} style={layer}><Circle cx="454" cy="432" r="27" fill="#B98A2B" /></Svg>
           <Animated.View style={[layer, { opacity: light }]}>
-            <Svg width={W} height={H} viewBox={VB}><Circle cx="436" cy="432" r="30" fill="#FFF3CF" /></Svg>
+            <Svg width={W} height={H} viewBox={VB}><Circle cx="454" cy="432" r="27" fill="#fff" /></Svg>
           </Animated.View>
-          <Svg width={W} height={H} viewBox={VB} style={layer}><Path d="M352 432 A84 108 0 0 1 520 432 Z" fill="#FFC72C" /></Svg>
+          <Svg width={W} height={H} viewBox={VB} style={layer}><Path d="M362 433a92 112 0 0 1 184 0z" fill={ACC} /><Path d="M438 306h32v22h-32z" fill={INK} /></Svg>
         </Animated.View>
       </View>
       <Pressable onPress={finish} style={{ position: 'absolute', right: 16, top: ins.top + 14, padding: 8 }}>
-        <Text style={{ color: 'rgba(255,255,255,.65)', fontFamily: F.b, fontSize: 14 }}>Пропустить</Text>
+        <Text style={{ color: INK, fontFamily: F.m, fontSize: 14 }}>Пропустить</Text>
       </Pressable>
     </Animated.View>
   );

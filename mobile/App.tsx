@@ -6,7 +6,7 @@ import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useFonts, Manrope_800ExtraBold } from '@expo-google-fonts/manrope';
+import { useFonts } from 'expo-font';
 import { GolosText_400Regular, GolosText_500Medium, GolosText_600SemiBold } from '@expo-google-fonts/golos-text';
 import { Prata_400Regular } from '@expo-google-fonts/prata';
 import { JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
@@ -92,7 +92,7 @@ function Root() {
 }
 
 export default function App() {
-  const [fonts] = useFonts({ GolosText_400Regular, GolosText_500Medium, GolosText_600SemiBold, Prata_400Regular, Manrope_800ExtraBold, JetBrainsMono_700Bold });
+  const [fonts] = useFonts({ GolosText_400Regular, GolosText_500Medium, GolosText_600SemiBold, Prata_400Regular, JetBrainsMono_700Bold });
   const [intro, setIntro] = useState(true);
   // Витрину монтируем чуть позже, когда заставка уже пошла: в Expo Go первая отрисовка тяжёлая,
   // и анимация заставки не успевала стартовать — было видно только конец.
@@ -106,7 +106,7 @@ export default function App() {
     <SafeAreaProvider>
       <ShopProvider>
         <View style={{ flex: 1, backgroundColor: t.bg }}>
-          <StatusBar style={intro ? 'light' : 'dark'} />
+          <StatusBar style="dark" />
           {main && <Root />}
           <Toast />
           {intro && <Splash onStart={() => setTimeout(() => setMain(true), 700)} onDone={() => { setMain(true); setIntro(false); }} />}

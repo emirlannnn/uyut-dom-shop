@@ -22,6 +22,6 @@ export const useTheme = (): Theme => light;
 // Текст — Golos Text, заголовки — Prata. В обоих есть ң, ө, ү.
 export const F = {
   r: 'GolosText_400Regular', m: 'GolosText_500Medium', b: 'GolosText_600SemiBold', head: 'Prata_400Regular',
-  // буквы логотипа на заставке и открытый пароль
-  logo: 'Manrope_800ExtraBold', mono: 'JetBrainsMono_700Bold',
+  // открытый пароль
+  mono: 'JetBrainsMono_700Bold',
 };

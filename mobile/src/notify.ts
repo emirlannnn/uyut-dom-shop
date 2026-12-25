@@ -19,7 +19,7 @@ async function channel() {
   if (channelReady || Platform.OS !== 'android') return;
   channelReady = true;
   await Notifications.setNotificationChannelAsync('orders', {
-    name: 'Заказы', importance: Notifications.AndroidImportance.HIGH, vibrationPattern: [0, 200, 100, 200], lightColor: '#E53E2F',
+    name: 'Заказы', importance: Notifications.AndroidImportance.HIGH, vibrationPattern: [0, 200, 100, 200], lightColor: '#D93326',
   });
 }
 
