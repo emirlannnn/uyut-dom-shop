@@ -10,7 +10,7 @@
 //
 // Переменные (wrangler.toml / Settings → Variables): PROJECT_ID, SMS_PROVIDER ('nikita', 'telegram' или 'telegram,nikita'),
 // NIKITA_LOGIN, NIKITA_SENDER, ALLOWED_ORIGINS, DAILY_LIMIT. Секреты (wrangler secret put): FIREBASE_SA (JSON ключа
-// сервисного аккаунта), CODE_SECRET (любая длинная строка), NIKITA_PWD, TG_TOKEN. Хранилище кодов: KV с именем CODES.
+// сервисного аккаунта), CODE_SECRET (любая длинная строка), NIKITA_PWD, TG_TOKEN. Хранилище кодов: Durable Object с именем CODES.
 
 const SAFE = '@uigo-b6535.firebaseapp.com', OLD = '@phone.uyut.app';
 const TTL = 600, RESEND = 60, TRIES = 5, PER_PHONE_DAY = 5, PER_IP_HOUR = 10;
@@ -57,38 +57,60 @@ export default {
 };
 
 // ---------- коды ----------
+// Коды и счётчики живут в одном Durable Object. Он обрабатывает запросы по очереди, а run() ничего не ждёт,
+// поэтому одновременные запросы не могут обойти лимиты.
+// shortcut: один объект на весь магазин, при тысячах запросов в секунду делить по номерам
+export class Codes {
+  constructor(ctx) { this.kv = ctx.storage.kv; }
+  async fetch(req) { return Response.json(this.run(await req.json())); }
+  run({ op, ph, h, ip, limit, use }) {
+    const kv = this.kv, now = Date.now(), iso = new Date(now).toISOString(), day = iso.slice(0, 10);
+    const key = 'c:' + ph, kPh = 'd:' + ph + ':' + day, kIp = 'i:' + ip + ':' + iso.slice(0, 13), kAll = 'all:' + day;
+    const get = k => { const x = kv.get(k); return x && x.exp > now ? x : null; };
+    const add = (k, d, ttl) => kv.put(k, { n: Math.max(0, ((get(k) || {}).n || 0) + d), exp: now + ttl * 1000 });
+    const count = d => { add(kPh, d, 90000); add(kIp, d, 3700); add(kAll, d, 90000); };
+    const n = k => (get(k) || {}).n || 0, c = get(key);
+    if (op === 'new') {
+      if (c && now - c.t < RESEND * 1000) return { error: 'wait' };
+      if (n(kPh) >= PER_PHONE_DAY || n(kIp) >= PER_IP_HOUR) return { error: 'too_many', status: 429 };
+      if (n(kAll) >= limit) return { error: 'daily_limit', status: 429 };
+      for (const [k, x] of [...kv.list()]) if (x.exp <= now) kv.delete(k);
+      kv.put(key, { h, n: 0, t: now, exp: now + TTL * 1000 });
+      count(1);
+    } else if (op === 'undo') { // SMS не ушло: код и счётчики не считаются
+      if (c && c.h === h) { kv.delete(key); count(-1); }
+    } else {
+      if (!c) return { error: 'code_expired' };
+      if (c.n >= TRIES) return { error: 'too_many_tries', status: 429 };
+      if (c.h !== h) { kv.put(key, { ...c, n: c.n + 1 }); return { error: 'bad_code' }; }
+      if (use) kv.delete(key);
+    }
+    return {};
+  }
+}
+async function codes(env, b) {
+  const r = await env.CODES.get(env.CODES.idFromName('codes')).fetch('https://codes/', { method: 'POST', body: JSON.stringify(b) });
+  if (!r.ok) throw new Error('codes ' + r.status);
+  return r.json();
+}
 async function send(env, ph, purpose, ip) {
   if (purpose !== 'reg' && purpose !== 'reset') return fail('bad_request');
-  const kv = env.CODES, now = Date.now(), day = new Date().toISOString().slice(0, 10), hour = day + new Date().getUTCHours();
-  const prev = await kv.get('c:' + ph, 'json');
-  if (prev && now - prev.t < RESEND * 1000) return fail('wait');
-  const nPh = +(await kv.get('d:' + ph + ':' + day) || 0), nIp = +(await kv.get('i:' + ip + ':' + hour) || 0), nAll = +(await kv.get('all:' + day) || 0);
-  if (nPh >= PER_PHONE_DAY || nIp >= PER_IP_HOUR) return fail('too_many', 429);
-  if (nAll >= +(env.DAILY_LIMIT || 200)) return fail('daily_limit', 429);
   // не тратим SMS зря: регистрация — только свободный номер, новый пароль — только существующий
   const u = await findUser(env, ph);
   if (purpose === 'reg' && u) return fail('exists');
   if (purpose === 'reset' && !u) return fail('no_account');
-  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0');
-  const sent = await deliver(env, ph, code);
-  if (!sent.ok) return fail(sent.error || 'sms_failed', 502);
-  await kv.put('c:' + ph, JSON.stringify({ h: await sha(env.CODE_SECRET + ph + code), n: 0, t: now, p: purpose }), { expirationTtl: TTL });
-  await kv.put('d:' + ph + ':' + day, String(nPh + 1), { expirationTtl: 90000 });
-  await kv.put('i:' + ip + ':' + hour, String(nIp + 1), { expirationTtl: 3700 });
-  await kv.put('all:' + day, String(nAll + 1), { expirationTtl: 90000 });
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0'), h = await sha(env.CODE_SECRET + ph + code);
+  // место в лимитах занимаем до отправки: иначе одновременные запросы успеют отправить лишние SMS
+  const no = await codes(env, { op: 'new', ph, h, ip, limit: +(env.DAILY_LIMIT || 200) });
+  if (no.error) return fail(no.error, no.status);
+  const sent = await deliver(env, ph, code).catch(e => { console.error(e); return { ok: false }; });
+  if (!sent.ok) { await codes(env, { op: 'undo', ph, h, ip }); return fail(sent.error || 'sms_failed', 502); }
   return { body: env.TEST_MODE === '1' && sent.test ? { ok: true, testCode: code } : { ok: true } };
 }
 async function check(env, ph, codeIn, use) {
-  const kv = env.CODES, key = 'c:' + ph, c = await kv.get(key, 'json');
   const code = String(codeIn || '').replace(/\D/g, '');
-  if (!c) return fail('code_expired');
-  if (c.n >= TRIES) { await kv.delete(key); return fail('too_many_tries', 429); }
-  if ((await sha(env.CODE_SECRET + ph + code)) !== c.h) {
-    await kv.put(key, JSON.stringify({ ...c, n: c.n + 1 }), { expirationTtl: Math.max(60, TTL - Math.floor((Date.now() - c.t) / 1000)) });
-    return fail('bad_code');
-  }
-  if (use) await kv.delete(key);
-  return { body: { ok: true } };
+  const no = await codes(env, { op: 'check', ph, h: await sha(env.CODE_SECRET + ph + code), use });
+  return no.error ? fail(no.error, no.status) : { body: { ok: true } };
 }
 
 // ---------- отправка ----------

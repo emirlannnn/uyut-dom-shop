@@ -1,0 +1,9 @@
+{
+  "name": "uigo-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test core.test.mjs sms.test.mjs",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-uigo --config ../firebase.json \"node --test rules.test.mjs\""
+  }
+}

@@ -43,6 +43,11 @@ service cloud.firestore {
     match /orders/{id} {
       // Заказ записан картами: q — количество по товарам, u — цена, wq и wu — то же только для опта.
       // Карты сравниваются с базой целиком: правила не умеют циклы, а проверять строки по одной слишком дорого.
+      // Каждый товар заказа должен уменьшить остаток в этой же записи (byOrder выше проверяет, что ровно на q).
+      // На один документ правилам можно прочитать не больше 10 других, поэтому первые 5 товаров проверяем здесь, остальные — в orderLocks
+      function took(p, i) {
+        return p.size() <= i || getAfter(/databases/$(database)/documents/products/$(p[i])).data.lastOrder == id;
+      }
       function has(part, whole) {
         let x = part.diff(whole);
         return x.addedKeys().size() == 0 && x.changedKeys().size() == 0;
@@ -72,8 +77,7 @@ service cloud.firestore {
           + (n > 11 ? q[p[11]] * u[p[11]]
           + (n > 12 ? q[p[12]] * u[p[12]]
           + (n > 13 ? q[p[13]] * u[p[13]]
-          + (n > 14 ? q[p[14]] * u[p[14]]
-          : 0): 0): 0): 0): 0): 0): 0): 0): 0): 0): 0): 0): 0): 0);
+          : 0): 0): 0): 0): 0): 0): 0): 0): 0): 0): 0): 0): 0);
       }
       // Промокод: процент из базы; одноразовый занимает promoUses/{uid}_{код}; «первый заказ» — только без прошлых заказов
       function promoOk(d, b) {
@@ -89,16 +93,17 @@ service cloud.firestore {
         return d.uid == request.auth.uid && d.status == 'new' && d.at == request.time
           && d.keys().hasOnly(['num', 'uid', 'phone', 'contact', 'phoneOk', 'name', 'addr', 'items', 'pids', 'q', 'u', 'wq', 'wu', 'goods', 'ship',
             'shipName', 'promo', 'disc', 'payName', 'total', 'status', 'date', 'at'])
-          && id.matches('^[A-Za-z0-9]{20}$') && d.num.matches('^[0-9]{6}$') && d.date is int
+          && id.matches('^[A-Za-z0-9]{20}$') && d.num.matches('^[0-9A-Z]{6}$') && d.date is int
           && d.name.size() <= 60 && d.phone.size() <= 20 && d.contact == d.phone && d.addr.size() <= 500 && d.payName.size() <= 60
           && d.phoneOk == ('phone_number' in request.auth.token)
           && (!d.phoneOk || request.auth.token.phone_number == '+' + d.phone)
-          && d.items is list && d.items.size() == n && n >= 1 && n <= 15
+          && d.items is list && d.items.size() == n && n >= 1 && n <= 14
           && linesOk(d, b) && d.goods == sum(d.q, d.u, d.pids, n)
           && (d.promo == '' ? d.disc == 0 : promoOk(d, b))
           && d.ship == {'Самовывоз': 0, 'Обычная доставка': 150, 'Экспресс': 350}[d.shipName]
           && d.total == d.goods - d.disc + d.ship
-          && getAfter(/databases/$(database)/documents/orderLocks/$(request.auth.uid)).data.oid == id;
+          && getAfter(/databases/$(database)/documents/orderLocks/$(request.auth.uid)).data.oid == id
+          && took(d.pids, 0) && took(d.pids, 1) && took(d.pids, 2) && took(d.pids, 3) && took(d.pids, 4);
       }
       allow create: if signedIn() && okOrder(request.resource.data);
       allow read: if (signedIn() && resource.data.uid == request.auth.uid) || isOwner();
@@ -108,9 +113,17 @@ service cloud.firestore {
     // Счётчик заказов покупателя: не больше 10 за час. Меняется в каждом заказе.
     match /orderLocks/{uid} {
       function fresh(d) { return d.start == request.time && d.n == 1; }
+      function took(p, i, oid) {
+        return p.size() <= i || getAfter(/databases/$(database)/documents/products/$(p[i])).data.lastOrder == oid;
+      }
+      function restTook(oid) {
+        let p = getAfter(/databases/$(database)/documents/orders/$(oid)).data.pids;
+        return p.size() <= 5 || (took(p, 5, oid) && took(p, 6, oid) && took(p, 7, oid) && took(p, 8, oid) && took(p, 9, oid)
+          && took(p, 10, oid) && took(p, 11, oid) && took(p, 12, oid) && took(p, 13, oid));
+      }
       allow get: if signedIn() && request.auth.uid == uid;
-      allow create: if signedIn() && request.auth.uid == uid && fresh(request.resource.data);
-      allow update: if signedIn() && request.auth.uid == uid && (
+      allow create: if signedIn() && request.auth.uid == uid && fresh(request.resource.data) && restTook(request.resource.data.oid);
+      allow update: if signedIn() && request.auth.uid == uid && restTook(request.resource.data.oid) && (
         (fresh(request.resource.data) && request.time > resource.data.start + duration.value(1, 'h'))
         || (request.resource.data.start == resource.data.start && request.resource.data.n == resource.data.n + 1
           && request.resource.data.n <= 10));
@@ -145,16 +158,18 @@ service cloud.firestore {
     }
 
     // Отзывы: читают все. Покупатель пишет один отзыв на товар (id = товар_uid)
-    // и только если у него есть доставленный заказ (oid). Удаляет автор или владелец.
+    // и только если у него есть доставленный заказ (oid) с этим товаром. Удаляет автор или владелец.
     match /reviews/{id} {
+      // В самых старых заказах списка pids нет: по ним отзыв разрешён, как раньше
+      function bought(o, pid) {
+        return o.uid == request.auth.uid && o.status == 'done' && (!('pids' in o) || pid in o.pids);
+      }
       function okReview(d) {
         return d.uid == request.auth.uid && id == d.pid + '_' + request.auth.uid
           && d.stars is int && d.stars >= 1 && d.stars <= 5
           && d.text is string && d.text.size() <= 1000
           && d.name is string && d.name.size() <= 40
-          && d.oid is string && exists(/databases/$(database)/documents/orders/$(d.oid))
-          && get(/databases/$(database)/documents/orders/$(d.oid)).data.uid == request.auth.uid
-          && get(/databases/$(database)/documents/orders/$(d.oid)).data.status == 'done';
+          && d.oid is string && bought(get(/databases/$(database)/documents/orders/$(d.oid)).data, d.pid);
       }
       allow read: if true;
       allow create, update: if signedIn() && okReview(request.resource.data);
