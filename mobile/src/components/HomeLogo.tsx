@@ -3,7 +3,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { ACC, INK } from '../theme';
+import { ACC, LOGO_INK } from '../theme';
 import { LETTERS } from './logo';
 
 const VB = '-20 -1150 2580 1180', DOME = 'M816-622a160 190 0 0 1 320 0z';
@@ -37,12 +37,12 @@ export function HomeLogo({ h = 52 }: { h?: number }) {
         </Svg>
       </Animated.View>
       <Svg width={w} height={h} viewBox={VB} style={abs}>
-        {LETTERS.map(d => <Path key={d} d={d} fill={INK} stroke={INK} strokeWidth={14} strokeLinejoin="round" />)}
+        {LETTERS.map(d => <Path key={d} d={d} fill={LOGO_INK} stroke={LOGO_INK} strokeWidth={14} strokeLinejoin="round" />)}
       </Svg>
       <Animated.View style={hang}>
-        <Svg width={w} height={h} viewBox={VB} style={abs}><Path d="M976-1400v620" stroke={INK} strokeWidth={32} /></Svg>
+        <Svg width={w} height={h} viewBox={VB} style={abs}><Path d="M976-1400v620" stroke={LOGO_INK} strokeWidth={32} /></Svg>
         <Animated.View style={[abs, { opacity: glow }]}><Svg width={w} height={h} viewBox={VB}><Circle cx={976} cy={-622} r={54} fill="#fff" /></Svg></Animated.View>
-        <Svg width={w} height={h} viewBox={VB} style={abs}><Path d={DOME} fill={ACC} /><Path d="M946-836h60v42h-60z" fill={INK} /></Svg>
+        <Svg width={w} height={h} viewBox={VB} style={abs}><Path d={DOME} fill={ACC} /><Path d="M946-836h60v42h-60z" fill={LOGO_INK} /></Svg>
         <Animated.View style={[abs, { opacity: dark }]}><Svg width={w} height={h} viewBox={VB}><Path d={DOME} fill="#B98A2B" /></Svg></Animated.View>
       </Animated.View>
     </View>

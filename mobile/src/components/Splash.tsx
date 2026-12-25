@@ -5,7 +5,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ACC, F, INK, SOFT } from '../theme';
+import { ACC, F, LOGO_INK, LOGO_BG } from '../theme';
 import { LETTERS } from './logo';
 
 const VB = '140 -40 800 820';
@@ -73,7 +73,7 @@ export function Splash({ onDone, onStart }: { onDone: () => void; onStart?: () =
 
 
   return (
-    <Animated.View onLayout={() => setLaid(true)} style={[StyleSheet.absoluteFill, { zIndex: 100, backgroundColor: SOFT, alignItems: 'center', justifyContent: 'center', opacity: out.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ scale: out.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }] }]}>
+    <Animated.View onLayout={() => setLaid(true)} style={[StyleSheet.absoluteFill, { zIndex: 100, backgroundColor: LOGO_BG, alignItems: 'center', justifyContent: 'center', opacity: out.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ scale: out.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }] }]}>
       <Pressable style={StyleSheet.absoluteFill} onPress={finish} accessibilityLabel="Пропустить заставку" />
       <View pointerEvents="none" style={{ width: W, height: H }}>
         {/* луч */}
@@ -95,14 +95,14 @@ export function Splash({ onDone, onStart }: { onDone: () => void; onStart?: () =
         {LETTERS.map((d, i) => (
           <Animated.View key={d} style={[layer, { opacity: letters[i], transform: [{ translateY: letters[i].interpolate({ inputRange: [0, 1], outputRange: [60 * k, 0] }) }, { scale: letters[i].interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] }]}>
             <Svg width={W} height={H} viewBox={VB}>
-              <G transform="translate(170 720) scale(0.291)"><Path d={d} fill={INK} /></G>
+              <G transform="translate(170 720) scale(0.291)"><Path d={d} fill={LOGO_INK} /></G>
             </Svg>
           </Animated.View>
         ))}
         {/* лампа */}
         <Animated.View style={[layer, { transformOrigin: `${pivot.x}px ${pivot.y}px`, transform: [{ translateY: ty }, { rotate: rot }] }]}>
           {/* шнур обычной полосой: он тянется выше рисунка, до верха экрана, а Svg обрезал бы его */}
-          <View style={{ position: 'absolute', left: pivot.x - 3 * k, top: -1000, width: 6 * k, height: 1000 + (310 - OY) * k, backgroundColor: INK }} />
+          <View style={{ position: 'absolute', left: pivot.x - 3 * k, top: -1000, width: 6 * k, height: 1000 + (310 - OY) * k, backgroundColor: LOGO_INK }} />
           <Animated.View style={[layer, { opacity: Animated.multiply(light, pulse) }]}>
             <Svg width={W} height={H} viewBox={VB}>
               <Defs>
@@ -115,11 +115,11 @@ export function Splash({ onDone, onStart }: { onDone: () => void; onStart?: () =
           <Animated.View style={[layer, { opacity: light }]}>
             <Svg width={W} height={H} viewBox={VB}><Circle cx="454" cy="432" r="27" fill="#fff" /></Svg>
           </Animated.View>
-          <Svg width={W} height={H} viewBox={VB} style={layer}><Path d="M362 433a92 112 0 0 1 184 0z" fill={ACC} /><Path d="M438 306h32v22h-32z" fill={INK} /></Svg>
+          <Svg width={W} height={H} viewBox={VB} style={layer}><Path d="M362 433a92 112 0 0 1 184 0z" fill={ACC} /><Path d="M438 306h32v22h-32z" fill={LOGO_INK} /></Svg>
         </Animated.View>
       </View>
       <Pressable onPress={finish} style={{ position: 'absolute', right: 16, top: ins.top + 14, padding: 8 }}>
-        <Text style={{ color: INK, fontFamily: F.m, fontSize: 14 }}>Пропустить</Text>
+        <Text style={{ color: LOGO_INK, fontFamily: F.m, fontSize: 14 }}>Пропустить</Text>
       </Pressable>
     </Animated.View>
   );

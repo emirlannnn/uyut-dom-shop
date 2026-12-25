@@ -7,8 +7,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
-import { GolosText_400Regular, GolosText_500Medium, GolosText_600SemiBold } from '@expo-google-fonts/golos-text';
-import { Prata_400Regular } from '@expo-google-fonts/prata';
+import { GolosText_400Regular, GolosText_500Medium, GolosText_600SemiBold, GolosText_700Bold } from '@expo-google-fonts/golos-text';
 import { JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
 import { ShopProvider, useShop } from './src/store';
 import { ACC, F, INK, RED, useTheme } from './src/theme';
@@ -92,7 +91,7 @@ function Root() {
 }
 
 export default function App() {
-  const [fonts] = useFonts({ GolosText_400Regular, GolosText_500Medium, GolosText_600SemiBold, Prata_400Regular, JetBrainsMono_700Bold });
+  const [fonts] = useFonts({ GolosText_400Regular, GolosText_500Medium, GolosText_600SemiBold, GolosText_700Bold, JetBrainsMono_700Bold });
   const [intro, setIntro] = useState(true);
   // Витрину монтируем чуть позже, когда заставка уже пошла: в Expo Go первая отрисовка тяжёлая,
   // и анимация заставки не успевала стартовать — было видно только конец.

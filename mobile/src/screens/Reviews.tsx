@@ -1,7 +1,7 @@
 // Отзывы (оценка 1–5 звёзд) и история покупок — как на сайте
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { SOFT, ACC, INK, useTheme } from '../theme';
+import { ACC, INK, useTheme } from '../theme';
 import { cardKey, colorsOf, plural, type Product, type Review } from '../data';
 import { useShop } from '../store';
 import { Btn, card, Empty, Field, Icon, Lbl, Pill, ProductImage, Screen, Bar, Sheet, T } from '../components/ui';
@@ -41,7 +41,7 @@ export function ReviewSheet({ pid, onClose }: { pid: string | null; onClose: () 
     <Sheet visible={!!p} onClose={onClose} title={m ? 'Ваш отзыв' : 'Оцените товар'}>
       {p && <>
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-          <ProductImage p={p} radius={14} style={{ width: 64 }} /><T b size={14} style={{ flex: 1 }}>{p.name}</T>
+          <ProductImage p={p} radius={4} style={{ width: 64 }} /><T b size={14} style={{ flex: 1 }}>{p.name}</T>
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 }} accessibilityRole="radiogroup">
           {[1, 2, 3, 4, 5].map(i => (
@@ -69,7 +69,7 @@ function ReviewItem({ r, mine }: { r: Review; mine: boolean }) {
   return (
     <View style={{ gap: 6, paddingVertical: 14, borderBottomWidth: 1, borderColor: t.line }}>
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-        <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: SOFT, alignItems: 'center', justifyContent: 'center' }}><T h size={18}>{(r.name || '?')[0]}</T></View>
+        <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: INK, alignItems: 'center', justifyContent: 'center' }}><T h size={18} color="#fff">{(r.name || '?')[0]}</T></View>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><T b>{r.name || 'Покупатель'}</T>{mine && <Pill>ваш отзыв</Pill>}</View>
           <T mute size={14}>{new Date(r.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })} · покупка в UiGo</T>
@@ -78,7 +78,7 @@ function ReviewItem({ r, mine }: { r: Review; mine: boolean }) {
       <Stars v={r.stars} size={14} />
       {!!r.text && <T size={16} style={{ lineHeight: 23 }}>{r.text}</T>}
       {(s.owner || mine) && (
-        <Pressable onPress={() => { if (!sure) { setSure(true); return; } s.deleteReview(r.id); }} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderColor: t.edge, backgroundColor: t.card, borderRadius: 12, paddingHorizontal: 12, minHeight: 44 }}>
+        <Pressable onPress={() => { if (!sure) { setSure(true); return; } s.deleteReview(r.id); }} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderColor: t.edge, backgroundColor: t.card, borderRadius: 22, paddingHorizontal: 12, minHeight: 44 }}>
           <Icon n="trash" size={16} /><T m size={14}>{sure ? 'Нажмите ещё раз, чтобы удалить' : 'Удалить'}</T>
         </Pressable>
       )}
@@ -114,7 +114,7 @@ export function ReviewsBlock({ p }: { p: Product }) {
       {!s.owner && (mine
         ? <Btn kind="ghost" icon="edit" title="Изменить мой отзыв" onPress={() => setOpen(p.id)} />
         : ok ? <Btn title="Оценить товар" onPress={() => setOpen(p.id)} />
-        : <View style={{ backgroundColor: t.tile, borderRadius: 14, paddingHorizontal: 15, paddingVertical: 13 }}><T>{cust ? 'Оценить товар можно после того, как заказ с ним будет доставлен.' : 'Отзывы оставляют покупатели после доставки заказа.'}</T></View>)}
+        : <View style={{ backgroundColor: t.tile, borderRadius: 4, paddingHorizontal: 15, paddingVertical: 13 }}><T>{cust ? 'Оценить товар можно после того, как заказ с ним будет доставлен.' : 'Отзывы оставляют покупатели после доставки заказа.'}</T></View>)}
       {(all ? a : a.slice(0, 3)).map(r => <ReviewItem key={r.id} r={r} mine={!!mine && r.id === mine.id} />)}
       {a.length > 3 && !all && <Btn kind="ghost" style={{ marginTop: 12 }} title={`Показать все ${a.length} ${plural(a.length, 'отзыв', 'отзыва', 'отзывов')}`} onPress={() => setAll(true)} />}
       <ReviewSheet pid={open} onClose={() => setOpen(null)} />
@@ -138,7 +138,7 @@ export function RateButtons({ pids, onRate }: { pids: { pid: string; name: strin
 export function SmallBtn({ title, onPress, hl, icon, disabled }: { title: string; onPress: () => void; hl?: boolean; icon?: string; disabled?: boolean }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} disabled={disabled} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderColor: hl ? ACC : t.edge, backgroundColor: hl ? ACC : t.card, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, opacity: disabled ? 0.5 : 1 }}>
+    <Pressable onPress={onPress} disabled={disabled} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderColor: hl ? ACC : t.edge, backgroundColor: hl ? ACC : t.card, borderRadius: 22, paddingHorizontal: 12, minHeight: 44, opacity: disabled ? 0.5 : 1 }}>
       {icon && <Icon n={icon} size={18} color={icon === 'wa' ? undefined : INK} />}<T m size={14} color={INK}>{title}</T>
     </Pressable>
   );
@@ -179,7 +179,7 @@ export function History({ navigation }: any) {
           const p = s.P(x.pid), rv = s.myRev(x.pid);
           return (
             <View key={x.pid} style={{ flexDirection: 'row', gap: 14, paddingVertical: 16, borderBottomWidth: 1, borderColor: t.line }}>
-              {p ? <Pressable onPress={() => navigation.navigate('Product', { id: p.id })}><ProductImage p={p} radius={16} style={{ width: 92 }} /></Pressable> : <View style={{ width: 88, height: 88, borderRadius: 16, backgroundColor: t.tile }} />}
+              {p ? <Pressable onPress={() => navigation.navigate('Product', { id: p.id })}><ProductImage p={p} radius={4} style={{ width: 92 }} /></Pressable> : <View style={{ width: 88, height: 88, borderRadius: 4, backgroundColor: t.tile }} />}
               <View style={{ flex: 1, gap: 4 }}>
                 <T m size={16} onPress={p ? () => navigation.navigate('Product', { id: p.id }) : undefined}>{x.name}</T>
                 <T mute size={14}>Последний раз {new Date(x.last).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}, всего {x.qty} шт{x.times > 1 ? ` · ${x.times} ${plural(x.times, 'раз', 'раза', 'раз')}` : ''}</T>
