@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>UiGo. Товары для дома и косметика</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#E53E2F">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#FFF0C2">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=9">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=9">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="UiGo">
@@ -24,23 +24,22 @@
 @font-face{font-family:'Golos Text';font-weight:400 800;font-display:swap;src:url(fonts/golos-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:'JetBrains Mono';font-weight:700;font-display:swap;src:url(fonts/jbmono-cyrillic.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:'JetBrains Mono';font-weight:700;font-display:swap;src:url(fonts/jbmono-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:'Manrope';font-weight:800;font-display:swap;src:url(fonts/logo-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:'Prata';font-weight:400;font-display:swap;src:url(fonts/prata-cyrillic-ext.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
 @font-face{font-family:'Prata';font-weight:400;font-display:swap;src:url(fonts/prata-cyrillic.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:'Prata';font-weight:400;font-display:swap;src:url(fonts/prata-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 /* заставка: логотип UiGo, нарисованный кодом */
-#splash{position:fixed;inset:0;z-index:100;background:radial-gradient(120% 80% at 50% 40%,#F0584A 0%,#E53E2F 55%,#C42F21 100%);display:grid;place-items:center;transition:opacity .6s ease,transform .6s ease;overflow:hidden}
+#splash{position:fixed;inset:0;z-index:100;background:#FFE7A6;display:grid;place-items:center;transition:opacity .6s ease,transform .6s ease;overflow:hidden}
 #splash svg{width:min(88vw,440px);height:auto;overflow:visible}
 #splash.out{opacity:0;transform:scale(1.08);pointer-events:none}
-#splash button{position:absolute;right:16px;top:calc(14px + env(safe-area-inset-top));color:#fff;font:500 15px var(--text);min-height:44px;padding:8px 12px;background:none;border:0}
-#spLamp{transform-origin:436px -60px;transform:translateY(-520px)}
+#splash button{position:absolute;right:16px;top:calc(14px + env(safe-area-inset-top));color:var(--ink,#2A1D18);font:500 15px var(--text);min-height:44px;padding:8px 12px;background:none;border:0}
+#spLamp{transform-origin:454px -60px;transform:translateY(-520px)}
 #spCone,#spHalo{opacity:0}
 .sp-l{opacity:0;transform-box:fill-box;transform-origin:50% 100%}
 .sp-dust{opacity:0}
 #splash.play #spLamp{animation:spDrop .9s cubic-bezier(.2,.9,.3,1.15) forwards,spSwing 2.4s .85s ease-out forwards}
 #splash.play #spBulb{animation:spBulb .9s 1.05s steps(1,end) forwards}
 #splash.play #spHalo{animation:spOn .9s 1.05s steps(1,end) forwards,spPulse 2.4s 2s ease-in-out infinite}
-#splash.play #spCone{transform-origin:436px 432px;animation:spCone .9s 1.05s steps(1,end) forwards,spConeSw 2.4s .85s ease-out forwards}
+#splash.play #spCone{transform-origin:454px 432px;animation:spCone .9s 1.05s steps(1,end) forwards,spConeSw 2.4s .85s ease-out forwards}
 #splash.play .sp-l{animation:spRise .7s cubic-bezier(.2,.8,.2,1) forwards}
 #splash.play .sp-l:nth-child(1){animation-delay:1.55s}#splash.play .sp-l:nth-child(2){animation-delay:1.65s}#splash.play .sp-l:nth-child(3){animation-delay:1.75s}#splash.play .sp-l:nth-child(4){animation-delay:1.85s}
 #splash.play .sp-dust{animation:spDust 3s 1.6s ease-in-out infinite}
@@ -48,7 +47,7 @@
 @keyframes spDrop{from{transform:translateY(-520px)}to{transform:translateY(0)}}
 @keyframes spSwing{0%{transform:rotate(0)}15%{transform:rotate(5deg)}35%{transform:rotate(-3.5deg)}55%{transform:rotate(2deg)}75%{transform:rotate(-1deg)}100%{transform:rotate(0)}}
 @keyframes spConeSw{0%{transform:rotate(0)}15%{transform:rotate(5deg)}35%{transform:rotate(-3.5deg)}55%{transform:rotate(2deg)}75%{transform:rotate(-1deg)}100%{transform:rotate(0)}}
-@keyframes spBulb{0%{fill:#FFF3CF}12%{fill:#9E2A1E}22%{fill:#FFF3CF}30%{fill:#9E2A1E}40%,100%{fill:#FFF3CF}}
+@keyframes spBulb{0%{fill:#fff}12%{fill:#B98A2B}22%{fill:#fff}30%{fill:#B98A2B}40%,100%{fill:#fff}}
 @keyframes spOn{0%{opacity:1}12%{opacity:0}22%{opacity:.8}30%{opacity:0}40%,100%{opacity:1}}
 @keyframes spCone{0%{opacity:.9}12%{opacity:0}22%{opacity:.7}30%{opacity:0}40%,100%{opacity:1}}
 @keyframes spPulse{50%{opacity:.75}}
@@ -58,7 +57,7 @@
 @media(prefers-reduced-motion:reduce){#splash.play .sp-l,#splash.play .sp-dust{animation:none}#splash.play .sp-l{transform:none;opacity:1}
 #splash.play #spLamp{transform:none;animation:spSwing 2.4s ease-out forwards}
 #splash.play #spCone{opacity:1;animation:spCone .9s 1.05s steps(1,end) forwards,spConeSw 2.4s ease-out forwards}
-#splash.play #spHalo{opacity:1;animation:spOn .9s 1.05s steps(1,end) forwards}#splash.play #spBulb{fill:#FFF3CF}}
+#splash.play #spHalo{opacity:1;animation:spOn .9s 1.05s steps(1,end) forwards}#splash.play #spBulb{fill:#fff}}
 /* рилсы */
 .reelrow{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:0 calc(var(--gut)*-1);padding:2px var(--gut);scroll-snap-type:x proximity;scroll-padding:0 var(--gut)}
 .rtile{flex:0 0 128px;aspect-ratio:9/16;border-radius:var(--r3);overflow:hidden;position:relative;background:var(--navy);scroll-snap-align:start;text-align:left}
@@ -139,13 +138,13 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 .hello{margin-left:auto;text-align:right;line-height:1.25}.hello small{color:var(--ink);font-size:13px;display:block}.hello b{font:600 17px/1.2 var(--disp)}
 /* лампа в логотипе всё время качается и мигает, и при «Уменьшении движения» тоже: так просил владелец.
    --t — сдвиг по часам страницы, чтобы движение не начиналось заново при каждой перерисовке */
-.hlogo{position:relative;display:block;flex:none;height:52px;aspect-ratio:240/161}.hlogo.big{height:96px}
-.hlogo img{position:absolute;inset:0;width:100%;height:100%}
-.hl-lamp{position:absolute;inset:0;transform-origin:35% 0;animation:hlSwing 2.4s ease-in-out var(--t,0s) infinite;will-change:transform}
+.hlogo{position:relative;display:block;flex:none;height:52px;aspect-ratio:2580/1180}.hlogo.big{height:96px}
+.hlogo svg{display:block;width:100%;height:100%}
+.hl-lamp{transform-origin:976px -1150px;animation:hlSwing 2.4s ease-in-out var(--t,0s) infinite;will-change:transform}
 .hl-shade{animation:hlDim 7s linear var(--t,0s) infinite}.hl-glow{animation:hlBlink 7s linear var(--t,0s) infinite}
-@keyframes hlSwing{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(9deg)}}
+@keyframes hlSwing{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
 @keyframes hlBlink{0%,70%{opacity:1}71%,73%{opacity:.08}74.5%,79%{opacity:1}80%,84%{opacity:.08}85.5%,100%{opacity:1}}
-@keyframes hlDim{0%,70%{filter:none}71%,73%{filter:brightness(.68) saturate(.6)}74.5%,79%{filter:none}80%,84%{filter:brightness(.68) saturate(.6)}85.5%,100%{filter:none}}
+@keyframes hlDim{0%,70%{fill:#FFC72C}71%,73%{fill:#B98A2B}74.5%,79%{fill:#FFC72C}80%,84%{fill:#B98A2B}85.5%,100%{fill:#FFC72C}}
 
 /* поиск */
 .sbox{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:27px;height:54px;padding:0 8px 0 18px;color:var(--mute);width:100%;text-align:left}
@@ -470,20 +469,20 @@ nav.tabs button.on:not(.nlogo){background:#fff;border-radius:24px}
 <div id="splash" aria-hidden="true">
 <svg id="splsvg" viewBox="140 -40 800 820" role="img" aria-label="UiGo">
 <defs>
- <linearGradient id="spConeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF3CF" stop-opacity=".6"/><stop offset=".55" stop-color="#FFE7A3" stop-opacity=".22"/><stop offset="1" stop-color="#FFE7A3" stop-opacity="0"/></linearGradient>
- <radialGradient id="spGlow"><stop offset="0" stop-color="#FFE7A3" stop-opacity=".9"/><stop offset=".4" stop-color="#FFC73F" stop-opacity=".35"/><stop offset="1" stop-color="#FFC73F" stop-opacity="0"/></radialGradient>
- <clipPath id="spClip"><path d="M406 432 L466 432 L660 760 L212 760 Z"/></clipPath>
+ <linearGradient id="spConeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+ <radialGradient id="spGlow"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+ <clipPath id="spClip"><path d="M376 432H532L700 780H208Z"/></clipPath>
 </defs>
-<g id="spCone"><path d="M406 432 L466 432 L660 760 L212 760 Z" fill="url(#spConeG)"/>
- <g clip-path="url(#spClip)" fill="#FFF3CF"><circle class="sp-dust" cx="400" cy="560" r="3"/><circle class="sp-dust" cx="470" cy="610" r="2.2"/><circle class="sp-dust" cx="350" cy="660" r="2.6"/><circle class="sp-dust" cx="520" cy="690" r="2"/><circle class="sp-dust" cx="440" cy="520" r="1.8"/><circle class="sp-dust" cx="300" cy="720" r="2.4"/></g></g>
-<g id="spText" font-family="Manrope,system-ui,sans-serif" font-weight="800" font-size="292" fill="#fff">
- <text class="sp-l" x="188" y="720">U</text><text class="sp-l" x="398" y="720">ı</text><text class="sp-l" x="486" y="720">G</text><text class="sp-l" x="702" y="720">o</text>
+<g id="spCone"><path d="M376 432H532L700 780H208Z" fill="url(#spConeG)"/>
+ <g clip-path="url(#spClip)" fill="#FFC72C"><circle class="sp-dust" cx="418" cy="545" r="3"/><circle class="sp-dust" cx="488" cy="540" r="2.2"/><circle class="sp-dust" cx="368" cy="660" r="2.6"/><circle class="sp-dust" cx="538" cy="690" r="2"/><circle class="sp-dust" cx="458" cy="520" r="1.8"/><circle class="sp-dust" cx="318" cy="740" r="2.4"/></g></g>
+<g transform="translate(170 720) scale(.291)" fill="#2A1D18">
+ <path class="sp-l" d="M119 -219V-764L27 -778V-800H321V-778L229 -764V-219Q229 -121 284 -68.5Q339 -16 451 -16Q663 -16 663 -219V-739L570 -778V-800H783V-778L687 -739V-219Q687 -99 620 -39.5Q553 20 402 20Q255 20 187 -45.5Q119 -111 119 -219Z"/><path class="sp-l" d="M851 0V-20L921 -30V-487L851 -497V-517H1021V-30L1091 -20V0Z"/><path class="sp-l" d="M1180 -400Q1180 -524 1227 -619Q1274 -714 1358.5 -767Q1443 -820 1552 -820Q1655 -820 1726 -768L1787 -820H1808V-572H1787L1721 -737Q1649 -797 1552 -797Q1482 -797 1426.5 -761Q1371 -725 1339.5 -656Q1308 -587 1308 -492V-309Q1308 -214 1337.5 -145Q1367 -76 1419.5 -39.5Q1472 -3 1542 -3Q1628 -3 1675.5 -56Q1723 -109 1723 -198V-291L1630 -305V-327H1929V-305L1836 -291V-198Q1836 -141 1805 -91.5Q1774 -42 1708 -11Q1642 20 1542 20Q1433 20 1351 -33Q1269 -86 1224.5 -181Q1180 -276 1180 -400Z"/><path class="sp-l" d="M1996 -259Q1996 -338 2030.5 -399Q2065 -460 2124 -493.5Q2183 -527 2255 -527Q2327 -527 2386 -493.5Q2445 -460 2479.5 -399Q2514 -338 2514 -259Q2514 -180 2479.5 -118.5Q2445 -57 2386 -23.5Q2327 10 2255 10Q2183 10 2124 -23.5Q2065 -57 2030.5 -118.5Q1996 -180 1996 -259ZM2404 -209V-309Q2404 -398 2366.5 -451.5Q2329 -505 2255 -505Q2181 -505 2143.5 -451.5Q2106 -398 2106 -309V-209Q2106 -120 2143.5 -66Q2181 -12 2255 -12Q2329 -12 2366.5 -66Q2404 -120 2404 -209Z"/>
 </g>
 <g id="spLamp">
- <line x1="436" y1="-60" x2="436" y2="330" stroke="#FFC73F" stroke-width="12"/>
- <circle id="spHalo" cx="436" cy="440" r="120" fill="url(#spGlow)"/>
- <circle id="spBulb" cx="436" cy="432" r="30" fill="#9E2A1E"/>
- <path d="M352 432 A84 108 0 0 1 520 432 Z" fill="#FFC73F"/>
+ <line x1="454" y1="-900" x2="454" y2="330" stroke="#2A1D18" stroke-width="6"/>
+ <circle id="spHalo" cx="454" cy="440" r="120" fill="url(#spGlow)"/>
+ <circle id="spBulb" cx="454" cy="432" r="27" fill="#B98A2B"/>
+ <path d="M362 433a92 112 0 0 1 184 0z" fill="#FFC72C"/><path d="M438 306h32v22h-32z" fill="#2A1D18"/>
 </g>
 </svg>
 <button type="button" id="splx">Пропустить</button>
@@ -493,7 +492,7 @@ function end(){if(done)return;done=true;d.classList.add('out');setTimeout(functi
 if(window.__nosplash){d.remove();return}
 document.getElementById('splx').addEventListener('click',end);d.addEventListener('click',end);
 function go(){d.classList.add('play');setTimeout(end,matchMedia('(prefers-reduced-motion: reduce)').matches?2600:3700)}
-try{Promise.race([document.fonts.load('800 100px Manrope','UıGo'),new Promise(function(r){setTimeout(r,700)})]).then(go,go)}catch(e){go()}
+go();
 setTimeout(end,6000)})();</script>
 
 <div class="app" id="app"></div>
@@ -710,7 +709,9 @@ const syncAdd=id=>{tabs();new Set([id,pidOf(id)]).forEach(x=>document.querySelec
 function colSheet(p){sheet(`<div><h3>Выберите цвет</h3><p class="muted">${esc(p.name)}</p></div><div>${colorsOf(p).map(c=>`<div class="crow">${p.pics||p.imgColor?img(p,'ph',c):''}${dot(c)}<span>${esc(c)}</span>${addBtn(keyOf(p.id,c))}</div>`).join('')}</div><button class="btn" data-close>Готово</button>`)}
 const grid=a=>a.length?`<div class="grid">${a.map(card).join('')}</div>`:'';
 
-const hLogo=(c='')=>`<span class="hlogo ${c}" role="img" aria-label="UiGo" style="--t:-${Math.round(performance.now())}ms"><img src="icons/hl-text.png" alt=""><span class="hl-lamp"><img class="hl-shade" src="icons/hl-shade.png" alt=""><img class="hl-glow" src="icons/hl-glow.png" alt=""></span></span>`;
+// логотип: буквы Prata контурами (шрифт ждать не нужно), вместо точки над i — лампа
+const LOGO=`<svg viewBox="-20 -1150 2580 1180" aria-hidden="true"><g class="hl-lamp"><g class="hl-glow" fill="#FFC72C"><circle cx="976" cy="-560" r="250" opacity=".22"/><circle cx="976" cy="-580" r="165" opacity=".32"/></g></g><g fill="#2A1D18" stroke="#2A1D18" stroke-width="14" stroke-linejoin="round"><path d="M119 -219V-764L27 -778V-800H321V-778L229 -764V-219Q229 -121 284 -68.5Q339 -16 451 -16Q663 -16 663 -219V-739L570 -778V-800H783V-778L687 -739V-219Q687 -99 620 -39.5Q553 20 402 20Q255 20 187 -45.5Q119 -111 119 -219ZM851 0V-20L921 -30V-487L851 -497V-517H1021V-30L1091 -20V0ZM1180 -400Q1180 -524 1227 -619Q1274 -714 1358.5 -767Q1443 -820 1552 -820Q1655 -820 1726 -768L1787 -820H1808V-572H1787L1721 -737Q1649 -797 1552 -797Q1482 -797 1426.5 -761Q1371 -725 1339.5 -656Q1308 -587 1308 -492V-309Q1308 -214 1337.5 -145Q1367 -76 1419.5 -39.5Q1472 -3 1542 -3Q1628 -3 1675.5 -56Q1723 -109 1723 -198V-291L1630 -305V-327H1929V-305L1836 -291V-198Q1836 -141 1805 -91.5Q1774 -42 1708 -11Q1642 20 1542 20Q1433 20 1351 -33Q1269 -86 1224.5 -181Q1180 -276 1180 -400ZM1996 -259Q1996 -338 2030.5 -399Q2065 -460 2124 -493.5Q2183 -527 2255 -527Q2327 -527 2386 -493.5Q2445 -460 2479.5 -399Q2514 -338 2514 -259Q2514 -180 2479.5 -118.5Q2445 -57 2386 -23.5Q2327 10 2255 10Q2183 10 2124 -23.5Q2065 -57 2030.5 -118.5Q1996 -180 1996 -259ZM2404 -209V-309Q2404 -398 2366.5 -451.5Q2329 -505 2255 -505Q2181 -505 2143.5 -451.5Q2106 -398 2106 -309V-209Q2106 -120 2143.5 -66Q2181 -12 2255 -12Q2329 -12 2366.5 -66Q2404 -120 2404 -209Z"/></g><g class="hl-lamp"><path d="M976-1400v620" stroke="#2A1D18" stroke-width="32"/><circle class="hl-glow" cx="976" cy="-622" r="54" fill="#fff"/><path class="hl-shade" d="M816-622a160 190 0 0 1 320 0z" fill="#FFC72C"/><path d="M946-836h60v42h-60z" fill="#2A1D18"/></g></svg>`;
+const hLogo=(c='')=>`<span class="hlogo ${c}" role="img" aria-label="UiGo" style="--t:-${Math.round(performance.now())}ms">${LOGO}</span>`;
 const hi=()=>{const h=new Date().getHours();return h<5?'Доброй ночи':h<12?'Доброе утро':h<18?'Добрый день':'Добрый вечер'};
 const skel=()=>`<div class="grid skel" aria-label="Загружаем товары">${'<div class="card"><i></i><u></u><u></u></div>'.repeat(4)}</div>`;
 // Акции: товары со скидкой, промокод на первый заказ и цена от N штук. Всё берётся из товаров и настроек,
