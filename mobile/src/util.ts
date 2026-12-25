@@ -20,6 +20,17 @@ export const uid = () => Date.now().toString(36) + Math.random().toString(36).sl
 export const daysAgo = (d: number) => Date.now() - d * 864e5;
 export function authMsg(e: any) {
   const c: string = (e && e.code) || '';
+  const SMS: [string, string][] = [
+    ['sms/bad_code', 'Неверный код из SMS'], ['sms/code_expired', 'Код устарел, отправьте новый'],
+    ['sms/too_many_tries', 'Слишком много неверных попыток. Запросите новый код'], ['sms/wait', 'Новый код можно запросить через минуту'],
+    ['sms/too_many', 'Слишком много кодов на этот номер. Попробуйте завтра'], ['sms/daily_limit', 'Сегодня коды закончились. Напишите нам в WhatsApp'],
+    ['sms/exists', 'Этот номер уже зарегистрирован. Войдите или восстановите пароль'], ['sms/bad_phone', 'Введите номер полностью'],
+    ['sms/weak_password', 'Пароль — минимум 6 символов'], ['sms/no_account', 'С этим номером никто не регистрировался'],
+    ['sms/nikita_4', 'SMS не отправлено: пополните счёт SMSPRO'], ['sms/nikita_5', 'SMS не отправлено: имя отправителя ещё не согласовано'],
+    ['sms/nikita', 'SMS не отправлено, попробуйте позже'], ['sms/network', 'Нет связи с сервисом SMS. Проверьте интернет'],
+    ['sms/', 'Сервис SMS не ответил, попробуйте позже'],
+  ];
+  for (const [k, m] of SMS) if (c.includes(k)) return m;
   if (c.includes('requires-recent-login')) return 'Выйдите и войдите снова, затем повторите';
   if (c.includes('token-expired')) return 'Войдите снова';
   if (c.includes('invalid-email')) return 'Проверьте номер телефона';

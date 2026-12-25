@@ -401,6 +401,48 @@ function useShopState() {
       toast('Аккаунт создан');
     } catch (e) { hold.current = false; toast(authMsg(e)); }
   }
+  // ---- код из SMS: регистрация и новый пароль через наш сервис (sms-worker на сайте: Cloudflare + SMSPRO Nikita).
+  // Адрес сервиса владелец вписывает в Настройки (settings.smsApi); пусто — регистрация без SMS
+  const smsApi = String(settings.smsApi || '').trim().replace(/\/+$/, '');
+  const smsOn = !!smsApi;
+  async function smsCall(path: string, body: any) {
+    let r: Response, j: any = {};
+    try { r = await fetch(smsApi + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); j = await r.json(); }
+    catch { throw { code: 'sms/network' }; }
+    if (!j.ok) throw { code: 'sms/' + (j.error || r.status) };
+    return j;
+  }
+  const smsSend = (ph: string, purpose: 'reg' | 'reset') => smsCall('/send', { phone: ph, purpose });
+  const smsCheck = (ph: string, code: string) => smsCall('/check', { phone: ph, code });
+  // Проверка формы регистрации. Вернёт номер (996...), если можно отправлять SMS
+  function regCheck(nmIn: string, phIn: string, pwIn: string, pw2: string): string | null {
+    const ph = normPh(phIn), pw = pwIn.trim();
+    if (!nmIn.trim()) { toast('Введите имя'); return null; }
+    if (!/^996\d{9}$/.test(ph)) { toast('Введите номер полностью'); return null; }
+    if (pw.length < 6) { toast('Пароль — минимум 6 символов'); return null; }
+    if (pw !== pw2.trim()) { toast('Пароли не совпадают'); return null; }
+    return ph;
+  }
+  // Код верный: сервис создаёт аккаунт, дальше обычный вход по паролю
+  async function registerSms(nmIn: string, ph: string, pwIn: string, code: string) {
+    const nm = nmIn.trim(), pw = pwIn.trim();
+    await smsCall('/register', { phone: ph, code, password: pw });
+    hold.current = true;
+    try {
+      pendReg.current = { ph, nm };
+      const { user } = await signInWithEmailAndPassword(auth, mailOf(ph), pw);
+      await setDoc(doc(db, 'users', user.uid), { name: nm, phone: ph, favs: localRef.current.favs.guest || [], addrs: [], recent: [] }, { merge: true }).catch(e => console.warn('profile', e));
+      release();
+      toast('Аккаунт создан');
+    } catch (e) { hold.current = false; throw e; }
+  }
+  // Код верный: сервис меняет пароль (и старым аккаунтам тоже), потом входим
+  async function resetSms(ph: string, code: string, pw: string) {
+    await smsCall('/reset', { phone: ph, code, password: pw.trim() });
+    toast('Пароль изменён');
+    await login(ph, pw.trim());
+  }
+
   async function logout() { await cancelRemind(); await setBadge(0); await signOut(auth); toast('Вы вышли'); }
 
   function cErr(e: any) { console.warn(e); toast(/permission/i.test(e && e.message) ? 'Нет прав на это действие' : 'Ошибка сети, попробуйте ещё раз'); }
@@ -679,7 +721,7 @@ function useShopState() {
     P, money, retail, unitFor, isNew, sold, promos, filtered, calc,
     lines, inCart, needColor, pickColor, toggleFav, setCart, removeFromCart, repeatOrder, toCart, addRecent, delRecent, clearRecent, addAddr, delAddr,
     reviews, revsOf, rstat, myRev, boughtIn, saveReview, deleteReview,
-    login, register, safe, logout,
+    login, register, safe, logout, smsOn, smsSend, smsCheck, regCheck, registerSms, resetSms,
     placeOrder, setStatus, saveProduct, deleteProduct, saveSettings, loadPics, photosOf, photoFor,
   };
 }
