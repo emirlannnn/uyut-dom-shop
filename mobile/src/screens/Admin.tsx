@@ -307,6 +307,8 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
     if (cutting) { s.toast('Подождите, фото ещё обрабатывается'); return; }
     if (!d.name.trim() || !(+d.price > 0) || d.stock === '') { s.toast('Заполните название, цену и остаток'); return; }
     const data: any = { name: d.name.trim(), cat: d.cat, price: +d.price, whole: +d.whole || 0, stock: Math.max(0, +d.stock || 0), disc: Math.min(90, Math.max(0, +d.disc || 0)), desc: d.desc.trim(), colors: withOwn() };
+    // остаток не меняли в форме — не записываем: пока она была открыта, товар могли купить
+    if (base && d.stock === String(base.stock)) delete data.stock;
     const [m0, ...pics] = photos.map(x => ({ img: x.img, c: data.colors.includes(x.c) ? x.c : '' }));
     data.img = m0 ? m0.img : ''; data.imgColor = m0 ? m0.c : '';
     if (more === 'ok' && JSON.stringify(pics).length > MAX_PICB) { s.toast('Фото занимают слишком много места. Удалите одно или два'); return; }

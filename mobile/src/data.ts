@@ -49,7 +49,7 @@ export type Reel = {
 };
 export type Supplier = { id: string; name: string; person: string; phone: string; addr: string; note: string; pids: string[]; created: number };
 
-// Сайт, откуда берутся демо-видео и обложки рилсов с относительными путями (reels/demo-*.mp4)
+// Сайт магазина: относительные ссылки на видео и обложки рилсов считаем от него
 export const SITE = 'https://emirlannnn.github.io/uyut-dom-shop/';
 export const abs = (u?: string) => (!u ? '' : /^(https?:|data:|file:)/.test(u) ? u : SITE + u.replace(/^\.?\//, ''));
 export const initials = (n: string) => String(n || '?').replace(/[«»"]/g, '').replace(/^(ОсОО|ООО|ОАО|ЗАО|ИП)\s+/i, '').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
