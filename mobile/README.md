@@ -65,6 +65,8 @@ npx eas-cli build --profile preview --platform android
 
 ## Проверка на тестовой базе
 
+`npm test` проверяет типы и что расчёты `src/shop-core.js` совпадают с сайтом. Меняете цены или скидки: правьте оба файла.
+
 Чтобы не трогать настоящие данные, можно запустить эмуляторы Firebase (`firebase emulators:start --only auth,firestore`)
 и приложение так: `EXPO_PUBLIC_FIREBASE_EMULATOR=127.0.0.1 npx expo start`.
 

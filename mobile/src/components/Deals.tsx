@@ -7,7 +7,7 @@ import { SvgXml } from 'react-native-svg';
 import { ACC, INK, PHBG, RED } from '../theme';
 import { type Product } from '../data';
 import { useShop } from '../store';
-import { firstOnly } from '../util';
+import { firstOnly } from '../shop-core';
 import { Glyph, Icon, imgSource, Photo, T } from './ui';
 
 type Deal =

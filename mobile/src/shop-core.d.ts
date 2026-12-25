@@ -1,0 +1,17 @@
+import type { OrderItem, Product } from './data';
+export type Promo = { code: string; pct: number; d: string };
+export type Line = { p: Product; col: string; q: number };
+type Ship = { id: string; n: string; d: string; p: number };
+type Nums = Record<string, number>;
+export const MAX_QTY: number, MAX_LINES: number;
+export function retail(p: Product): number;
+export function unitFor(p: Product, q: number, th: number): number;
+export function promos(text: string): Promo[];
+export function once(pr?: Promo | null): boolean;
+export function firstOnly(pr?: Promo | null): boolean;
+export function calc(lines: Line[], th: number, sh: Ship, pr?: Promo): { items: OrderItem[]; goods: number; ship: number; sh: Ship; pr?: Promo; disc: number; total: number };
+export function orderMaps(items: OrderItem[], P: (id: string) => Product | undefined, th: number): { pids: string[]; q: Nums; u: Nums; wq: Nums; wu: Nums };
+export function priceBook(products: Product[], settings: { th: number; promos: string }): Record<string, unknown>;
+export function orderQty(items: OrderItem[]): Nums;
+export function orderNum(id: string): string;
+export function sortJ(o: unknown): string;

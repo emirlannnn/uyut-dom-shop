@@ -53,9 +53,3 @@ export const cleanOrd = (o: any) => {
       colors: (Array.isArray(i.colors) ? i.colors : []).filter((c: any) => c && typeof c.n === 'string' && okQty(c.q)).slice(0, 20).map((c: any) => ({ n: c.n.slice(0, 40), q: c.q })) })),
   };
 };
-// Столько правила базы могут проверить за один заказ
-export const MAX_LINES = 15, MAX_QTY = 1000;
-export const once = (pr?: { d: string } | null) => !!pr && !/многораз/i.test(pr.d);
-export const firstOnly = (pr?: { d: string } | null) => once(pr) && /перв\S*\s+заказ/i.test(pr!.d);
-export const sortJ = (o: any) => JSON.stringify(o, (_, v) => (v && typeof v === 'object' && !Array.isArray(v)
-  ? Object.keys(v).sort().reduce((a: any, x) => { a[x] = v[x]; return a; }, {}) : v));
