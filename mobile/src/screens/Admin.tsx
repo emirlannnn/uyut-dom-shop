@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { SOFT, F, OK, RED, WARN, useTheme } from '../theme';
+import { F, INK, OK, RED, WARN, useTheme } from '../theme';
 import { CATS, COLORS, MAX_COL, STAT, colorsOf, initials, plural, MAX_PICB, MAX_PICS, type Order, type Pic, type Product, type Settings, type Status, type Supplier, WA_DEF } from '../data';
 import { useShop } from '../store';
 import { daysAgo, fmtPh, normPh, okQty } from '../util';
@@ -31,7 +31,7 @@ export function Admin({ navigation, route }: any) {
     <Seg scroll items={[['sum', 'Сводка'], ['prod', 'Товары'], ['ord', 'Заказы' + (s.nNew ? ' •' : '')], ['sup', 'Поставщики'], ['set', 'Настройки']]} value={tab} onChange={setTab} /></>;
   const row = (p: Product) => (
     <View key={p.id} style={{ flexDirection: 'row', gap: 13, paddingVertical: 14, borderBottomWidth: 1, borderColor: t.line }}>
-      <View style={{ width: 68 }}><ProductImage p={p} radius={14} /></View>
+      <View style={{ width: 68 }}><ProductImage p={p} radius={4} /></View>
       <View style={{ flex: 1 }}>
         <T b style={{ lineHeight: 20 }}>{p.name}</T>
         <SupLine pid={p.id} />
@@ -164,7 +164,7 @@ function OrderWarn({ o }: { o: Order }) {
   if (o.promo) { const pr = s.promos.find(x => x.code === o.promo); if (!pr) w.push('промокода ' + o.promo + ' нет в настройках'); else if ((o.disc || 0) > Math.round(o.goods * pr.pct / 100) + 1) w.push('скидка больше, чем даёт промокод'); }
   if (o.total !== o.goods - (o.disc || 0) + (o.ship || 0)) w.push('итог не равен товары − скидка + доставка');
   if (!w.length) return null;
-  return <View style={{ backgroundColor: t.warnBg, borderRadius: 14, padding: 12, marginVertical: 8 }}><T size={13} color={t.warnInk}><T b size={13} color={t.warnInk}>Проверьте заказ:</T> {w.join('; ')}. Возможно, цены изменили после заказа или заказ подделан.</T></View>;
+  return <View style={{ backgroundColor: t.warnBg, borderRadius: 4, padding: 12, marginVertical: 8 }}><T size={13} color={t.warnInk}><T b size={13} color={t.warnInk}>Проверьте заказ:</T> {w.join('; ')}. Возможно, цены изменили после заказа или заказ подделан.</T></View>;
 }
 
 function SettingsForm() {
@@ -369,13 +369,13 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {photos.map((x, i) => (
           <Pressable key={x.k} onPress={() => setSel(i)} accessibilityRole="button" accessibilityLabel={`Фото ${i + 1}${cols.includes(x.c) ? ', ' + x.c : ''}`} accessibilityState={{ selected: i === sel }} style={{ width: 72, alignItems: 'center', gap: 4 }}>
-            <View style={{ width: 72, height: 72, borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderColor: i === sel ? t.ink : 'transparent' }}><Photo uri={x.img} /></View>
+            <View style={{ width: 72, height: 72, borderRadius: 4, overflow: 'hidden', borderWidth: 2, borderColor: i === sel ? t.ink : 'transparent' }}><Photo uri={x.img} /></View>
             <T m size={12} numberOfLines={1}>{i ? (cols.includes(x.c) ? x.c : ' ') : 'Главное'}</T>
           </Pressable>
         ))}
         {photos.length < MAX_PICS && more === 'ok' && !cutting && (
           <Pressable onPress={pick} accessibilityRole="button" accessibilityLabel="Добавить фото" style={{ width: 72, alignItems: 'center', gap: 4 }}>
-            <View style={{ width: 72, height: 72, borderRadius: 12, borderWidth: 2, borderStyle: 'dashed', borderColor: t.edge, alignItems: 'center', justifyContent: 'center' }}><Icon n="plus" size={24} /></View>
+            <View style={{ width: 72, height: 72, borderRadius: 4, borderWidth: 2, borderStyle: 'dashed', borderColor: t.edge, alignItems: 'center', justifyContent: 'center' }}><Icon n="plus" size={24} /></View>
             <T m size={12}>Добавить</T>
           </Pressable>
         )}
@@ -385,7 +385,7 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
       {!cur && !!cutting && <T mute size={13}>{cutting}</T>}
       {cur && <>
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-          <View style={{ width: 120, height: 120, borderRadius: 14, overflow: 'hidden', opacity: cutting ? 0.4 : 1 }}><Photo uri={cur.img} /></View>
+          <View style={{ width: 120, height: 120, borderRadius: 4, overflow: 'hidden', opacity: cutting ? 0.4 : 1 }}><Photo uri={cur.img} /></View>
           <View style={{ flex: 1, gap: 8 }}>
             {cutting ? <T mute size={13}>{cutting}</T>
               : ph ? <>
@@ -460,7 +460,7 @@ function Suppliers({ onEditProduct }: { onEditProduct: (p: Product) => void }) {
   );
 }
 function Av({ name }: { name: string }) {
-  return <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: SOFT, alignItems: 'center', justifyContent: 'center' }}><T h size={17}>{initials(name)}</T></View>;
+  return <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: INK, alignItems: 'center', justifyContent: 'center' }}><T h size={17} color="#fff">{initials(name)}</T></View>;
 }
 function SupInfo({ x, onEdit, onEditProduct, onClose }: { x: Supplier; onEdit: () => void; onEditProduct: (p: Product) => void; onClose: () => void }) {
   const s = useShop();
@@ -483,7 +483,7 @@ function SupInfo({ x, onEdit, onEditProduct, onClose }: { x: Supplier; onEdit: (
       <T h size={20}>Товары от поставщика ({ps.length})</T>
       {ps.length ? ps.map(p => (
         <View key={p.id} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderColor: t.line }}>
-          <View style={{ width: 52 }}><ProductImage p={p} radius={12} /></View>
+          <View style={{ width: 52 }}><ProductImage p={p} radius={4} /></View>
           <View style={{ flex: 1 }}><T b size={14}>{p.name}</T><T m size={14} color={p.stock === 0 ? RED : p.stock < 10 ? WARN : t.ink}>Остаток: {p.stock} шт</T></View>
           <Pressable onPress={() => onEditProduct(p)} style={{ alignSelf: 'flex-start', borderWidth: 1, borderColor: t.rim, backgroundColor: t.card, borderRadius: 22, paddingHorizontal: 15, minHeight: 44, justifyContent: 'center' }}><T m size={14}>Изменить</T></Pressable>
         </View>
@@ -515,7 +515,7 @@ function SupForm({ x, onClose }: { x: Supplier | 'new' | null; onClose: () => vo
       <Field label="Адрес" value={d.addr} onChangeText={v => setD({ ...d, addr: v })} placeholder="Город, рынок, склад" />
       <Field label="Заметки" multiline value={d.note} onChangeText={v => setD({ ...d, note: v })} placeholder="Условия, сроки, оплата" />
       <T h size={20}>Какие товары берём у него</T>
-      <ScrollView nestedScrollEnabled style={{ maxHeight: 260, borderWidth: 1, borderColor: t.line, borderRadius: 12 }} contentContainerStyle={{ paddingHorizontal: 12 }}>
+      <ScrollView nestedScrollEnabled style={{ maxHeight: 260, borderWidth: 1, borderColor: t.line, borderRadius: 4 }} contentContainerStyle={{ paddingHorizontal: 12 }}>
         {prods.length ? prods.map(p => {
           const o = s.supOf(p.id), on = pids.includes(p.id);
           return (

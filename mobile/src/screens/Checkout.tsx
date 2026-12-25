@@ -24,7 +24,7 @@ export function Cart({ navigation }: any) {
     const id = p.id;
     if (q <= 0) return (
       <View key={k} style={{ flexDirection: 'row', gap: 14, paddingVertical: 16, borderBottomWidth: 1, borderColor: t.line }}>
-        <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 92 }}><ProductImage p={p} color={pick ? '' : col} radius={16} /></Pressable>
+        <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 92 }}><ProductImage p={p} color={pick ? '' : col} radius={4} /></Pressable>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
             <T m size={16} onPress={() => navigation.navigate('Product', { id })} style={{ flex: 1, lineHeight: 21 }}>{p.name}</T>
@@ -44,7 +44,7 @@ export function Cart({ navigation }: any) {
     tot += u * q;
     return (
       <View key={k} style={{ flexDirection: 'row', gap: 14, paddingVertical: 16, borderBottomWidth: 1, borderColor: t.line }}>
-        <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 92 }}><ProductImage p={p} color={pick ? '' : col} radius={16} /></Pressable>
+        <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 92 }}><ProductImage p={p} color={pick ? '' : col} radius={4} /></Pressable>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
             <T m size={16} onPress={() => navigation.navigate('Product', { id })} style={{ flex: 1, lineHeight: 21 }}>{p.name}</T>
@@ -52,7 +52,7 @@ export function Cart({ navigation }: any) {
           </View>
           {!!col && <ColorName n={col} />}
           <T mute size={14}>{s.money(u)} за шт{opt ? <T b size={14} color={OK}>, опт</T> : null}</T>
-          {!opt && !!p.whole && left > 0 && left <= 5 && <View style={{ alignSelf: 'flex-start', backgroundColor: t.tile, borderRadius: 12, paddingHorizontal: 11, paddingVertical: 3, marginTop: 7 }}><T m size={13} color={INK}>Ещё {left} шт, цена {s.money(Math.min(p.whole, s.retail(p)))}</T></View>}
+          {!opt && !!p.whole && left > 0 && left <= 5 && <View style={{ alignSelf: 'flex-start', backgroundColor: t.tile, borderRadius: 4, paddingHorizontal: 11, paddingVertical: 3, marginTop: 7 }}><T m size={13} color={INK}>Ещё {left} шт, цена {s.money(Math.min(p.whole, s.retail(p)))}</T></View>}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, flexWrap: 'wrap', gap: 8 }}>
             <T xb size={19}>{s.money(u * q)}</T>
             <Qty small value={q} onChange={n => (n <= 0 ? s.removeFromCart(k) : s.setCart(k, n))} />
@@ -108,7 +108,7 @@ export function CheckoutScreen({ navigation }: any) {
         <OptCard>
           {k.items.map(i => (
             <View key={i.pid} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderColor: t.line }}>
-              <View style={{ width: 56 }}><ProductImage p={s.P(i.pid)!} color={i.colors?.[0]?.n} radius={12} /></View>
+              <View style={{ width: 56 }}><ProductImage p={s.P(i.pid)!} color={i.colors?.[0]?.n} radius={4} /></View>
               <View style={{ flex: 1 }}><T>{i.name}</T><T mute size={14}>{i.qty} шт × {s.money(i.unit)}{i.opt ? ', опт' : ''}</T>{!!colTx(i) && <T mute size={14}>{colTx(i)}</T>}</View>
               <T b>{s.money(i.qty * i.unit)}</T>
             </View>

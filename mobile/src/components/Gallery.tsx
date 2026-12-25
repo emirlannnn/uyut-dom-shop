@@ -19,7 +19,7 @@ export function Gallery({ p, color }: { p: Product; color: string }) {
   const byColor = color ? Math.max(0, a.findIndex(x => x.c === color)) : 0;
   useEffect(() => { if (w) go(byColor); }, [color, n, w]);
   useEffect(() => { small.current?.scrollTo({ x: Math.max(0, i * 72 - w / 2 + 52), animated: true }); }, [i, w]);
-  if (n < 2) return <ProductImage p={p} radius={0} style={{ width: '100%', maxHeight: 440 }} />;
+  if (n < 2) return <ProductImage p={p} style={{ width: '100%', maxHeight: 440 }} />;
   const h = Math.min(w, 440);
   return (
     <View onLayout={e => setW(e.nativeEvent.layout.width)}>
@@ -29,12 +29,12 @@ export function Gallery({ p, color }: { p: Product; color: string }) {
           <View key={k} style={{ width: w, height: h }} accessible accessibilityRole="image" accessibilityLabel={`${p.name}, фото ${k + 1}${x.c ? ', ' + x.c : ''}`}><Photo uri={x.img} /></View>
         ))}
       </ScrollView>
-      {!!a[i].c && <View pointerEvents="none" style={{ position: 'absolute', right: 20, top: h - 42, backgroundColor: t.bg, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 }}><T m size={13}>{a[i].c}</T></View>}
+      {!!a[i].c && <View pointerEvents="none" style={{ position: 'absolute', right: 20, top: h - 42, backgroundColor: t.bg, borderRadius: 4, paddingHorizontal: 10, paddingVertical: 4 }}><T m size={13}>{a[i].c}</T></View>}
       <ScrollView ref={small} horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
         {a.map((x, k) => (
           <Pressable key={k} onPress={() => go(k)} accessibilityRole="button" accessibilityLabel={`Фото ${k + 1}${x.c ? ', ' + x.c : ''}`} accessibilityState={{ selected: k === i }}
-            style={{ width: 64, height: 64, borderRadius: 14, padding: 2, borderWidth: 2, borderColor: k === i ? t.ink : 'transparent' }}>
-            <View style={{ flex: 1, borderRadius: 10, overflow: 'hidden' }}><Photo uri={x.img} /></View>
+            style={{ width: 64, height: 64, borderRadius: 4, padding: 2, borderWidth: 2, borderColor: k === i ? t.ink : 'transparent' }}>
+            <View style={{ flex: 1, borderRadius: 4, overflow: 'hidden' }}><Photo uri={x.img} /></View>
           </Pressable>
         ))}
       </ScrollView>

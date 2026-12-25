@@ -73,7 +73,7 @@ export function Photo({ uri, style, cover }: { uri: string; style?: StyleProp<Vi
   );
 }
 // color — показать фото этого цвета, если оно есть
-export function ProductImage({ p, color, style, radius = 20 }: { p: Product; color?: string; style?: StyleProp<ViewStyle>; radius?: number }) {
+export function ProductImage({ p, color, style, radius = 0 }: { p: Product; color?: string; style?: StyleProp<ViewStyle>; radius?: number }) {
   const t = useTheme(), s = useShop();
   usePics(p, !!color && p.imgColor !== color);
   const src = imgSource({ ...p, img: s.photoFor(p, color) });
@@ -85,12 +85,23 @@ export function ProductImage({ p, color, style, radius = 20 }: { p: Product; col
   );
 }
 
-// ---- текст: h — заголовок (Prata), b и xb — полужирный, xb для цен и чисел
+// ---- текст: h — заголовок, b — полужирный, xb — жирный для цен и чисел
 export function T({ style, h, b, xb, m, mute, size, color, ...r }: React.ComponentProps<typeof Text> & { h?: boolean; b?: boolean; xb?: boolean; m?: boolean; mute?: boolean; size?: number; color?: string }) {
   const t = useTheme();
   const fs = size || 15;
-  const s: TextStyle = { color: color || (mute ? t.mute : t.ink), fontFamily: h ? F.head : b || xb ? F.b : m ? F.m : F.r, fontSize: fs, ...(h ? { lineHeight: Math.round(fs * 1.27) } : null) };
+  const s: TextStyle = { color: color || (mute ? t.mute : t.ink), fontFamily: h || xb ? F.head : b ? F.b : m ? F.m : F.r, fontSize: fs, ...(h ? { lineHeight: Math.round(fs * 1.25), letterSpacing: -fs * 0.015 } : null) };
   return <Text {...r} style={[s, style]} />;
+}
+
+// крупная цена: число большое, валюта маленькая сверху
+export function Price({ v, size, color }: { v: number; size: number; color?: string }) {
+  const s = useShop(), sm = Math.round(size * 0.5);
+  return (
+    <View accessible accessibilityLabel={s.money(v)} style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+      <T xb size={size} color={color} style={{ lineHeight: Math.round(size * 1.2), letterSpacing: -size * 0.02 }}>{Math.round(v).toLocaleString('ru-RU')}</T>
+      <T b size={sm} color={color} style={{ marginLeft: 4, marginTop: Math.round(size * 0.1), lineHeight: Math.round(sm * 1.25) }}>{s.settings.cur}</T>
+    </View>
+  );
 }
 
 // ---- кнопки
@@ -108,7 +119,7 @@ export function Btn({ title, onPress, icon, kind = 'main', disabled, style, load
         opacity: disabled ? 0.4 : 1, transform: [{ scale: pressed ? 0.98 : 1 }],
         ...(kind !== 'main' ? { borderWidth: 1, borderColor: kind === 'red' ? RED : t.rim } : {}),
       }, style]}>
-      {loading ? <ActivityIndicator color={fg} /> : <>{left}{icon && <Icon n={icon} color={icon === 'wa' && kind !== 'main' ? WA_GREEN : fg} />}<Text style={{ fontFamily: F.m, fontSize: kind === 'ghost' ? 16 : 17, color: fg, textAlign: 'center', flexShrink: 1 }}>{title}</Text></>}
+      {loading ? <ActivityIndicator color={fg} /> : <>{left}{icon && <Icon n={icon} color={icon === 'wa' && kind !== 'main' ? WA_GREEN : fg} />}<Text style={{ fontFamily: F.head, fontSize: 16, color: fg, textAlign: 'center', flexShrink: 1 }}>{title}</Text></>}
     </Pressable>
   );
 }
@@ -126,8 +137,8 @@ export function Badge({ n }: { n: number }) {
 export function Chip({ title, on, onPress }: { title: string; on?: boolean; onPress?: () => void }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!on }} style={{ backgroundColor: on ? t.chipOn : t.card, borderRadius: 22, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: on ? t.chipOn : t.line }}>
-      <T size={15} color={on ? t.chipOnInk : t.ink}>{title}</T>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!on }} style={{ backgroundColor: on ? t.chipOn : t.tile, borderRadius: 22, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: on ? t.chipOn : t.tile }}>
+      <T m size={15} color={on ? t.chipOnInk : t.ink}>{title}</T>
     </Pressable>
   );
 }
@@ -184,14 +195,14 @@ export function Lbl({ children, style }: { children: React.ReactNode; style?: St
 export function Hr() { const t = useTheme(); return <View style={{ height: 1, backgroundColor: t.line, marginVertical: 16 }} />; }
 export function Pill({ children, bg, color }: { children: React.ReactNode; bg?: string; color?: string }) {
   const t = useTheme();
-  return <View style={{ borderRadius: 14, backgroundColor: bg || t.tile, paddingHorizontal: 11, paddingVertical: 4 }}><T m size={13} color={color}>{children}</T></View>;
+  return <View style={{ backgroundColor: bg || t.tile, paddingHorizontal: 11, paddingVertical: 4 }}><T m size={13} color={color}>{children}</T></View>;
 }
 
 export function Empty({ icon, title, text, children }: { icon?: string; title: string; text?: string; children?: React.ReactNode }) {
   const t = useTheme();
   return (
     <View style={{ alignItems: 'center', paddingVertical: 40, paddingHorizontal: 16, gap: 10 }}>
-      {icon && <View style={{ width: 104, height: 104, borderRadius: 52, backgroundColor: t.tile, alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}><Icon n={icon} size={42} sw={1.4} /></View>}
+      {icon && <Icon n={icon} size={64} sw={1.2} />}
       <T h size={24} style={{ textAlign: 'center' }}>{title}</T>
       {text && <T mute style={{ textAlign: 'center' }}>{text}</T>}
       {children}
@@ -206,7 +217,7 @@ export function Field({ label, style, ...p }: TextInputProps & { label?: string;
     <View style={[{ gap: 6 }, style]}>
       {label && <T m size={14}>{label}</T>}
       <TextInput placeholderTextColor={t.mute} {...p}
-        style={{ minHeight: p.multiline ? 110 : 54, borderRadius: 16, backgroundColor: t.card, borderWidth: 1, borderColor: t.edge, paddingHorizontal: 16, paddingVertical: p.multiline ? 14 : 0, fontSize: 16, color: t.ink, fontFamily: F.r, textAlignVertical: p.multiline ? 'top' : 'center' }} />
+        style={{ minHeight: p.multiline ? 110 : 54, borderRadius: 4, backgroundColor: t.card, borderWidth: 1, borderColor: t.edge, paddingHorizontal: 16, paddingVertical: p.multiline ? 14 : 0, fontSize: 16, color: t.ink, fontFamily: F.r, textAlignVertical: p.multiline ? 'top' : 'center' }} />
     </View>
   );
 }
@@ -219,9 +230,9 @@ export function PwField({ label = 'Пароль', ...p }: TextInputProps & { lab
       <T m size={14}>{label}</T>
       <View style={{ justifyContent: 'center' }}>
         <TextInput placeholderTextColor={t.mute} autoCapitalize="none" autoCorrect={false} {...p} secureTextEntry={!show}
-          style={{ minHeight: 54, borderRadius: 16, backgroundColor: t.card, borderWidth: 1, borderColor: t.edge, paddingLeft: 16, paddingRight: 128, fontSize: 16, color: t.ink, fontFamily: show ? F.mono : F.r, letterSpacing: show ? 1 : 0 }} />
+          style={{ minHeight: 54, borderRadius: 4, backgroundColor: t.card, borderWidth: 1, borderColor: t.edge, paddingLeft: 16, paddingRight: 128, fontSize: 16, color: t.ink, fontFamily: show ? F.mono : F.r, letterSpacing: show ? 1 : 0 }} />
         <Pressable onPress={() => setShow(v => !v)} accessibilityRole="button" accessibilityLabel={show ? 'Скрыть пароль' : 'Показать пароль'}
-          style={{ position: 'absolute', right: 5, height: 44, paddingHorizontal: 13, borderRadius: 11, backgroundColor: t.tile, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          style={{ position: 'absolute', right: 5, height: 44, paddingHorizontal: 13, borderRadius: 4, backgroundColor: t.tile, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Icon n="eye" size={18} /><T m size={14}>{show ? 'Скрыть' : 'Показать'}</T>
         </Pressable>
       </View>
@@ -273,7 +284,7 @@ export function Radio({ on }: { on: boolean }) {
   const t = useTheme();
   return <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: on ? 7.5 : 2, borderColor: on ? t.ink : t.edge }} />;
 }
-export const card = (t: ReturnType<typeof useTheme>): ViewStyle => ({ backgroundColor: t.card, borderRadius: 20, borderWidth: 1, borderColor: t.line });
+export const card = (t: ReturnType<typeof useTheme>): ViewStyle => ({ backgroundColor: t.card, borderRadius: 4, borderWidth: 1, borderColor: t.line });
 
 // Строки в одной карточке: способ доставки, оплата, адрес
 export function OptCard({ children }: { children: React.ReactNode }) {
@@ -300,7 +311,7 @@ export function Qty({ value, onChange, small }: { value: number; onChange: (n: n
   useEffect(() => setTxt(String(value)), [value]);
   const s = small ? 42 : 44;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.tile, borderRadius: 22 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: t.edge, borderRadius: 23 }}>
       <Pressable accessibilityLabel="Меньше" onPress={() => onChange(value - 1)} style={{ width: s, height: s, borderRadius: s / 2, alignItems: 'center', justifyContent: 'center' }}><T m size={23}>−</T></Pressable>
       <TextInput value={txt} onChangeText={x => setTxt(x.replace(/\D/g, ''))} onEndEditing={() => onChange(Math.max(0, +txt || 0))} keyboardType="number-pad" accessibilityLabel="Количество"
         style={{ width: small ? 36 : 44, textAlign: 'center', fontFamily: F.b, fontSize: 17, color: t.ink, padding: 0 }} />
@@ -316,8 +327,8 @@ export function Sheet({ visible, onClose, title, children, lock }: { visible: bo
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={() => { if (!lock) onClose(); }} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(42,29,24,.55)' }]} onPress={() => !lock && onClose()} />
-        <View style={{ backgroundColor: t.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26, maxHeight: '90%' }}>
+        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,.5)' }]} onPress={() => !lock && onClose()} />
+        <View style={{ backgroundColor: t.bg, borderTopLeftRadius: 8, borderTopRightRadius: 8, maxHeight: '90%' }}>
           <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: t.line, alignSelf: 'center', marginTop: 12 }} />
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingTop: 14, paddingBottom: 24 + ins.bottom, gap: 14 }}>
             {title && <T h size={24}>{title}</T>}
@@ -345,7 +356,7 @@ export function Toast() {
   }, [toastMsg]);
   return (
     <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 20, right: 20, top: 12 + ins.top, alignItems: 'center', opacity: op }}>
-      {!!msg && <View pointerEvents={msg.undo ? 'auto' : 'none'} accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: t.ink, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 13 }}>
+      {!!msg && <View pointerEvents={msg.undo ? 'auto' : 'none'} accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: t.ink, borderRadius: 4, paddingHorizontal: 18, paddingVertical: 13 }}>
         <T m size={15} color="#fff" style={{ flexShrink: 1 }}>{msg.t}</T>
         {msg.undo && <Pressable hitSlop={12} accessibilityRole="button" onPress={() => { msg.undo!(); hide(); }}><T b color={ACC}>Вернуть</T></Pressable>}
       </View>}

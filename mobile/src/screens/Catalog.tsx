@@ -3,7 +3,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ReviewsBlock, Stars } from './Reviews';
 import { plural } from '../data';
 import { Image, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
-import { BlurView } from 'expo-blur';
 import { HomeLogo } from '../components/HomeLogo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACC, F, INK, OK, RED, useTheme } from '../theme';
@@ -13,7 +12,7 @@ import { DealCard, DealsRow, useDeals } from '../components/Deals';
 import { Grid } from '../components/ProductCard';
 import { ReelButton, ReelsRow } from './Reels';
 import {
-  Bar, Btn, Chip, Chips, Empty, Foot, Glyph, Icon, IconBtn, imgSource, Lbl, OptCard, OptLine, Pill, Photo, ProductImage, Qty, Screen, Sec, Sheet, T, Field,
+  Bar, Btn, Chip, Chips, Empty, Foot, Glyph, Icon, IconBtn, imgSource, Lbl, OptCard, OptLine, Pill, Photo, Price, ProductImage, Qty, Screen, Sec, Sheet, T, Field,
 } from '../components/ui';
 import { Gallery } from '../components/Gallery';
 import { ColorChips } from '../components/Colors';
@@ -22,7 +21,7 @@ const hi = () => { const h = new Date().getHours(); return h < 5 ? 'Доброй
 // Пока товары загружаются, показываем пустые карточки, а не «товаров нет»
 function Skeleton() {
   const t = useTheme();
-  const one = <View style={{ flex: 1, paddingBottom: 14, gap: 10 }}><View style={{ aspectRatio: 1, borderRadius: 20, backgroundColor: t.tile }} /><View style={{ height: 14, borderRadius: 5, backgroundColor: t.tile }} /><View style={{ height: 14, borderRadius: 5, width: '50%', backgroundColor: t.tile }} /></View>;
+  const one = <View style={{ flex: 1, paddingBottom: 14, gap: 10 }}><View style={{ aspectRatio: 1, backgroundColor: t.tile }} /><View style={{ height: 14, borderRadius: 5, backgroundColor: t.tile }} /><View style={{ height: 14, borderRadius: 5, width: '50%', backgroundColor: t.tile }} /></View>;
   return <View accessibilityLabel="Загружаем товары" style={{ gap: 12, marginTop: 24 }}>{[0, 1].map(i => <View key={i} style={{ flexDirection: 'row', gap: 12 }}>{one}{one}</View>)}</View>;
 }
 
@@ -49,20 +48,18 @@ export function Home({ navigation }: any) {
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView stickyHeaderIndices={[0]} contentContainerStyle={{ paddingBottom: 32 }}>
-        {/* шапка: желтоватая, полупрозрачная, с размытием под ней — прилипает сверху */}
-        <View style={{ overflow: 'hidden' }}>
-          <BlurView intensity={40} tint="light" style={StyleSheet.absoluteFill} />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,224,130,.42)' }]} />
+        {/* шапка: белая, с тонкой линией, прилипает сверху */}
+        <View style={{ backgroundColor: t.bg, borderBottomWidth: 1, borderColor: t.line }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: ins.top + 6, paddingBottom: 6, paddingHorizontal: 20, minHeight: 58 + ins.top }}>
             <HomeLogo />
             {u && !!u.name && <View style={{ flex: 1, alignItems: 'flex-end' }}><T size={13}>{hi()}</T><T xb size={17} numberOfLines={1}>{u.name}</T></View>}
           </View>
         </View>
         <View style={{ paddingHorizontal: 20 }}>
-          <Pressable onPress={() => navigation.navigate('Search')} accessibilityRole="search" style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: t.line, borderRadius: 27, height: 54, paddingHorizontal: 18 }}>
+          <Pressable onPress={() => navigation.navigate('Search')} accessibilityRole="search" style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.tile, borderRadius: 26, height: 52, paddingHorizontal: 18 }}>
             <Icon n="search" /><T mute size={16} style={{ flex: 1 }}>Найти товар</T>
           </Pressable>
-          {ao && <Pressable onPress={() => navigation.navigate('MyOrders')} accessibilityRole="button" style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 62, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: t.line, borderRadius: 18 }}>
+          {ao && <Pressable onPress={() => navigation.navigate('MyOrders')} accessibilityRole="button" style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 62, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: t.line, borderRadius: 4 }}>
             <Icon n="truck" />
             <View style={{ flex: 1 }}><T m size={16}>Заказ №{ao.num}</T><T mute size={14}>{ao.status === 'new' ? 'Принят' : STAT[ao.status]}</T></View>
             <Icon n="chev" size={20} />
@@ -75,7 +72,7 @@ export function Home({ navigation }: any) {
             {CATS.slice(0, 8).map(c => {
               return (
                 <Pressable key={c.id} onPress={() => open('cat:' + c.id)} style={{ width: catW, alignItems: 'center', gap: 6 }} accessibilityLabel={c.n}>
-                  <View style={{ width: catW, height: catW, borderRadius: catW / 2, backgroundColor: t.tile, alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: catW, height: catW, backgroundColor: t.tile, alignItems: 'center', justifyContent: 'center' }}>
                     <Glyph cat={c.id} size={catW * 0.58} />
                   </View>
                   <T m size={width < 350 ? 11 : 13} style={{ textAlign: 'center', width: catW + 10, marginHorizontal: -5 }} numberOfLines={1} adjustsFontSizeToFit>{c.n}</T>
@@ -88,7 +85,7 @@ export function Home({ navigation }: any) {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
               {colls.map(({ title, sub, cat, src }) => (
                 <Pressable key={cat} onPress={() => open('cat:' + cat)} style={{ width: (width - 40) * 0.5 }}>
-                  <View style={{ aspectRatio: 1, borderRadius: 20, overflow: 'hidden' }}><Photo uri={src.uri} /></View>
+                  <View style={{ aspectRatio: 1, overflow: 'hidden' }}><Photo uri={src.uri} /></View>
                   <View style={{ paddingTop: 10 }}><T h size={18}>{title}</T><T mute size={13}>{sub}</T></View>
                 </Pressable>
               ))}
@@ -151,7 +148,7 @@ export function List({ navigation }: any) {
         {CATS.map(c => <Chip key={c.id} title={c.n} on={f.cats.includes(c.id)} onPress={() => s.setF({ ...f, cats: [c.id] })} />)}
       </Chips>
       {deals.length > 0 && <View style={{ gap: 12, marginBottom: 22 }}>{deals.map(d => <DealCard key={d.id} d={d} width={width - 40} />)}</View>}
-      {only ? s.owner && <View style={{ backgroundColor: t.tile, borderRadius: 18, padding: 16 }}><T style={{ lineHeight: 21 }}>Чтобы здесь появились товары со скидкой, откройте товар в панели и заполните поле «Скидка, %».</T></View> : <>
+      {only ? s.owner && <View style={{ backgroundColor: t.tile, borderRadius: 4, padding: 16 }}><T style={{ lineHeight: 21 }}>Чтобы здесь появились товары со скидкой, откройте товар в панели и заполните поле «Скидка, %».</T></View> : <>
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 44, marginTop: -8, marginBottom: 6 }}>
         <T mute size={14}>{a.length} {plural(a.length, 'товар', 'товара', 'товаров')}</T>
         {s.fCount > 0 && <Pressable onPress={() => setFo(true)} hitSlop={8}><Pill>Фильтры: {s.fCount}</Pill></Pressable>}
@@ -184,7 +181,7 @@ export function Search({ navigation }: any) {
     <Screen>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingTop: 6 }}>
         <IconBtn n="back" label="Назад" onPress={() => navigation.goBack()} />
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: t.line, borderRadius: 27, height: 54, paddingHorizontal: 18 }}>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: t.ink, borderRadius: 26, height: 52, paddingHorizontal: 18 }}>
           <Icon n="search" />
           <TextInput autoFocus value={q} onChangeText={change} onSubmitEditing={() => s.addRecent(q)} placeholder="Найти товар" placeholderTextColor={t.mute} returnKeyType="search" accessibilityLabel="Поиск"
             style={{ flex: 1, fontSize: 16, color: t.ink, fontFamily: F.r, height: '100%' }} />
@@ -242,12 +239,12 @@ export function ProductScreen({ route, navigation }: any) {
             {!!sold && <T mute>Продано {sold}</T>}
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6, marginTop: 20 }}>
-            {p.disc ? <><T xb size={31} color={RED}>{s.money(r)}</T><View><T mute size={17} style={{ textDecorationLine: 'line-through' }}>{s.money(p.price)}</T><T b size={16} color={RED}>−{p.disc}%</T></View></> : <T xb size={31}>{s.money(r)}</T>}
+            {p.disc ? <><Price v={r} size={40} color={RED} /><View><T mute size={17} style={{ textDecorationLine: 'line-through' }}>{s.money(p.price)}</T><T b size={16} color={RED}>−{p.disc}%</T></View></> : <Price v={r} size={40} />}
           </View>
           {/* две цены рядом, подсвечена та, что действует для выбранного количества */}
-          {!!w && <View style={{ flexDirection: 'row', marginTop: 14, borderWidth: 1, borderColor: t.line, borderRadius: 18, backgroundColor: t.card, overflow: 'hidden' }}>
+          {!!w && <View style={{ flexDirection: 'row', marginTop: 14, borderWidth: 1, borderColor: t.line, borderRadius: 4, backgroundColor: t.card, overflow: 'hidden' }}>
             {([[`1–${s.settings.th - 1} шт`, r, left > 0], [`от ${s.settings.th} шт`, w, left <= 0]] as const).map(([l, v, on], i) => (
-              <View key={l} style={{ flex: 1, paddingHorizontal: 14, paddingVertical: 11, backgroundColor: on ? t.tile : undefined, borderLeftWidth: i ? 1 : 0, borderColor: t.line }}><T mute={!on} size={14}>{l}</T><T xb size={18}>{s.money(v)}</T></View>
+              <View key={l} style={{ flex: 1, paddingHorizontal: 14, paddingVertical: 11, backgroundColor: on ? t.tile : undefined, borderBottomWidth: 3, borderBottomColor: on ? t.ink : 'transparent', borderLeftWidth: i ? 1 : 0, borderLeftColor: t.line }}><T mute={!on} size={14}>{l}</T><T xb size={18}>{s.money(v)}</T></View>
             ))}
           </View>}
           {cs.length > 0 && <>
@@ -303,7 +300,7 @@ function SupNote({ pid }: { pid: string }) {
   const x = s.supOf(pid);
   return (
     <View style={{ marginTop: 12 }}>
-      <View style={{ backgroundColor: t.tile, borderRadius: 14, paddingHorizontal: 15, paddingVertical: 13, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <View style={{ backgroundColor: t.tile, borderRadius: 4, paddingHorizontal: 15, paddingVertical: 13, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Icon n="truck" size={18} />
         <T size={14} style={{ flex: 1 }}>Поставщик: <T b size={14}>{x ? x.name : 'нет, свой товар'}</T></T>
       </View>

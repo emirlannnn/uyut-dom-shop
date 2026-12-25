@@ -21,7 +21,7 @@ export function ColorChips({ colors, on = [], note, onPress }: { colors: string[
       const a = on.includes(c);
       return (
         <Pressable key={c} onPress={() => onPress(c)} accessibilityRole="button" accessibilityState={{ selected: a }} accessibilityLabel={c}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: a ? t.chipOn : t.card, borderRadius: 22, paddingHorizontal: 14, minHeight: 44, borderWidth: 1, borderColor: a ? t.chipOn : t.line }}>
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: a ? t.chipOn : t.tile, borderRadius: 22, paddingHorizontal: 14, minHeight: 44, borderWidth: 1, borderColor: a ? t.chipOn : t.line }}>
           <Dot n={c} /><T m size={15} color={a ? t.chipOnInk : t.ink}>{c}{note ? note(c) : ''}</T>
         </Pressable>
       );
@@ -38,7 +38,7 @@ export function ColorSheet({ p, onClose }: { p: Product | null; onClose: () => v
         const k = keyOf(p.id, c);
         return (
           <View key={c} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, borderBottomWidth: 1, borderColor: t.line }}>
-            {(!!p.pics || !!p.imgColor) && <ProductImage p={p} color={c} radius={10} style={{ width: 48 }} />}
+            {(!!p.pics || !!p.imgColor) && <ProductImage p={p} color={c} radius={4} style={{ width: 48 }} />}
             <Dot n={c} size={22} /><T m style={{ flex: 1 }}>{c}</T>
             <Qty small value={s.cart[k] || 0} onChange={n => s.setCart(k, n)} />
           </View>

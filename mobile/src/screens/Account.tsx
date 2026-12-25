@@ -1,7 +1,7 @@
 // Профиль, вход и регистрация покупателя, скрытый вход владельца, мои заказы
 import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, useWindowDimensions, View } from 'react-native';
-import { SOFT, ACC, INK, useTheme } from '../theme';
+import { ACC, INK, useTheme } from '../theme';
 import { colTx, plural, STAT, type Order } from '../data';
 import { useShop } from '../store';
 import { authMsg, fmtPh, normPh, SAFE } from '../util';
@@ -143,7 +143,7 @@ export function NotifCard({ owner }: { owner?: boolean }) {
     : p === 'denied' ? 'Запрещены. Разрешите уведомления для UiGo в настройках телефона.'
       : p === 'none' ? 'Здесь уведомления недоступны.' : 'Включите, чтобы узнавать, когда заказ собирают, отправляют и доставляют.';
   return (
-    <View style={{ backgroundColor: t.card, borderWidth: 1, borderColor: t.line, borderRadius: 20, padding: 16, marginVertical: 14, gap: 9 }}>
+    <View style={{ backgroundColor: t.card, borderWidth: 1, borderColor: t.line, borderRadius: 4, padding: 16, marginVertical: 14, gap: 9 }}>
       <T b>{owner ? 'Уведомления о новых заказах' : 'Уведомления о заказе'}</T>
       <T mute size={13}>{text}</T>
       {p === 'default' && <Btn title="Включить уведомления" icon="bell" onPress={() => askPermission().then(setP)} />}
@@ -161,7 +161,7 @@ export function OrderCard({ o, children, admin }: { o: Order; children?: React.R
     <View style={[card(t), { padding: 18, marginBottom: 12, gap: 9 }]}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
         <T xb size={18}>Заказ №{o.num}</T>
-        <View style={{ backgroundColor: bg, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 }}><T m size={14} color={fg}>{STAT[o.status]}</T></View>
+        <View style={{ backgroundColor: bg, paddingHorizontal: 10, paddingVertical: 4 }}><T m size={14} color={fg}>{STAT[o.status]}</T></View>
       </View>
       <T mute size={14}>{date}{admin ? ` · ${o.name}, ${fmtPh(o.contact || o.phone)}${(o as any).phoneOk === true ? ' (номер подтверждён)' : ''}` : ''}</T>
       <T mute size={14}>{[o.addr, o.shipName, o.payName, o.comment].filter(Boolean).join(' · ')}</T>
@@ -185,7 +185,7 @@ function Steps({ status }: { status: string }) {
     <View style={{ flexDirection: 'row', gap: 4, marginTop: 6 }}>
       {STEPS.map(([k, n], i) => (
         <View key={k} style={{ flex: 1, gap: 6 }}>
-          <View style={{ height: 6, borderRadius: 3, backgroundColor: i <= at ? INK : t.line }} />
+          <View style={{ height: 4, backgroundColor: i <= at ? INK : t.line }} />
           <T m size={width < 350 ? 10.5 : 12} color={i <= at ? t.ink : t.mute} numberOfLines={1}>{n}</T>
         </View>
       ))}
@@ -226,7 +226,7 @@ function MenuRow({ icon, title, note, onPress, chev = true }: { icon: string; ti
   const t = useTheme();
   return (
     <Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 58, borderBottomWidth: chev ? 1 : 0, borderColor: t.line }}>
-      <Icon n={icon} /><T m size={16} style={{ flex: 1 }}>{title}</T>{!!note && <View style={{ backgroundColor: SOFT, borderRadius: 12, paddingHorizontal: 11, paddingVertical: 2 }}><T b size={14}>{note}</T></View>}{chev && <Icon n="chev" color={t.mute} />}
+      <Icon n={icon} /><T m size={16} style={{ flex: 1 }}>{title}</T>{!!note && <View style={{ backgroundColor: ACC, paddingHorizontal: 11, paddingVertical: 2 }}><T b size={14}>{note}</T></View>}{chev && <Icon n="chev" color={t.mute} />}
     </Pressable>
   );
 }
@@ -236,7 +236,7 @@ export function Profile({ navigation }: any) {
   const t = useTheme();
   if (!s.session) return <Login />;
   const nAct = s.orders.filter(o => !['done', 'cancel'].includes(o.status)).length;
-  const av = (c: React.ReactNode) => <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: SOFT, alignItems: 'center', justifyContent: 'center' }}>{c}</View>;
+  const av = (c: React.ReactNode) => <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: INK, alignItems: 'center', justifyContent: 'center' }}>{c}</View>;
   const safeCard = s.safe !== 'ok' && (
     <View style={[card(t), { padding: 16, gap: 8, marginBottom: 14 }]}>
       <T b>Аккаунт владельца ещё не защищён</T>
@@ -246,7 +246,7 @@ export function Profile({ navigation }: any) {
   if (s.owner) return (
     <Screen>
       <Bar noBack title="Профиль" />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8, marginBottom: 18 }}>{av(<Icon n="chart" size={28} />)}<View><T h size={23}>Владелец</T><T mute size={14}>{s.settings.name}</T></View></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8, marginBottom: 18 }}>{av(<Icon n="chart" size={28} color="#fff" />)}<View><T h size={23}>Владелец</T><T mute size={14}>{s.settings.name}</T></View></View>
       {safeCard}
       <View style={[card(t), { paddingHorizontal: 16, paddingVertical: 4 }]}>
         <MenuRow icon="chart" title="Панель владельца" onPress={() => navigation.navigate('Adm')} />
@@ -258,7 +258,7 @@ export function Profile({ navigation }: any) {
     <Screen>
       <Bar noBack title="Профиль" />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8, marginBottom: 18 }}>
-        {av(<T h size={25}>{(s.profile.name || '?')[0]}</T>)}
+        {av(<T h size={25} color="#fff">{(s.profile.name || '?')[0]}</T>)}
         <View style={{ flex: 1 }}><T h size={23}>{s.profile.name}</T><T mute size={16}>{fmtPh(s.session.phone)}</T></View>
       </View>
       <View style={[card(t), { paddingHorizontal: 16, paddingVertical: 4 }]}>
