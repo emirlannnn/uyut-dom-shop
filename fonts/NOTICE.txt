@@ -1,2 +1,2 @@
 Шрифты распространяются по лицензии SIL Open Font License 1.1 (https://openfontlicense.org):
-Prata, Golos Text, JetBrains Mono. Файлы взяты с fonts.google.com, разрешены для любого сайта.
+Golos Text, JetBrains Mono. Файлы взяты с fonts.google.com, разрешены для любого сайта.
