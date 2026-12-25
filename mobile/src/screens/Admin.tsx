@@ -180,6 +180,8 @@ function SettingsForm() {
         <Field style={{ flex: 1 }} label="Опт от (шт)" keyboardType="number-pad" value={String(v.th)} onChangeText={x => setV({ ...v, th: +n(x) as any })} />
         <Field style={{ flex: 1 }} label="Новинка (дней)" keyboardType="number-pad" value={String(v.newDays)} onChangeText={x => setV({ ...v, newDays: +n(x) as any })} />
       </View>
+      <Field label="Адрес сервиса SMS-кодов" keyboardType="url" autoCapitalize="none" placeholder="Пусто — регистрация без SMS" value={v.smsApi || ''} onChangeText={x => setV({ ...v, smsApi: x.trim() })} />
+      <T mute size={13} style={{ marginTop: -8 }}>Адрес вида https://uigo-sms.….workers.dev, когда сервис развернут и SMSPRO Nikita пополнен. С ним регистрация и «Забыли пароль?» идут через код из SMS.</T>
       <Field label="WhatsApp для поддержки (номер, например 0700 123 456)" keyboardType="phone-pad" placeholder="Пусто — кнопка поддержки скрыта" value={v.wa ?? WA_DEF} onChangeText={x => setV({ ...v, wa: x })} />
       {!!s.waNum() && <Pressable onPress={() => Linking.openURL(s.waUrl(''))}><T size={13} style={{ textDecorationLine: 'underline' }}>Ссылка: {s.waUrl('')}</T></Pressable>}
       <Field label="Промокоды (по одному в строке: КОД процент описание)" multiline value={v.promos} onChangeText={x => setV({ ...v, promos: x })} />

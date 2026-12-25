@@ -4,7 +4,8 @@ import { Linking, Pressable, useWindowDimensions, View } from 'react-native';
 import { SOFT, ACC, INK, useTheme } from '../theme';
 import { colTx, plural, STAT, type Order } from '../data';
 import { useShop } from '../store';
-import { fmtPh, SAFE } from '../util';
+import { authMsg, fmtPh, normPh, SAFE } from '../util';
+import { SmsSheet } from '../components/Sms';
 import { askPermission, permission, type Perm } from '../notify';
 import { Bar, Btn, card, Check, Empty, Field, Icon, OptRow, PwField, PwMatch, Screen, Seg, Sheet, T } from '../components/ui';
 import { HomeLogo } from '../components/HomeLogo';
@@ -15,8 +16,22 @@ export function Login() {
   const [mode, setMode] = useState<'in' | 'reg' | 'own'>('in');
   const [ph, setPh] = useState(''), [pw, setPw] = useState(''), [pw2, setPw2] = useState(''), [nm, setNm] = useState('');
   const [busy, setBusy] = useState(false);
-  const [fg, setFg] = useState(false);
+  // fg: шаг «Забыли пароль?»; sms: для какого действия ждём код из SMS
+  const [fg, setFg] = useState<null | 'wa' | 'ask' | 'newpw' | 'none'>(null), [fgPh, setFgPh] = useState(''), [fgCode, setFgCode] = useState('');
+  const [sms, setSms] = useState<null | { kind: 'reg' | 'fg'; ph: string }>(null);
+  const [np, setNp] = useState(''), [np2, setNp2] = useState('');
   const run = async (fn: () => Promise<any>) => { setBusy(true); try { await fn(); } finally { setBusy(false); } };
+  // на iPhone новое окно нельзя открыть, пока закрывается предыдущее
+  const later = (fn: () => void) => setTimeout(fn, 450);
+  const onSmsCode = async (code: string) => {
+    if (!sms) return;
+    if (sms.kind === 'reg') { await s.registerSms(nm, sms.ph, pw, code); setSms(null); return; }
+    setSms(null); setFgCode(code); setNp(''); setNp2('');
+    later(() => setFg('newpw'));
+  };
+  // на «Забыли пароль?» с неизвестным номером сервис отвечает no_account — предлагаем регистрацию
+  const onSmsError = (e: any) => { if (e && e.code === 'sms/no_account') { setSms(null); later(() => setFg('none')); return true; } return false; };
+  const waForgot = () => Linking.openURL(s.waUrl('Здравствуйте! Не помню пароль от аккаунта на этот номер. Помогите восстановить вход'));
   const head = <View style={{ alignItems: 'center', paddingTop: 14, paddingBottom: 10 }}><HomeLogo h={92} /></View>;
   const go = (m: 'in' | 'reg' | 'own') => { setMode(m); setPh(''); setPw(''); setPw2(''); };
 
@@ -46,8 +61,13 @@ export function Login() {
           <PwField value={pw} onChangeText={setPw} autoComplete="new-password" />
           <PwField label="Повторите пароль" value={pw2} onChangeText={setPw2} autoComplete="new-password" />
           <PwMatch a={pw} b={pw2} />
-          <Btn title="Создать аккаунт" loading={busy} onPress={() => run(() => s.register(nm, ph, pw, pw2))} />
-          <T mute size={14}>Входить вы будете по номеру телефона и паролю. По этому же номеру мы свяжемся с вами по заказу.</T>
+          {s.smsOn ? <>
+            <Btn title="Получить код по SMS" loading={busy} onPress={() => { const p = s.regCheck(nm, ph, pw, pw2); if (p) setSms({ kind: 'reg', ph: p }); }} />
+            <T mute size={14}>На этот номер придёт SMS с кодом подтверждения. По нему же можно будет восстановить пароль.</T>
+          </> : <>
+            <Btn title="Создать аккаунт" loading={busy} onPress={() => run(() => s.register(nm, ph, pw, pw2))} />
+            <T mute size={14}>Входить вы будете по номеру телефона и паролю. По этому же номеру мы свяжемся с вами по заказу.</T>
+          </>}
         </View>
       ) : (
         <View style={{ gap: 14 }}>
@@ -55,18 +75,49 @@ export function Login() {
           <Field label="Телефон" value={ph} onChangeText={setPh} keyboardType="phone-pad" autoComplete="tel" placeholder="0555 123 456" />
           <PwField value={pw} onChangeText={setPw} autoComplete="current-password" />
           <Btn title="Войти" loading={busy} onPress={() => run(() => s.login(ph, pw.trim()))} />
-          <Pressable onPress={() => setFg(true)} style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}><T style={{ textDecorationLine: 'underline' }}>Забыли пароль?</T></Pressable>
+          <Pressable onPress={() => { setFgPh(ph); setFg(s.smsOn ? 'ask' : 'wa'); }} style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}><T style={{ textDecorationLine: 'underline' }}>Забыли пароль?</T></Pressable>
           <Pressable onPress={() => go('own')} style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}><T mute size={13}>Вход для владельца</T></Pressable>
           {!!s.waNum() && <Btn kind="ghost" icon="wa" title="Поддержка в WhatsApp" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по магазину ' + (s.settings.name || 'UiGo')))} />}
         </View>
       )}
-      <Sheet visible={fg} onClose={() => setFg(false)}>
-        <T h size={24}>Забыли пароль?</T>
-        <T>Напишите нам в WhatsApp с того номера, на который зарегистрирован аккаунт. Так мы убедимся, что номер ваш.</T>
-        <T>Мы удалим старый аккаунт, и вы сразу зарегистрируетесь с этим же номером и новым паролем.</T>
-        <T mute size={14}>Адреса, избранное и история заказов начнутся заново. Уже оформленные заказы мы доставим.</T>
-        {!!s.waNum() && <Btn icon="wa" title="Написать в WhatsApp" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Не помню пароль от аккаунта на этот номер. Помогите восстановить вход'))} />}
-        <Btn kind="ghost" title="Закрыть" onPress={() => setFg(false)} />
+      <SmsSheet phone={sms ? sms.ph : null} purpose={sms && sms.kind === 'fg' ? 'reset' : 'reg'} onCode={onSmsCode} onError={onSmsError} onCancel={() => setSms(null)} />
+      <Sheet visible={!!fg} lock={fg === 'newpw'} onClose={() => setFg(null)}>
+        {fg === 'wa' && <>
+          <T h size={24}>Забыли пароль?</T>
+          <T>Напишите нам в WhatsApp с того номера, на который зарегистрирован аккаунт. Так мы убедимся, что номер ваш.</T>
+          <T>Мы удалим старый аккаунт, и вы сразу зарегистрируетесь с этим же номером и новым паролем.</T>
+          <T mute size={14}>Адреса, избранное и история заказов начнутся заново. Уже оформленные заказы мы доставим.</T>
+          {!!s.waNum() && <Btn icon="wa" title="Написать в WhatsApp" onPress={waForgot} />}
+          <Btn kind="ghost" title="Закрыть" onPress={() => setFg(null)} />
+        </>}
+        {fg === 'ask' && <>
+          <T h size={24}>Восстановить пароль</T>
+          <T mute>Мы отправим SMS с кодом на номер, с которым вы регистрировались. После кода вы зададите новый пароль.</T>
+          <Field label="Телефон" value={fgPh} onChangeText={setFgPh} keyboardType="phone-pad" placeholder="0555 123 456" />
+          <Btn title="Получить код по SMS" onPress={() => { const p = normPh(fgPh); if (!/^996\d{9}$/.test(p)) { s.toast('Введите номер полностью'); return; } setFg(null); later(() => setSms({ kind: 'fg', ph: p })); }} />
+          <Btn kind="ghost" title="Отмена" onPress={() => setFg(null)} />
+        </>}
+        {fg === 'newpw' && <>
+          <T h size={24}>Новый пароль</T>
+          <T mute>Номер {fmtPh(normPh(fgPh))} подтверждён. Придумайте новый пароль и введите его два раза.</T>
+          <PwField value={np} onChangeText={setNp} autoComplete="new-password" />
+          <PwField label="Повторите пароль" value={np2} onChangeText={setNp2} autoComplete="new-password" />
+          <PwMatch a={np} b={np2} />
+          <Btn title="Сохранить пароль" loading={busy} onPress={() => {
+            if (np.trim().length < 6) { s.toast('Пароль — минимум 6 символов'); return; }
+            if (np.trim() !== np2.trim()) { s.toast('Пароли не совпадают'); return; }
+            run(async () => {
+              try { await s.resetSms(normPh(fgPh), fgCode, np); setFg(null); }
+              catch (e: any) { s.toast(authMsg(e)); if (/code_expired|too_many_tries/.test(e && e.code)) setFg(null); }
+            });
+          }} />
+          <Btn kind="ghost" title="Отмена" onPress={() => setFg(null)} />
+        </>}
+        {fg === 'none' && <>
+          <T h size={22} style={{ textAlign: 'center' }}>Аккаунт не найден</T>
+          <T mute style={{ textAlign: 'center' }}>С номером {fmtPh(normPh(fgPh))} никто не регистрировался. Создайте аккаунт — это займёт минуту.</T>
+          <Btn title="Зарегистрироваться" onPress={() => { setFg(null); go('reg'); setPh(fgPh); }} />
+        </>}
       </Sheet>
     </Screen>
   );

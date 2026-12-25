@@ -11,7 +11,8 @@ export type Product = {
 export type Pic = { img: string; c: string };
 export const MAX_PICS = 10, MAX_PICB = 950e3;
 export const okPics = (a: any): Pic[] => (Array.isArray(a) ? a : []).filter(x => x && typeof x.img === 'string' && x.img).map(x => ({ img: x.img, c: typeof x.c === 'string' ? x.c : '' }));
-export type Settings = { name: string; cur: string; th: number; newDays: number; promos: string; wa?: string };
+// smsApi — адрес сервиса SMS-кодов (sms-worker); пусто — регистрация без SMS
+export type Settings = { name: string; cur: string; th: number; newDays: number; promos: string; wa?: string; smsApi?: string };
 export type OrderItem = { pid: string; name: string; qty: number; unit: number; opt: boolean; colors?: { n: string; q: number }[] };
 // Цвета, как на сайте. Остаток, оптовая цена и строка заказа общие на товар: правила базы проверяют заказ по товарам.
 export const COLORS: [string, string][] = [['Белый', '#ffffff'], ['Чёрный', '#1b1b1b'], ['Серый', '#9a9a9a'], ['Бежевый', '#e3cfae'], ['Коричневый', '#7a4a2b'], ['Красный', '#d92d20'], ['Бордовый', '#7d1328'], ['Розовый', '#f59bb8'], ['Оранжевый', '#f5821f'], ['Жёлтый', '#fdd017'], ['Зелёный', '#2f9e44'], ['Голубой', '#7cc4f0'], ['Синий', '#2257c4'], ['Фиолетовый', '#7b3fb5'], ['Золотой', '#c9a227'], ['Серебристый', '#c6cbd1']];
