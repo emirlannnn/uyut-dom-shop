@@ -13,6 +13,11 @@ ALLOWED_ORIGINS = "https://emirlannnn.github.io"
 # не больше стольких кодов в сутки на весь магазин (защита денег на счёте)
 DAILY_LIMIT = "200"
 
-[[kv_namespaces]]
-binding = "CODES"
-id = "ВСТАВЬТЕ_ID_ИЗ_wrangler_kv_namespace_create"
+# хранилище кодов и счётчиков создастся само при wrangler deploy
+[[durable_objects.bindings]]
+name = "CODES"
+class_name = "Codes"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Codes"]

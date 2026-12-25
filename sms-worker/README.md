@@ -18,9 +18,8 @@
 2. В папке `sms-worker`:
    ```bash
    npx wrangler login
-   npx wrangler kv namespace create CODES
    ```
-   Вторая команда выдаст `id` — вставьте его в `wrangler.toml` вместо `ВСТАВЬТЕ_ID_…`.
+   Хранилище для кодов создавать не нужно: оно появится при первом `deploy`.
 3. В `wrangler.toml` впишите `NIKITA_LOGIN` (логин SMSPRO) и `NIKITA_SENDER` (согласованное имя отправителя).
 4. Секреты (каждая команда спросит значение):
    ```bash
