@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, useWindowDimensions, View } from 'react-native';
 import { ACC, INK, useTheme } from '../theme';
 import { colTx, plural, STAT, type Order } from '../data';
-import { useShop } from '../store';
+import { type Proof, useShop } from '../store';
 import { authMsg, fmtPh, normPh, SAFE } from '../util';
 import { SmsSheet } from '../components/Sms';
 import { askPermission, permission, type Perm } from '../notify';
@@ -16,17 +16,17 @@ export function Login() {
   const [mode, setMode] = useState<'in' | 'reg' | 'own'>('in');
   const [ph, setPh] = useState(''), [pw, setPw] = useState(''), [pw2, setPw2] = useState(''), [nm, setNm] = useState('');
   const [busy, setBusy] = useState(false);
-  // fg: шаг «Забыли пароль?»; sms: для какого действия ждём код из SMS
-  const [fg, setFg] = useState<null | 'wa' | 'ask' | 'newpw' | 'none'>(null), [fgPh, setFgPh] = useState(''), [fgCode, setFgCode] = useState('');
+  // fg: шаг «Забыли пароль?»; sms: для какого действия ждём подтверждения номера
+  const [fg, setFg] = useState<null | 'wa' | 'ask' | 'newpw' | 'none'>(null), [fgPh, setFgPh] = useState(''), [fgProof, setFgProof] = useState<Proof>({});
   const [sms, setSms] = useState<null | { kind: 'reg' | 'fg'; ph: string }>(null);
   const [np, setNp] = useState(''), [np2, setNp2] = useState('');
   const run = async (fn: () => Promise<any>) => { setBusy(true); try { await fn(); } finally { setBusy(false); } };
   // на iPhone новое окно нельзя открыть, пока закрывается предыдущее
   const later = (fn: () => void) => setTimeout(fn, 450);
-  const onSmsCode = async (code: string) => {
+  const onProof = async (pr: Proof) => {
     if (!sms) return;
-    if (sms.kind === 'reg') { await s.registerSms(nm, sms.ph, pw, code); setSms(null); return; }
-    setSms(null); setFgCode(code); setNp(''); setNp2('');
+    if (sms.kind === 'reg') { await s.registerSms(nm, sms.ph, pw, pr); setSms(null); return; }
+    setSms(null); setFgProof(pr); setNp(''); setNp2('');
     later(() => setFg('newpw'));
   };
   // на «Забыли пароль?» с неизвестным номером сервис отвечает no_account — предлагаем регистрацию
@@ -62,8 +62,8 @@ export function Login() {
           <PwField label="Повторите пароль" value={pw2} onChangeText={setPw2} autoComplete="new-password" />
           <PwMatch a={pw} b={pw2} />
           {s.smsOn ? <>
-            <Btn title="Получить код по SMS" loading={busy} onPress={() => { const p = s.regCheck(nm, ph, pw, pw2); if (p) setSms({ kind: 'reg', ph: p }); }} />
-            <T mute size={14}>На этот номер придёт SMS с кодом подтверждения. По нему же можно будет восстановить пароль.</T>
+            <Btn title="Подтвердить номер" loading={busy} onPress={() => { const p = s.regCheck(nm, ph, pw, pw2); if (p) setSms({ kind: 'reg', ph: p }); }} />
+            <T mute size={14}>Подтвердите номер через Telegram, WhatsApp или SMS. По нему же можно будет восстановить пароль.</T>
           </> : <>
             <Btn title="Создать аккаунт" loading={busy} onPress={() => run(() => s.register(nm, ph, pw, pw2))} />
             <T mute size={14}>Входить вы будете по номеру телефона и паролю. По этому же номеру мы свяжемся с вами по заказу.</T>
@@ -80,7 +80,7 @@ export function Login() {
           {!!s.waNum() && <Btn kind="ghost" icon="wa" title="Поддержка в WhatsApp" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по магазину ' + (s.settings.name || 'UiGo')))} />}
         </View>
       )}
-      <SmsSheet phone={sms ? sms.ph : null} purpose={sms && sms.kind === 'fg' ? 'reset' : 'reg'} onCode={onSmsCode} onError={onSmsError} onCancel={() => setSms(null)} />
+      <SmsSheet phone={sms ? sms.ph : null} purpose={sms && sms.kind === 'fg' ? 'reset' : 'reg'} onProof={onProof} onError={onSmsError} onCancel={() => setSms(null)} />
       <Sheet visible={!!fg} lock={fg === 'newpw'} onClose={() => setFg(null)}>
         {fg === 'wa' && <>
           <T h size={24}>Забыли пароль?</T>
@@ -92,9 +92,9 @@ export function Login() {
         </>}
         {fg === 'ask' && <>
           <T h size={24}>Восстановить пароль</T>
-          <T mute>Мы отправим SMS с кодом на номер, с которым вы регистрировались. После кода вы зададите новый пароль.</T>
+          <T mute>Подтвердите номер, с которым вы регистрировались, и задайте новый пароль.</T>
           <Field label="Телефон" value={fgPh} onChangeText={setFgPh} keyboardType="phone-pad" placeholder="0555 123 456" />
-          <Btn title="Получить код по SMS" onPress={() => { const p = normPh(fgPh); if (!/^996\d{9}$/.test(p)) { s.toast('Введите номер полностью'); return; } setFg(null); later(() => setSms({ kind: 'fg', ph: p })); }} />
+          <Btn title="Подтвердить номер" onPress={() => { const p = normPh(fgPh); if (!/^996\d{9}$/.test(p)) { s.toast('Введите номер полностью'); return; } setFg(null); later(() => setSms({ kind: 'fg', ph: p })); }} />
           <Btn kind="ghost" title="Отмена" onPress={() => setFg(null)} />
         </>}
         {fg === 'newpw' && <>
@@ -107,8 +107,8 @@ export function Login() {
             if (np.trim().length < 6) { s.toast('Пароль — минимум 6 символов'); return; }
             if (np.trim() !== np2.trim()) { s.toast('Пароли не совпадают'); return; }
             run(async () => {
-              try { await s.resetSms(normPh(fgPh), fgCode, np); setFg(null); }
-              catch (e: any) { s.toast(authMsg(e)); if (/code_expired|too_many_tries/.test(e && e.code)) setFg(null); }
+              try { await s.resetSms(normPh(fgPh), fgProof, np); setFg(null); }
+              catch (e: any) { s.toast(authMsg(e)); if (/code_expired|too_many_tries|not_verified/.test(e && e.code)) setFg(null); }
             });
           }} />
           <Btn kind="ghost" title="Отмена" onPress={() => setFg(null)} />

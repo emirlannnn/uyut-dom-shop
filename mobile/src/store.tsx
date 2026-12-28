@@ -17,6 +17,9 @@ import { catOf, cardKey, colOf, colorsOf, keyOf, pidOf,
   type Addr, type Order, type Review, type OrderItem, type Product, type Reel, type Settings, type Status, type Supplier, okPics, type Pic,
 } from './data';
 import { OLD, SAFE, authMsg, cleanOrd, firstOnly, MAX_LINES, MAX_QTY, mailOf, mailPh, normPh, okQty, once, sortJ, sha, uid as mkId } from './util';
+
+// подтверждение номера: сеанс мессенджера (sid) или код из SMS (code)
+export type Proof = { sid?: string; code?: string };
 import { buzz, notify, scheduleRemind, cancelRemind, setBadge } from './notify';
 
 export type Session = { role: 'user' | 'owner'; phone: string; uid: string } | null;
@@ -401,8 +404,9 @@ function useShopState() {
       toast('Аккаунт создан');
     } catch (e) { hold.current = false; toast(authMsg(e)); }
   }
-  // ---- код из SMS: регистрация и новый пароль через наш сервис (sms-worker на сайте: Cloudflare + SMSPRO Nikita).
-  // Адрес сервиса владелец вписывает в Настройки (settings.smsApi); пусто — регистрация без SMS
+  // ---- подтверждение номера: регистрация и новый пароль через наш сервис (sms-worker: Cloudflare Workers).
+  // Способы: Telegram-бот и WhatsApp (бесплатно) или код из SMS (SMSPRO Nikita).
+  // Адрес сервиса владелец вписывает в Настройки (settings.smsApi); пусто — регистрация без подтверждения
   const smsApi = String(settings.smsApi || '').trim().replace(/\/+$/, '');
   const smsOn = !!smsApi;
   async function smsCall(path: string, body: any) {
@@ -414,6 +418,14 @@ function useShopState() {
   }
   const smsSend = (ph: string, purpose: 'reg' | 'reset') => smsCall('/send', { phone: ph, purpose });
   const smsCheck = (ph: string, code: string) => smsCall('/check', { phone: ph, code });
+  // какие способы включены в сервисе: {sms, tg, wa}
+  async function vConfig(): Promise<{ sms: boolean; tg: boolean; wa: boolean }> {
+    try { const j = await (await fetch(smsApi + '/config')).json(); return { sms: !!j.sms, tg: !!j.tg, wa: !!j.wa }; }
+    catch { throw { code: 'sms/network' }; }
+  }
+  // сеанс подтверждения: ссылки на бота и в WhatsApp; потом спрашиваем /status, пока не подтвердят
+  const vStart = (ph: string, purpose: 'reg' | 'reset'): Promise<{ sid: string; tg: string; wa: string; code: string }> => smsCall('/start', { phone: ph, purpose });
+  const vStatus = (ph: string, sid: string): Promise<{ verified: boolean; error?: string }> => smsCall('/status', { phone: ph, sid });
   // Проверка формы регистрации. Вернёт номер (996...), если можно отправлять SMS
   function regCheck(nmIn: string, phIn: string, pwIn: string, pw2: string): string | null {
     const ph = normPh(phIn), pw = pwIn.trim();
@@ -423,10 +435,10 @@ function useShopState() {
     if (pw !== pw2.trim()) { toast('Пароли не совпадают'); return null; }
     return ph;
   }
-  // Код верный: сервис создаёт аккаунт, дальше обычный вход по паролю
-  async function registerSms(nmIn: string, ph: string, pwIn: string, code: string) {
+  // Номер подтверждён (proof: {sid} мессенджера или {code} из SMS): сервис создаёт аккаунт, дальше обычный вход по паролю
+  async function registerSms(nmIn: string, ph: string, pwIn: string, proof: Proof) {
     const nm = nmIn.trim(), pw = pwIn.trim();
-    await smsCall('/register', { phone: ph, code, password: pw });
+    await smsCall('/register', { phone: ph, password: pw, ...proof });
     hold.current = true;
     try {
       pendReg.current = { ph, nm };
@@ -436,9 +448,9 @@ function useShopState() {
       toast('Аккаунт создан');
     } catch (e) { hold.current = false; throw e; }
   }
-  // Код верный: сервис меняет пароль (и старым аккаунтам тоже), потом входим
-  async function resetSms(ph: string, code: string, pw: string) {
-    await smsCall('/reset', { phone: ph, code, password: pw.trim() });
+  // Номер подтверждён: сервис меняет пароль (и старым аккаунтам тоже), потом входим
+  async function resetSms(ph: string, proof: Proof, pw: string) {
+    await smsCall('/reset', { phone: ph, password: pw.trim(), ...proof });
     toast('Пароль изменён');
     await login(ph, pw.trim());
   }
@@ -721,7 +733,7 @@ function useShopState() {
     P, money, retail, unitFor, isNew, sold, promos, filtered, calc,
     lines, inCart, needColor, pickColor, toggleFav, setCart, removeFromCart, repeatOrder, toCart, addRecent, delRecent, clearRecent, addAddr, delAddr,
     reviews, revsOf, rstat, myRev, boughtIn, saveReview, deleteReview,
-    login, register, safe, logout, smsOn, smsSend, smsCheck, regCheck, registerSms, resetSms,
+    login, register, safe, logout, smsOn, smsSend, smsCheck, vConfig, vStart, vStatus, regCheck, registerSms, resetSms,
     placeOrder, setStatus, saveProduct, deleteProduct, saveSettings, loadPics, photosOf, photoFor,
   };
 }
