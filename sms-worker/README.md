@@ -13,33 +13,38 @@
 
 Секреты вводятся только командой `wrangler secret put` или в панели Cloudflare (Settings → Variables and Secrets → Encrypt). Не пишите их в файлы репозитория и не присылайте в чат: репозиторий публичный.
 
-## Развернуть (один раз)
+## Развернуть (один раз, ~15 минут) — на Mac
 
-Понадобятся бесплатный аккаунт cloudflare.com и компьютер с Node.js (или Google Cloud Shell).
+Понадобятся: бесплатный аккаунт cloudflare.com и бот, созданный у **@BotFather** (он пришлёт токен вида `123456789:AA…`).
 
-1. **Ключ Firebase.** Firebase Console → ⚙ Project settings → Service accounts → **Generate new private key**. Скачается JSON-файл. Никому его не отправляйте.
-2. В папке `sms-worker`:
+1. **Node.js.** Скачайте с nodejs.org версию LTS и установите (обычный установщик для macOS).
+2. **Ключ Firebase.** Firebase Console → ⚙ Project settings → Service accounts → **Generate new private key** → Generate key. В «Загрузки» скачается файл `uigo-b6535-firebase-adminsdk-….json`. Никому его не отправляйте.
+3. Откройте **Терминал** (Spotlight → «Терминал») и вставьте по очереди:
    ```bash
+   cd ~/Downloads
+   curl -L -o uigo.zip https://github.com/emirlannnn/uyut-dom-shop/archive/refs/heads/main.zip
+   unzip -q -o uigo.zip && cd uyut-dom-shop-main/sms-worker
    npx wrangler login
-   npx wrangler kv namespace create CODES
    ```
-   Вторая команда выдаст `id` — вставьте его в `wrangler.toml` вместо `ВСТАВЬТЕ_ID_…`.
-3. Общие секреты:
+   Откроется браузер: войдите в Cloudflare и нажмите **Allow**.
+4. Выложите сервис:
    ```bash
-   npx wrangler secret put CODE_SECRET     # любая длинная случайная строка
-   npx wrangler secret put FIREBASE_SA < путь/к/скачанному-ключу.json
+   npx wrangler deploy
    ```
-4. Включите хотя бы один способ (разделы ниже), затем `npx wrangler deploy` — в конце будет адрес вида `https://uigo-sms.<имя>.workers.dev`.
-5. На сайте: войти владельцем → Панель → Настройки → **Адрес сервиса подтверждения номера** → вставить адрес → Сохранить. Сайт и приложение сразу начнут спрашивать подтверждение при регистрации и в «Забыли пароль?».
-6. Проверьте: зарегистрируйтесь с новым номером, затем «Забыли пароль?».
-7. Чтобы чужой номер нельзя было зарегистрировать в обход проверки: Firebase → Authentication → Settings → User actions → снять **Enable create (sign-up)**. Сервис создаёт аккаунты сам, ему эта галочка не нужна. Если потом очистите адрес сервиса в Настройках, галочку нужно вернуть.
+   Если спросит имя для `workers.dev` — придумайте любое латиницей. В конце будет адрес вида `https://uigo-sms.<имя>.workers.dev` — скопируйте его.
+5. Секреты (каждая команда попросит значение; при вводе символы не видны — это нормально, вставьте и нажмите Enter):
+   ```bash
+   npx wrangler secret put TG_BOT_TOKEN
+   openssl rand -hex 32 | npx wrangler secret put CODE_SECRET
+   npx wrangler secret put FIREBASE_SA < ~/Downloads/uigo-b6535-firebase-adminsdk-*.json
+   ```
+   В первую вставьте токен от @BotFather. Вторая и третья ничего не спрашивают.
+6. Откройте в браузере `https://uigo-sms.<имя>.workers.dev/tg-setup`. Должно появиться «Готово: бот @… подключён к сервису».
+7. На сайте: войти владельцем → Панель → Настройки → **Адрес сервиса подтверждения номера** → вставить адрес из шага 4 → Сохранить.
+8. Проверьте: зарегистрируйтесь с другим номером через «Подтвердить в Telegram», затем «Забыли пароль?».
+9. Чтобы чужой номер нельзя было зарегистрировать в обход проверки: Firebase → Authentication → Settings → User actions → снять **Enable create (sign-up)**. Сервис создаёт аккаунты сам, ему эта галочка не нужна. Если потом очистите адрес сервиса в Настройках, галочку нужно вернуть.
 
-### Telegram-бот (бесплатно, ~5 минут)
-
-1. В Telegram откройте **@BotFather** → `/newbot` → название (например, «UiGo») → имя бота, оканчивающееся на `bot` (например, `UiGoShopBot`). BotFather пришлёт токен.
-2. В `wrangler.toml` впишите `TG_BOT = "UiGoShopBot"` (без @).
-3. `npx wrangler secret put TG_BOT_TOKEN` — вставьте токен.
-4. `npx wrangler deploy`, затем один раз откройте в браузере `https://uigo-sms.<имя>.workers.dev/tg-setup` — должно появиться «Готово: бот подключён к сервису».
+Обновить сервис позже: снова шаг 3 (скачать свежий архив) и `npx wrangler deploy`. Секреты сохраняются.
 
 ### WhatsApp (бесплатно, ~30 минут, нужен отдельный номер)
 
@@ -49,7 +54,7 @@
 2. В приложении: WhatsApp → **API Setup** → Add phone number → введите отдельный номер, подтвердите его кодом из SMS, задайте отображаемое имя (Meta его проверяет).
 3. Там же на странице API Setup зарегистрируйте номер (Meta попросит 6-значный PIN двухэтапной проверки; если кнопки нет, в Cloud Shell: `curl -X POST "https://graph.facebook.com/<Phone number ID>/register" -H "Authorization: Bearer <временный токен со страницы API Setup>" -H "Content-Type: application/json" -d '{"messaging_product":"whatsapp","pin":"<придумайте 6 цифр>"}'`).
 4. App settings → Basic → **App secret** → Show → `npx wrangler secret put WA_APP_SECRET`. Придумайте любое слово-пароль и сохраните его: `npx wrangler secret put WA_VERIFY`.
-5. В `wrangler.toml` впишите `WA_NUMBER = "0700 123 456"` (отдельный номер) и сделайте `npx wrangler deploy`.
+5. В `wrangler.toml` впишите `WA_NUMBER = "0700 123 456"` (отдельный номер) и сделайте `npx wrangler deploy`. Номер в `wrangler.toml` нужно вписывать заново после каждого скачивания архива, либо задать его в панели Cloudflare (Settings → Variables).
 6. WhatsApp → **Configuration** → Webhook → Edit: Callback URL `https://uigo-sms.<имя>.workers.dev/wa`, Verify token — слово из шага 4 → Verify and save. Ниже, в Webhook fields, подпишитесь на **messages**.
 7. App settings → Basic: Privacy Policy URL — `https://emirlannnn.github.io/uyut-dom-shop/privacy.html`, затем вверху переключите приложение в режим **Live**. В режиме разработки Meta не присылает сообщения обычных покупателей.
 
@@ -58,7 +63,7 @@
 ### SMS через SMSPRO Nikita (платно)
 
 Нужен аккаунт smspro.nikita.kg с согласованным именем отправителя и деньгами на счёте.
-1. В `wrangler.toml` впишите `NIKITA_LOGIN` (логин SMSPRO) и `NIKITA_SENDER` (согласованное имя отправителя).
+1. В панели Cloudflare → Workers → uigo-sms → Settings → Variables добавьте `NIKITA_LOGIN` (логин SMSPRO) и `NIKITA_SENDER` (согласованное имя отправителя), либо впишите их в `wrangler.toml`.
 2. `npx wrangler secret put NIKITA_PWD` — пароль SMSPRO, затем `npx wrangler deploy`.
 
 Лимиты SMS: код живёт 10 минут, 5 попыток, повторно через 60 секунд, до 5 кодов на номер в сутки, до 10 в час с одного адреса, до `DAILY_LIMIT` в сутки на весь магазин. Если включены и мессенджеры, кнопка SMS показывается как запасная.
