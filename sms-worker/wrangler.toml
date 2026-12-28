@@ -1,4 +1,4 @@
-# Сервис SMS-кодов UiGo. Как развернуть — в README.md рядом.
+# Сервис подтверждения номера UiGo (Telegram, WhatsApp, SMS). Как развернуть — в README.md рядом.
 name = "uigo-sms"
 main = "worker.js"
 compatibility_date = "2026-12-01"
@@ -7,6 +7,10 @@ compatibility_date = "2026-12-01"
 PROJECT_ID = "uigo-b6535"
 # nikita — SMSPRO Nikita; telegram — Telegram Gateway; "telegram,nikita" — сначала Telegram, если нет — SMS
 SMS_PROVIDER = "nikita"
+# Telegram-бот (бесплатно): имя бота без @, например UiGoShopBot. Пусто — кнопки Telegram нет
+TG_BOT = ""
+# WhatsApp Cloud API (бесплатно): номер, подключённый к Cloud API, например 0700 123 456. Пусто — кнопки WhatsApp нет
+WA_NUMBER = ""
 NIKITA_LOGIN = ""
 NIKITA_SENDER = ""
 ALLOWED_ORIGINS = "https://emirlannnn.github.io"
@@ -16,3 +20,12 @@ DAILY_LIMIT = "200"
 [[kv_namespaces]]
 binding = "CODES"
 id = "ВСТАВЬТЕ_ID_ИЗ_wrangler_kv_namespace_create"
+
+# Сеансы подтверждения через Telegram и WhatsApp (бесплатно на тарифе Workers Free)
+[[durable_objects.bindings]]
+name = "VERIFY"
+class_name = "Verify"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Verify"]

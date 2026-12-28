@@ -1,19 +1,28 @@
-// Сервис SMS-кодов для UiGo (Cloudflare Workers, бесплатный тариф).
-// Отправляет код через SMSPRO Nikita или Telegram Gateway, проверяет его и сам, ключом сервисного
-// аккаунта Firebase, создаёт аккаунт покупателя или меняет ему пароль. Тариф Blaze не нужен.
+// Сервис подтверждения номера для UiGo (Cloudflare Workers, бесплатный тариф).
+// Номер подтверждается одним из способов: бесплатно через Telegram-бота (покупатель жмёт «Поделиться номером»),
+// бесплатно через WhatsApp (покупатель сам отправляет нам код, входящие сообщения Meta не оплачиваются)
+// или кодом из SMS (SMSPRO Nikita / Telegram Gateway, платно). Потом сервис сам, ключом сервисного аккаунта
+// Firebase, создаёт аккаунт покупателя или меняет ему пароль. Тариф Blaze не нужен.
+//
+// GET  /config                                             → {ok, sms, tg, wa}  (какие способы включены)
+// POST /start    {phone, purpose:'reg'|'reset'}            → {ok, sid, tg, wa}  (ссылки на бота и в WhatsApp)
+// POST /status   {phone, sid}                              → {ok, verified, error?}
+// POST /register {phone, sid | code, password}             → {ok}
+// POST /reset    {phone, sid | code, password}             → {ok}
+// POST /tg  — вебхук Telegram-бота, GET|POST /wa — вебхук WhatsApp Cloud API, GET /tg-setup — подключить вебхук бота.
 //
 // POST /send     {phone, purpose:'reg'|'reset'}            → {ok}
 // POST /check    {phone, code}                             → {ok}        (код верный, ещё не потрачен)
-// POST /register {phone, code, password}                   → {ok}        (аккаунт создан, входите по паролю)
-// POST /reset    {phone, code, password}                   → {ok}        (пароль изменён)
 // Ошибка: {ok:false, error:'код'} — коды см. ERR ниже.
 //
 // Переменные (wrangler.toml / Settings → Variables): PROJECT_ID, SMS_PROVIDER ('nikita', 'telegram' или 'telegram,nikita'),
 // NIKITA_LOGIN, NIKITA_SENDER, ALLOWED_ORIGINS, DAILY_LIMIT. Секреты (wrangler secret put): FIREBASE_SA (JSON ключа
 // сервисного аккаунта), CODE_SECRET (любая длинная строка), NIKITA_PWD, TG_TOKEN. Хранилище кодов: KV с именем CODES.
+// Telegram-бот: переменная TG_BOT (имя бота без @), секрет TG_BOT_TOKEN. WhatsApp: переменная WA_NUMBER (номер,
+// подключённый к Cloud API), секреты WA_APP_SECRET и WA_VERIFY. Сеансы подтверждения: Durable Object VERIFY.
 
 const SAFE = '@uigo-b6535.firebaseapp.com', OLD = '@phone.uyut.app';
-const TTL = 600, RESEND = 60, TRIES = 5, PER_PHONE_DAY = 5, PER_IP_HOUR = 10;
+const TTL = 600, RESEND = 60, TRIES = 5, PER_PHONE_DAY = 5, PER_IP_HOUR = 10, V_TTL = 900, V_PER_IP_HOUR = 15, V_PER_PHONE_DAY = 10;
 
 const enc = new TextEncoder();
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -31,20 +40,33 @@ export default {
     const cors = { 'Access-Control-Allow-Origin': okOrigin && origin ? origin : allow[0], 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Vary': 'Origin' };
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const out = r => new Response(JSON.stringify(r.body), { status: r.status || 200, headers: { ...cors, 'Content-Type': 'application/json' } });
+    const url = new URL(req.url), path = url.pathname.replace(/\/+$/, '');
+    try {
+      // вебхуки мессенджеров и служебные адреса: без Origin и номера в теле
+      if (path === '/tg') return await tgHook(req, env);
+      if (path === '/wa') return await waHook(req, env, url);
+      if (path === '/tg-setup' && req.method === 'GET') return await tgSetup(env, url);
+      if (path === '/config' && req.method === 'GET') return out({ body: { ok: true, ...config(env) } });
+    } catch (e) {
+      console.error(e && e.stack || e);
+      return new Response('ok');
+    }
     if (req.method !== 'POST' || !okOrigin) return out(fail('forbidden', 403));
     let b = {};
     try { b = await req.json(); } catch { return out(fail('bad_request')); }
     const ph = normPh(b.phone);
     if (!/^996\d{9}$/.test(ph)) return out(fail('bad_phone'));
     const ip = req.headers.get('CF-Connecting-IP') || 'local';
-    const path = new URL(req.url).pathname.replace(/\/+$/, '');
     try {
+      if (path === '/start') return out(await start(env, ph, b.purpose, ip));
+      if (path === '/status') return out(await vdo(env, 'status', { ph, sid: String(b.sid || '') }));
       if (path === '/send') return out(await send(env, ph, b.purpose, ip));
       if (path === '/check') return out(await check(env, ph, b.code, false));
       if (path === '/register' || path === '/reset') {
         const pw = String(b.password || '').trim();
         if (pw.length < 6) return out(fail('weak_password'));
-        const c = await check(env, ph, b.code, true);
+        // подтверждение: сеанс Telegram/WhatsApp (sid) или код из SMS (code)
+        const c = b.sid ? await vdo(env, 'use', { ph, sid: String(b.sid), p: path === '/register' ? 'reg' : 'reset' }) : await check(env, ph, b.code, true);
         if (!c.body.ok) return out(c);
         return out(path === '/register' ? await register(env, ph, pw) : await reset(env, ph, pw));
       }
@@ -163,4 +185,142 @@ async function reset(env, ph, password) {
   if (!u) return fail('no_account');
   await idt(env, '/accounts:update', { localId: u.localId, password });
   return { body: { ok: true } };
+}
+
+// ---------- подтверждение через Telegram-бота и WhatsApp ----------
+const tgLink = env => env.TG_BOT && env.TG_BOT_TOKEN ? 'https://t.me/' + String(env.TG_BOT).replace(/^@/, '') : '';
+const waNum = env => env.WA_NUMBER && env.WA_APP_SECRET ? normPh(env.WA_NUMBER) : '';
+function config(env) {
+  const sms = String(env.SMS_PROVIDER || '').split(',').map(x => x.trim()).some(p =>
+    (p === 'nikita' && env.NIKITA_LOGIN && env.NIKITA_PWD) || (p === 'telegram' && env.TG_TOKEN) || (p === 'test' && env.TEST_MODE === '1'));
+  return { sms: !!sms, tg: !!tgLink(env), wa: !!waNum(env) };
+}
+// все сеансы живут в одном Durable Object: так ответ бота сразу виден странице, без задержек KV
+async function vdo(env, op, body) {
+  const stub = env.VERIFY.get(env.VERIFY.idFromName('v1'));
+  const r = await stub.fetch('https://verify/' + op, { method: 'POST', body: JSON.stringify(body) });
+  const j = await r.json();
+  return j.ok ? { body: j } : fail(j.error || 'server', j.status || 400);
+}
+async function start(env, ph, purpose, ip) {
+  if (purpose !== 'reg' && purpose !== 'reset') return fail('bad_request');
+  const cf = config(env);
+  if (!cf.tg && !cf.wa) return fail('no_messenger');
+  const u = await findUser(env, ph);
+  if (purpose === 'reg' && u) return fail('exists');
+  if (purpose === 'reset' && !u) return fail('no_account');
+  const r = await vdo(env, 'start', { ph, p: purpose, ip });
+  if (!r.body.ok) return r;
+  const { sid, code } = r.body;
+  const wa = cf.wa ? 'https://wa.me/' + waNum(env) + '?text=' + encodeURIComponent('UiGo ' + code + ' — подтверждаю свой номер') : '';
+  return { body: { ok: true, sid, tg: cf.tg ? tgLink(env) + '?start=' + sid : '', wa, code: cf.wa ? code : '' } };
+}
+
+async function tgApi(env, method, body) {
+  const r = await fetch('https://api.telegram.org/bot' + env.TG_BOT_TOKEN + '/' + method, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return r.json().catch(() => ({}));
+}
+const hookSecret = env => sha('tg-hook' + env.CODE_SECRET + env.TG_BOT_TOKEN);
+// один раз открыть в браузере https://<адрес сервиса>/tg-setup — бот начнёт присылать сообщения сюда
+async function tgSetup(env, url) {
+  if (!env.TG_BOT_TOKEN) return new Response('Нет секрета TG_BOT_TOKEN', { status: 400 });
+  const j = await tgApi(env, 'setWebhook', { url: url.origin + '/tg', secret_token: await hookSecret(env), allowed_updates: ['message'], drop_pending_updates: true });
+  return new Response(j.ok ? 'Готово: бот подключён к сервису.' : 'Ошибка Telegram: ' + (j.description || 'нет ответа'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+}
+async function tgHook(req, env) {
+  if (req.method !== 'POST' || !env.TG_BOT_TOKEN || req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== await hookSecret(env)) return new Response('forbidden', { status: 403 });
+  const m = ((await req.json().catch(() => ({}))) || {}).message;
+  if (!m || !m.from || !m.chat || m.chat.type !== 'private') return new Response('ok');
+  const say = (text, kb) => tgApi(env, 'sendMessage', { chat_id: m.chat.id, text, reply_markup: kb || { remove_keyboard: true } });
+  const sid = /^\/start\s+([\w-]{16,64})/.exec(m.text || '');
+  if (sid) {
+    const r = await vdo(env, 'tgstart', { uid: m.from.id, sid: sid[1] });
+    if (!r.body.ok) { await say('Ссылка устарела. Вернитесь в магазин UiGo и нажмите «Подтвердить в Telegram» ещё раз.'); return new Response('ok'); }
+    await say('Чтобы подтвердить номер для магазина UiGo, нажмите кнопку «Отправить мой номер» внизу.', { keyboard: [[{ text: '📱 Отправить мой номер', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true });
+    return new Response('ok');
+  }
+  if (m.contact) {
+    // принимаем только свой контакт: user_id контакта совпадает с отправителем
+    if (m.contact.user_id !== m.from.id) { await say('Нужен ваш собственный номер. Нажмите кнопку «Отправить мой номер».'); return new Response('ok'); }
+    const r = await vdo(env, 'confirm', { key: 't:' + m.from.id, ph: normPh(m.contact.phone_number) });
+    const t = r.body.ok ? '✅ Номер подтверждён. Вернитесь в магазин UiGo — всё продолжится само.'
+      : r.body.error === 'other_number' ? 'Номер этого Telegram не совпадает с номером, который вы ввели в магазине. Введите в магазине номер своего Telegram или выберите другой способ.'
+      : 'Ссылка устарела. Вернитесь в магазин UiGo и нажмите «Подтвердить в Telegram» ещё раз.';
+    await say(t); return new Response('ok');
+  }
+  await say('Это бот магазина UiGo для подтверждения номера. Откройте его кнопкой «Подтвердить в Telegram» на сайте или в приложении.');
+  return new Response('ok');
+}
+async function waHook(req, env, url) {
+  if (req.method === 'GET') { // проверка адреса при настройке вебхука в Meta
+    const ok = env.WA_VERIFY && url.searchParams.get('hub.mode') === 'subscribe' && url.searchParams.get('hub.verify_token') === env.WA_VERIFY;
+    return new Response(ok ? url.searchParams.get('hub.challenge') : 'forbidden', { status: ok ? 200 : 403 });
+  }
+  const raw = await req.text();
+  if (!env.WA_APP_SECRET) return new Response('forbidden', { status: 403 });
+  const key = await crypto.subtle.importKey('raw', enc.encode(env.WA_APP_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const hex = [...new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(raw)))].map(x => x.toString(16).padStart(2, '0')).join('');
+  if (req.headers.get('X-Hub-Signature-256') !== 'sha256=' + hex) return new Response('forbidden', { status: 403 });
+  const j = JSON.parse(raw || '{}');
+  for (const e of j.entry || []) for (const ch of e.changes || []) for (const m of (ch.value && ch.value.messages) || []) {
+    const code = (/\b(\d{6})\b/.exec(m.type === 'text' && m.text ? m.text.body : '') || [])[1];
+    // номер отправителя сообщает сама WhatsApp, подделать его нельзя; отвечать не нужно — так бесплатно
+    if (code) await vdo(env, 'confirm', { key: 'w:' + code, ph: normPh(m.from) });
+  }
+  return new Response('ok');
+}
+
+export class Verify {
+  constructor(state) { this.s = state.storage; }
+  async fetch(req) {
+    const op = new URL(req.url).pathname.slice(1), b = await req.json(), now = Date.now(), s = this.s;
+    const res = (o, status) => new Response(JSON.stringify(o), { status: status || 200, headers: { 'Content-Type': 'application/json' } });
+    const err = (error, status = 400) => res({ ok: false, error, status });
+    const get = async k => { const v = await s.get(k); return v && v.exp > now ? v : null; };
+    if (!(await s.getAlarm())) await s.setAlarm(now + 3600e3);
+    if (op === 'start') {
+      const kIp = 'ip:' + b.ip + ':' + Math.floor(now / 3600e3), kPh = 'pd:' + b.ph + ':' + Math.floor(now / 864e5);
+      const nIp = ((await get(kIp)) || { n: 0 }).n, nPh = ((await get(kPh)) || { n: 0 }).n;
+      if (nIp >= V_PER_IP_HOUR || nPh >= V_PER_PHONE_DAY) return err('too_many', 429);
+      const sid = b64u(crypto.getRandomValues(new Uint8Array(18)));
+      let code;
+      do code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0'); while (await get('w:' + code));
+      const exp = now + V_TTL * 1000;
+      await s.put({ ['s:' + sid]: { ph: b.ph, p: b.p, ok: false, err: '', code, exp }, ['w:' + code]: { sid, exp },
+        [kIp]: { n: nIp + 1, exp: now + 3700e3 }, [kPh]: { n: nPh + 1, exp: now + 864e5 + 600e3 } });
+      return res({ ok: true, sid, code });
+    }
+    if (op === 'tgstart') {
+      const v = await get('s:' + b.sid);
+      if (!v || v.ok) return err('code_expired');
+      await s.put('t:' + b.uid, { sid: b.sid, exp: v.exp });
+      return res({ ok: true });
+    }
+    if (op === 'confirm') {
+      const l = await get(b.key), v = l && await get('s:' + l.sid);
+      if (!v) return err('code_expired');
+      if (v.ph !== b.ph) { await s.put('s:' + l.sid, { ...v, err: 'other_number' }); return err('other_number'); }
+      await s.put('s:' + l.sid, { ...v, ok: true, err: '' });
+      return res({ ok: true });
+    }
+    if (op === 'status') {
+      const v = await get('s:' + b.sid);
+      if (!v || v.ph !== b.ph) return err('code_expired');
+      return res({ ok: true, verified: v.ok, error: v.err || undefined });
+    }
+    if (op === 'use') {
+      const v = await get('s:' + b.sid);
+      if (!v || v.ph !== b.ph || v.p !== b.p) return err('code_expired');
+      if (!v.ok) return err('not_verified');
+      await s.delete(['s:' + b.sid, 'w:' + v.code]);
+      return res({ ok: true });
+    }
+    return err('not_found', 404);
+  }
+  async alarm() { // раз в час удаляем просроченные записи
+    const now = Date.now(), old = [];
+    for (const [k, v] of await this.s.list()) if (!v || !(v.exp > now)) old.push(k);
+    for (let i = 0; i < old.length; i += 128) await this.s.delete(old.slice(i, i + 128));
+    await this.s.setAlarm(now + 3600e3);
+  }
 }
