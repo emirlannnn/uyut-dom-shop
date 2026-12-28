@@ -17,8 +17,8 @@
 //
 // Переменные (wrangler.toml / Settings → Variables): PROJECT_ID, SMS_PROVIDER ('nikita', 'telegram' или 'telegram,nikita'),
 // NIKITA_LOGIN, NIKITA_SENDER, ALLOWED_ORIGINS, DAILY_LIMIT. Секреты (wrangler secret put): FIREBASE_SA (JSON ключа
-// сервисного аккаунта), CODE_SECRET (любая длинная строка), NIKITA_PWD, TG_TOKEN. Хранилище кодов: KV с именем CODES.
-// Telegram-бот: переменная TG_BOT (имя бота без @), секрет TG_BOT_TOKEN. WhatsApp: переменная WA_NUMBER (номер,
+// сервисного аккаунта), CODE_SECRET (любая длинная строка), NIKITA_PWD, TG_TOKEN. Всё хранится в Durable Object VERIFY.
+// Telegram-бот: секрет TG_BOT_TOKEN (имя бота сервис узнаёт сам). WhatsApp: переменная WA_NUMBER (номер,
 // подключённый к Cloud API), секреты WA_APP_SECRET и WA_VERIFY. Сеансы подтверждения: Durable Object VERIFY.
 
 const SAFE = '@uigo-b6535.firebaseapp.com', OLD = '@phone.uyut.app';
@@ -41,12 +41,14 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const out = r => new Response(JSON.stringify(r.body), { status: r.status || 200, headers: { ...cors, 'Content-Type': 'application/json' } });
     const url = new URL(req.url), path = url.pathname.replace(/\/+$/, '');
+    // SMS-коды раньше лежали в KV CODES; без него храним их там же, где сеансы (меньше шагов при запуске)
+    if (!env.CODES && env.VERIFY) env = { ...env, CODES: doKV(env) };
     try {
       // вебхуки мессенджеров и служебные адреса: без Origin и номера в теле
       if (path === '/tg') return await tgHook(req, env);
       if (path === '/wa') return await waHook(req, env, url);
       if (path === '/tg-setup' && req.method === 'GET') return await tgSetup(env, url);
-      if (path === '/config' && req.method === 'GET') return out({ body: { ok: true, ...config(env) } });
+      if (path === '/config' && req.method === 'GET') return out({ body: { ok: true, ...await config(env) } });
     } catch (e) {
       console.error(e && e.stack || e);
       return new Response('ok');
@@ -188,12 +190,19 @@ async function reset(env, ph, password) {
 }
 
 // ---------- подтверждение через Telegram-бота и WhatsApp ----------
-const tgLink = env => env.TG_BOT && env.TG_BOT_TOKEN ? 'https://t.me/' + String(env.TG_BOT).replace(/^@/, '') : '';
+// имя бота берём у самого Telegram по токену (getMe), чтобы не вписывать его вручную
+let botName = null;
+async function tgLink(env) {
+  if (!env.TG_BOT_TOKEN) return '';
+  if (env.TG_BOT) return 'https://t.me/' + String(env.TG_BOT).replace(/^@/, '');
+  if (!botName) { const j = await tgApi(env, 'getMe', {}); if (j.ok && j.result && j.result.username) botName = j.result.username; }
+  return botName ? 'https://t.me/' + botName : '';
+}
 const waNum = env => env.WA_NUMBER && env.WA_APP_SECRET ? normPh(env.WA_NUMBER) : '';
-function config(env) {
+async function config(env) {
   const sms = String(env.SMS_PROVIDER || '').split(',').map(x => x.trim()).some(p =>
     (p === 'nikita' && env.NIKITA_LOGIN && env.NIKITA_PWD) || (p === 'telegram' && env.TG_TOKEN) || (p === 'test' && env.TEST_MODE === '1'));
-  return { sms: !!sms, tg: !!tgLink(env), wa: !!waNum(env) };
+  return { sms: !!sms, tg: !!(await tgLink(env)), wa: !!waNum(env) };
 }
 // все сеансы живут в одном Durable Object: так ответ бота сразу виден странице, без задержек KV
 async function vdo(env, op, body) {
@@ -202,9 +211,18 @@ async function vdo(env, op, body) {
   const j = await r.json();
   return j.ok ? { body: j } : fail(j.error || 'server', j.status || 400);
 }
+// то же, что KV (get/put/delete с expirationTtl), но в Durable Object
+function doKV(env) {
+  const call = async (op, b) => (await vdo(env, op, b)).body;
+  return {
+    get: async (k, t) => { const v = (await call('kget', { k })).v; return v == null ? null : t === 'json' ? JSON.parse(v) : v; },
+    put: (k, v, o) => call('kput', { k, v: String(v), ttl: o && o.expirationTtl }),
+    delete: k => call('kdel', { k }),
+  };
+}
 async function start(env, ph, purpose, ip) {
   if (purpose !== 'reg' && purpose !== 'reset') return fail('bad_request');
-  const cf = config(env);
+  const cf = await config(env);
   if (!cf.tg && !cf.wa) return fail('no_messenger');
   const u = await findUser(env, ph);
   if (purpose === 'reg' && u) return fail('exists');
@@ -213,7 +231,7 @@ async function start(env, ph, purpose, ip) {
   if (!r.body.ok) return r;
   const { sid, code } = r.body;
   const wa = cf.wa ? 'https://wa.me/' + waNum(env) + '?text=' + encodeURIComponent('UiGo ' + code + ' — подтверждаю свой номер') : '';
-  return { body: { ok: true, sid, tg: cf.tg ? tgLink(env) + '?start=' + sid : '', wa, code: cf.wa ? code : '' } };
+  return { body: { ok: true, sid, tg: cf.tg ? (await tgLink(env)) + '?start=' + sid : '', wa, code: cf.wa ? code : '' } };
 }
 
 async function tgApi(env, method, body) {
@@ -225,7 +243,11 @@ const hookSecret = env => sha('tg-hook' + env.CODE_SECRET + env.TG_BOT_TOKEN);
 async function tgSetup(env, url) {
   if (!env.TG_BOT_TOKEN) return new Response('Нет секрета TG_BOT_TOKEN', { status: 400 });
   const j = await tgApi(env, 'setWebhook', { url: url.origin + '/tg', secret_token: await hookSecret(env), allowed_updates: ['message'], drop_pending_updates: true });
-  return new Response(j.ok ? 'Готово: бот подключён к сервису.' : 'Ошибка Telegram: ' + (j.description || 'нет ответа'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  const link = j.ok ? await tgLink(env) : '';
+  const miss = ['CODE_SECRET', 'FIREBASE_SA'].filter(k => !env[k] && !env.AUTH_EMULATOR);
+  const t = j.ok ? 'Готово: бот ' + link.replace('https://t.me/', '@') + ' подключён к сервису.' + (miss.length ? '\nЕщё не заданы секреты: ' + miss.join(', ') : '\nТеперь вставьте адрес сервиса в Панель → Настройки магазина.')
+    : 'Ошибка Telegram: ' + (j.description || 'нет ответа') + '. Проверьте токен бота (секрет TG_BOT_TOKEN).';
+  return new Response(t, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }
 async function tgHook(req, env) {
   if (req.method !== 'POST' || !env.TG_BOT_TOKEN || req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== await hookSecret(env)) return new Response('forbidden', { status: 403 });
@@ -290,6 +312,9 @@ export class Verify {
         [kIp]: { n: nIp + 1, exp: now + 3700e3 }, [kPh]: { n: nPh + 1, exp: now + 864e5 + 600e3 } });
       return res({ ok: true, sid, code });
     }
+    if (op === 'kget') { const v = await get('k:' + b.k); return res({ ok: true, v: v ? v.v : null }); }
+    if (op === 'kput') { await s.put('k:' + b.k, { v: b.v, exp: now + (b.ttl || 86400) * 1000 }); return res({ ok: true }); }
+    if (op === 'kdel') { await s.delete('k:' + b.k); return res({ ok: true }); }
     if (op === 'tgstart') {
       const v = await get('s:' + b.sid);
       if (!v || v.ok) return err('code_expired');
