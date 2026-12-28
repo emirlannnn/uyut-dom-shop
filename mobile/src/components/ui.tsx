@@ -43,6 +43,7 @@ export function Icon({ n, size = 22, color, fill = 'none', sw = 1.6, hl }: { n: 
   // настоящий логотип WhatsApp (форма из Simple Icons), зелёный, если цвет не задан явно
   const xml = n === 'wa'
     ? `<svg viewBox="0 0 24 24"><path fill="${color || WA_GREEN}" d="${WA_PATH}"/></svg>`
+    : n === 'tg' ? `<svg viewBox="0 0 24 24"><path fill="${color || '#2AABEE'}" d="M12 0a12 12 0 1 0 0 24 12 12 0 0 0 0-24zm5.56 8.16-1.97 9.28c-.15.66-.54.82-1.09.51l-3-2.21-1.45 1.39c-.16.16-.3.3-.61.3l.21-3.05 5.56-5.02c.24-.21-.05-.33-.37-.12l-6.87 4.33-2.96-.92c-.64-.2-.66-.64.14-.95l11.57-4.46c.54-.2 1.01.13.84.95z"/></svg>`
     : `<svg viewBox="0 0 24 24" fill="${fill}" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${hl ? I[n].replace(/^<(\w+)/, `<$1 fill="${hl}"`) : I[n]}</svg>`;
   return <SvgXml xml={xml} width={size} height={size} />;
 }
