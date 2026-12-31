@@ -23,6 +23,7 @@ const I: Record<string, string> = {
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
   pin: '<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
   truck: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',
+  sort: '<path d="M8 5v14M4.5 15.5L8 19l3.5-3.5M16 19V5M12.5 8.5L16 5l3.5 3.5"/>',
   tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>',
   wallet: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M16 12h5M3 9h18"/>', chev: '<path d="M9 5l7 7-7 7"/>', ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', warn: '<path d="M12 4l9 16H3zM12 10v4M12 17v.1"/>', redo: '<path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4h4"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', plus: '<path d="M12 5v14M5 12h14"/>',
@@ -137,6 +138,9 @@ export function IconBtn({ n, onPress, label, bg, color, size = 44, badge }: { n:
 export function Badge({ n }: { n: number }) {
   return <View style={{ position: 'absolute', top: 2, right: 0, backgroundColor: RED, borderRadius: 999, paddingHorizontal: 5, minWidth: 16, alignItems: 'center' }}><T b size={10} color="#fff">{n}</T></View>;
 }
+export function Count({ n }: { n: number }) {
+  return <View style={{ backgroundColor: ACC, borderRadius: 10, minWidth: 20, height: 20, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' }}><T b size={13} color={INK} style={{ lineHeight: 18 }}>{n}</T></View>;
+}
 export function Chip({ title, on, onPress }: { title: string; on?: boolean; onPress?: () => void }) {
   const t = useTheme();
   return (
@@ -145,9 +149,10 @@ export function Chip({ title, on, onPress }: { title: string; on?: boolean; onPr
     </Pressable>
   );
 }
-export function Chips({ children, wrap, style }: { children: React.ReactNode; wrap?: boolean; style?: StyleProp<ViewStyle> }) {
+export type ScrollRef = React.ComponentRef<typeof ScrollView>;
+export function Chips({ children, wrap, style, innerRef }: { children: React.ReactNode; wrap?: boolean; style?: StyleProp<ViewStyle>; innerRef?: React.Ref<ScrollRef> }) {
   if (wrap) return <View style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, style]}>{children}</View>;
-  return <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[{ marginHorizontal: -20, flexGrow: 0 }, style]} contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingVertical: 2 }}>{children}</ScrollView>;
+  return <ScrollView ref={innerRef} horizontal showsHorizontalScrollIndicator={false} style={[{ marginHorizontal: -20, flexGrow: 0 }, style]} contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingVertical: 2 }}>{children}</ScrollView>;
 }
 
 // ---- экран, шапка, нижняя панель
@@ -186,7 +191,7 @@ export function Bar({ title, right, noBack }: { title?: string; right?: React.Re
 export function Sec({ title, more, onMore }: { title: string; more?: string; onMore?: () => void }) {
   const { width } = useWindowDimensions(), t = useTheme();
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 38, marginBottom: 12 }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 30, marginBottom: 12 }}>
       <T h size={width < 350 ? 20 : 24} style={{ flexShrink: 1 }}>{title}</T>
       {more && <Pressable onPress={onMore} accessibilityRole="button" hitSlop={8} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2 }}><T m mute>{more}</T>{more !== 'Очистить' && <Icon n="chev" size={18} color={t.mute} />}</Pressable>}
     </View>
@@ -258,11 +263,13 @@ export function Check({ label, value, onChange }: { label: string; value: boolea
     </Pressable>
   );
 }
-export function Seg({ items, value, onChange, scroll }: { items: [string, string][]; value: string; onChange: (k: string) => void; scroll?: boolean }) {
+// третье значение вкладки — счётчик на жёлтом кружке
+export function Seg({ items, value, onChange, scroll }: { items: [string, string, number?][]; value: string; onChange: (k: string) => void; scroll?: boolean }) {
   const t = useTheme();
-  const btns = items.map(([k, l]) => (
-    <Pressable key={k} onPress={() => onChange(k)} accessibilityRole="tab" accessibilityState={{ selected: value === k }} style={{ flexGrow: 1, flexShrink: scroll ? 0 : 1, flexBasis: scroll ? 'auto' : 0, paddingHorizontal: scroll ? 10 : 0, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderColor: value === k ? t.ink : 'transparent' }}>
+  const btns = items.map(([k, l, n]) => (
+    <Pressable key={k} onPress={() => onChange(k)} accessibilityRole="tab" accessibilityState={{ selected: value === k }} style={{ flexGrow: 1, flexShrink: scroll ? 0 : 1, flexBasis: scroll ? 'auto' : 0, paddingHorizontal: scroll ? 10 : 0, minHeight: 48, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderColor: value === k ? t.ink : 'transparent' }}>
       <T b={value === k} m size={15} color={value === k ? t.ink : t.mute} numberOfLines={1}>{l}</T>
+      {!!n && <Count n={n} />}
     </Pressable>
   ));
   if (scroll) return (

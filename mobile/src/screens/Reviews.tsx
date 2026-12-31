@@ -113,24 +113,11 @@ export function ReviewsBlock({ p }: { p: Product }) {
       ) : <T mute style={{ marginBottom: 10 }}>Отзывов пока нет.</T>}
       {!s.owner && (mine
         ? <Btn kind="ghost" icon="edit" title="Изменить мой отзыв" onPress={() => setOpen(p.id)} />
-        : ok ? <Btn title="Оценить товар" onPress={() => setOpen(p.id)} />
+        : ok ? <Btn kind="ghost" title="Оценить товар" onPress={() => setOpen(p.id)} />
         : <View style={{ backgroundColor: t.tile, borderRadius: 4, paddingHorizontal: 15, paddingVertical: 13 }}><T>{cust ? 'Оценить товар можно после того, как заказ с ним будет доставлен.' : 'Отзывы оставляют покупатели после доставки заказа.'}</T></View>)}
       {(all ? a : a.slice(0, 3)).map(r => <ReviewItem key={r.id} r={r} mine={!!mine && r.id === mine.id} />)}
       {a.length > 3 && !all && <Btn kind="ghost" style={{ marginTop: 12 }} title={`Показать все ${a.length} ${plural(a.length, 'отзыв', 'отзыва', 'отзывов')}`} onPress={() => setAll(true)} />}
       <ReviewSheet pid={open} onClose={() => setOpen(null)} />
-    </View>
-  );
-}
-
-// Кнопки «Оценить» для товаров доставленного заказа
-export function RateButtons({ pids, onRate }: { pids: { pid: string; name: string }[]; onRate: (pid: string) => void }) {
-  const s = useShop();
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-      {pids.filter(i => s.P(i.pid)).map(i => {
-        const rv = s.myRev(i.pid);
-        return <SmallBtn key={i.pid} hl={!rv} title={`${rv ? 'Ваша оценка ' + rv.stars : 'Оценить'}: ${i.name.length > 22 ? i.name.slice(0, 22) + '…' : i.name}`} onPress={() => onRate(i.pid)} />;
-      })}
     </View>
   );
 }
@@ -181,12 +168,12 @@ export function History({ navigation }: any) {
             <View key={x.pid} style={{ flexDirection: 'row', gap: 14, paddingVertical: 16, borderBottomWidth: 1, borderColor: t.line }}>
               {p ? <Pressable onPress={() => navigation.navigate('Product', { id: p.id })}><ProductImage p={p} radius={4} style={{ width: 92 }} /></Pressable> : <View style={{ width: 88, height: 88, borderRadius: 4, backgroundColor: t.tile }} />}
               <View style={{ flex: 1, gap: 4 }}>
-                <T m size={16} onPress={p ? () => navigation.navigate('Product', { id: p.id }) : undefined}>{x.name}</T>
-                <T mute size={14}>Последний раз {new Date(x.last).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}, всего {x.qty} шт{x.times > 1 ? ` · ${x.times} ${plural(x.times, 'раз', 'раза', 'раз')}` : ''}</T>
+                <T b size={16} onPress={p ? () => navigation.navigate('Product', { id: p.id }) : undefined}>{x.name}</T>
+                <T mute size={14}>Последний раз {new Date(x.last).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}, всего {x.qty}{'\u00a0'}шт{x.times > 1 ? ` · ${x.times} ${plural(x.times, 'раз', 'раза', 'раз')}` : ''}</T>
                 {p ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-                    <SmallBtn icon="cart" disabled={p.stock <= 0} title={p.stock > 0 ? 'Купить снова' : 'Нет в наличии'} onPress={() => { if (colorsOf(p).length > 1) { setBuy(p); return; } const k = cardKey(p); if (s.setCart(k, (s.cart[k] || 0) + 1)) s.toast('Добавлено в корзину'); }} />
-                    <SmallBtn hl={!rv} title={rv ? `Ваша оценка ${rv.stars}` : 'Оценить'} onPress={() => setOpen(p.id)} />
+                    <SmallBtn disabled={p.stock <= 0} title={p.stock > 0 ? 'Купить снова' : 'Нет в наличии'} onPress={() => { if (colorsOf(p).length > 1) { setBuy(p); return; } const k = cardKey(p); if (s.setCart(k, (s.cart[k] || 0) + 1)) s.toast('Добавлено в корзину'); }} />
+                    <SmallBtn hl={!rv} title={rv ? `Оценка ${rv.stars}` : 'Оценить'} onPress={() => setOpen(p.id)} />
                   </View>
                 ) : <T mute size={12}>Товара больше нет в магазине</T>}
               </View>

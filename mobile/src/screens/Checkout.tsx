@@ -1,8 +1,8 @@
 // Корзина, оформление заказа, адреса и промокод
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { INK, OK, RED, useTheme } from '../theme';
-import { colorsOf, colTx, DISTR, PAY, SHIP, STREETS, stFind } from '../data';
+import { ACC, INK, OK, RED, useTheme } from '../theme';
+import { colorsOf, colTx, DISTR, PAY, plural, SHIP, STREETS, stFind } from '../data';
 import { useShop } from '../store';
 import { fmtPh } from '../util';
 import {
@@ -27,7 +27,7 @@ export function Cart({ navigation }: any) {
         <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 92 }}><ProductImage p={p} color={pick ? '' : col} radius={4} /></Pressable>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-            <T m size={16} onPress={() => navigation.navigate('Product', { id })} style={{ flex: 1, lineHeight: 21 }}>{p.name}</T>
+            <T b size={16} onPress={() => navigation.navigate('Product', { id })} style={{ flex: 1, lineHeight: 21 }}>{p.name}</T>
             <View style={{ marginTop: -10, marginRight: -10 }}><IconBtn n="trash" label="Удалить" color={t.mute} onPress={() => s.removeFromCart(k)} /></View>
           </View>
           {pick && p.stock > 0 ? <>
@@ -47,12 +47,12 @@ export function Cart({ navigation }: any) {
         <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 92 }}><ProductImage p={p} color={pick ? '' : col} radius={4} /></Pressable>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-            <T m size={16} onPress={() => navigation.navigate('Product', { id })} style={{ flex: 1, lineHeight: 21 }}>{p.name}</T>
+            <T b size={16} onPress={() => navigation.navigate('Product', { id })} style={{ flex: 1, lineHeight: 21 }}>{p.name}</T>
             <View style={{ marginTop: -10, marginRight: -10 }}><IconBtn n="trash" label="Удалить" color={t.mute} onPress={() => s.removeFromCart(k)} /></View>
           </View>
           {!!col && <ColorName n={col} />}
           <T mute size={14}>{s.money(u)} за шт{opt ? <T b size={14} color={OK}>, опт</T> : null}</T>
-          {!opt && !!p.whole && left > 0 && left <= 5 && <View style={{ alignSelf: 'flex-start', backgroundColor: t.tile, borderRadius: 4, paddingHorizontal: 11, paddingVertical: 3, marginTop: 7 }}><T m size={13} color={INK}>Ещё {left} шт, цена {s.money(Math.min(p.whole, s.retail(p)))}</T></View>}
+          {!opt && !!p.whole && left > 0 && left <= 5 && <View style={{ borderLeftWidth: 3, borderColor: ACC, paddingLeft: 10, marginTop: 8 }}><T size={14}>Добавьте ещё {left} шт, и каждая будет по {s.money(Math.min(p.whole, s.retail(p)))}</T></View>}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, flexWrap: 'wrap', gap: 8 }}>
             <T xb size={19}>{s.money(u * q)}</T>
             <Qty small value={q} onChange={n => (n <= 0 ? s.removeFromCart(k) : s.setCart(k, n))} />
@@ -61,9 +61,10 @@ export function Cart({ navigation }: any) {
       </View>
     );
   });
+  const cnt = s.lines.reduce((a, l) => a + Math.max(0, l.q), 0);
   return (
     <Screen foot={<>
-      <View><T mute size={12}>Итого</T><T xb size={22}>{s.money(tot)}</T></View>
+      <View><T mute size={13}>{cnt} {plural(cnt, 'товар', 'товара', 'товаров')}</T><T xb size={22}>{s.money(tot)}</T></View>
       <Btn style={{ flex: 1 }} title="Оформить заказ" disabled={tot <= 0 && !s.lines.some(l => l.pick && l.p.stock > 0)} onPress={() => {
         if (s.needColor()) return;
         if (!s.session) { s.toCart.current = true; s.toast('Войдите, чтобы оформить заказ'); navigation.navigate('Me'); return; }
@@ -72,6 +73,7 @@ export function Cart({ navigation }: any) {
       }} />
     </>}>
       {head}{rows}
+      <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 14 }}><Icon n="truck" size={24} /><T mute size={14} style={{ flex: 1, lineHeight: 20 }}>Доставка по Бишкеку {s.money(SHIP[1].p)}, самовывоз бесплатно. Способ и адрес выберете на следующем шаге.</T></View>
     </Screen>
   );
 }

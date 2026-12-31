@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { F, INK, OK, RED, WARN, useTheme } from '../theme';
+import { ACC, F, INK, OK, RED, WARN, useTheme } from '../theme';
 import { CATS, COLORS, MAX_COL, STAT, colorsOf, initials, plural, MAX_PICB, MAX_PICS, type Order, type Pic, type Product, type Settings, type Status, type Supplier, WA_DEF } from '../data';
 import { useShop } from '../store';
 import { daysAgo, fmtPh, normPh, okQty } from '../util';
@@ -11,7 +11,6 @@ import { Bar, Btn, card, Check, Chip, Chips, Empty, Field, Icon, Photo, ProductI
 import { BgCutter, type Cutter } from '../components/BgCutter';
 import { ColorChips } from '../components/Colors';
 import { NotifCard, OrderCard } from './Account';
-import { SmallBtn } from './Reviews';
 
 // Следующий шаг заказа одной кнопкой
 const NEXT: Partial<Record<Status, [Status, string]>> = { new: ['work', 'Начать сборку'], work: ['ship', 'Передать в доставку'], ship: ['done', 'Отметить доставленным'] };
@@ -29,19 +28,18 @@ export function Admin({ navigation, route }: any) {
   if (!s.owner) return <Screen><Bar noBack title="Панель владельца" /><Empty icon="chart" title="Только для владельца" /></Screen>;
 
   const seg = <><Bar noBack title="Панель владельца" />
-    <Seg scroll items={[['sum', 'Сводка'], ['prod', 'Товары'], ['ord', 'Заказы' + (s.nNew ? ' •' : '')], ['sup', 'Поставщики'], ['set', 'Настройки']]} value={tab} onChange={setTab} /></>;
+    <Seg scroll items={[['sum', 'Сводка'], ['prod', 'Товары'], ['ord', 'Заказы', s.nNew || undefined], ['sup', 'Поставщики'], ['set', 'Настройки']]} value={tab} onChange={setTab} /></>;
   const row = (p: Product) => (
     <View key={p.id} style={{ flexDirection: 'row', gap: 13, paddingVertical: 14, borderBottomWidth: 1, borderColor: t.line }}>
       <View style={{ width: 68 }}><ProductImage p={p} radius={4} /></View>
       <View style={{ flex: 1 }}>
         <T b style={{ lineHeight: 20 }}>{p.name}</T>
-        <SupLine pid={p.id} />
-        <T m size={14} color={p.stock === 0 ? RED : p.stock < 10 ? WARN : t.ink}>Остаток: {p.stock} шт</T>
-        <T size={14}>{s.money(s.retail(p))}{p.whole ? `, опт ${s.money(p.whole)}` : ''}{p.disc ? `, −${p.disc}%` : ''}</T>
-        {colorsOf(p).length > 0 && <T mute size={12}>Цвета: {colorsOf(p).join(', ')}</T>}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10, marginTop: 2 }}><T b size={16}>{s.money(s.retail(p))}</T>{!!p.disc && <T b size={14} color={RED}>−{p.disc}%</T>}{!!p.whole && <T mute size={14}>опт {s.money(p.whole)}</T>}</View>
         <CostLine p={p} />
+        {colorsOf(p).length > 0 && <T mute size={13}>Цвета: {colorsOf(p).join(', ')}</T>}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4, marginTop: 7 }}><Stock n={p.stock} /><SupLine pid={p.id} /></View>
       </View>
-      <Pressable onPress={() => setEdit(p)} style={{ alignSelf: 'flex-start', borderWidth: 1, borderColor: t.rim, backgroundColor: t.card, borderRadius: 22, paddingHorizontal: 15, minHeight: 44, justifyContent: 'center' }}><T m size={14}>Изменить</T></Pressable>
+      <EditBtn name={p.name} onPress={() => setEdit(p)} />
     </View>
   );
 
@@ -63,14 +61,9 @@ export function Admin({ navigation, route }: any) {
         {[['all', 'Все'] as [string, string], ...Object.entries(STAT)].map(([k, l]) => <Chip key={k} on={of === k} onPress={() => setOf(k)} title={`${l} (${k === 'all' ? s.orders.length : s.orders.filter(o => o.status === k).length})`} />)}
       </Chips>
       {a.length ? a.map(o => (
-        <OrderCard key={o.id} o={o} admin>
-          <OrderWarn o={o} />
-          {NEXT[o.status] && <Btn title={NEXT[o.status]![1]} style={{ marginTop: 6 }} onPress={() => s.setStatus(o, NEXT[o.status]![0])} />}
-          {NEXT[o.status] && normPh(o.contact || o.phone).length >= 10 && <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
-            <SmallBtn icon="phone" title="Позвонить" onPress={() => Linking.openURL('tel:+' + normPh(o.contact || o.phone))} />
-            <SmallBtn icon="wa" title="Написать" onPress={() => Linking.openURL('https://wa.me/' + normPh(o.contact || o.phone))} />
-          </View>}
-          <T m size={14} style={{ marginTop: 6 }}>Статус</T>
+        <OrderCard key={o.id} o={o} admin warn={<OrderWarn o={o} />}>
+          {NEXT[o.status] && <Btn title={NEXT[o.status]![1]} onPress={() => s.setStatus(o, NEXT[o.status]![0])} />}
+          <T m size={14} style={{ marginBottom: -6 }}>Статус</T>
           <Chips wrap>{(Object.keys(STAT) as Status[]).map(k => <Chip key={k} title={STAT[k]} on={o.status === k} onPress={() => s.setStatus(o, k)} />)}</Chips>
         </OrderCard>
       )) : <Empty title="Заказов нет" />}
@@ -83,12 +76,12 @@ export function Admin({ navigation, route }: any) {
     const act = s.orders.filter(o => o.status !== 'cancel'), rev = act.reduce((a, o) => a + o.total, 0);
     const low = s.products.filter(p => p.stock < 10).sort((a, b) => a.stock - b.stock);
     const top = s.products.map(p => [p, s.sold(p.id)] as const).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 5), mx = top[0] ? top[0][1] : 1;
-    const kpi = (v: string | number, l: string) => <View style={[card(t), { flex: 1, padding: width < 350 ? 12 : 16 }]}><T xb size={width < 350 ? 18 : 24} numberOfLines={1} adjustsFontSizeToFit>{v}</T><T mute size={13}>{l}</T></View>;
+    const kpi = (v: string | number, l: string, go?: string, hot?: boolean) => <Pressable disabled={!go} onPress={() => go && setTab(go)} style={[card(t), { flex: 1, padding: width < 350 ? 12 : 16 }, hot && { backgroundColor: ACC, borderColor: ACC }]}><T xb size={width < 350 ? 18 : 24} numberOfLines={1} adjustsFontSizeToFit>{v}</T><T mute={!hot} size={14}>{l}</T></Pressable>, nn = s.orders.filter(o => o.status === 'new').length;
     body = <>
       <NotifCard owner />
       <View style={{ gap: 12, marginBottom: 8 }}>
-        <View style={{ flexDirection: 'row', gap: 12 }}>{kpi(s.orders.filter(o => o.status === 'new').length, 'новых заказов')}{kpi(act.length, 'заказов всего')}</View>
-        <View style={{ flexDirection: 'row', gap: 12 }}>{kpi(s.money(rev), 'выручка')}{kpi(s.products.length, 'товаров')}</View>
+        <View style={{ flexDirection: 'row', gap: 12 }}>{kpi(nn, plural(nn, 'новый заказ', 'новых заказа', 'новых заказов'), 'ord', nn > 0)}{kpi(act.length, plural(act.length, 'заказ', 'заказа', 'заказов') + ' всего', 'ord')}</View>
+        <View style={{ flexDirection: 'row', gap: 12 }}>{kpi(s.money(rev), 'выручка')}{kpi(s.products.length, plural(s.products.length, 'товар', 'товара', 'товаров'), 'prod')}</View>
       </View>
       <ProfitCard />
       <Sec title="Заканчиваются" more="Все товары" onMore={() => setTab('prod')} />
@@ -114,6 +107,16 @@ export function Admin({ navigation, route }: any) {
   );
 }
 
+// Остаток на складе: мало — жёлтый, нет — красный
+function Stock({ n }: { n: number }) {
+  const t = useTheme(), [bg, fg] = n === 0 ? ['#FBE6E0', '#A82318'] : n < 10 ? ['#FFF0C2', '#6B4400'] : [t.tile, t.ink];
+  return <View style={{ backgroundColor: bg, paddingHorizontal: 9, paddingVertical: 3 }}><T b size={13} color={fg}>{n === 0 ? 'Нет в наличии' : `${n} шт`}</T></View>;
+}
+function EditBtn({ name, onPress }: { name: string; onPress: () => void }) {
+  const t = useTheme();
+  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={'Изменить: ' + name} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: t.line, alignItems: 'center', justifyContent: 'center' }}><Icon n="edit" size={20} /></Pressable>;
+}
+
 // ---- себестоимость и прибыль: видит только владелец
 const markup = (price: number, cost: number) => (cost > 0 ? (price / cost - 1) * 100 : 0);
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -121,11 +124,11 @@ const sign = (n: number) => (n < 0 ? RED : OK);
 function CostLine({ p }: { p: Product }) {
   const s = useShop();
   const c = s.costOf(p.id);
-  if (!c) return <T size={12} color={WARN}>Себестоимость не указана</T>;
+  if (!c) return <T size={13} color={WARN}>Себестоимость не указана</T>;
   const a = s.retail(p) - c, w = s.wholeOf(p);
   return <>
-    <T mute size={12}>Себестоимость: <T b size={12}>{s.money(c)}</T></T>
-    <T mute size={12}>Прибыль: <T b size={12} color={sign(a)}>{s.money(a)}</T>{!!w && <> · опт <T b size={12} color={sign(w - c)}>{s.money(w - c)}</T></>}</T>
+    <T mute size={13}>Себестоимость: <T b size={13}>{s.money(c)}</T></T>
+    <T mute size={13}>Прибыль: <T b size={13} color={sign(a)}>{s.money(a)}</T>{!!w && <>, опт <T b size={13} color={sign(w - c)}>{s.money(w - c)}</T></>}</T>
   </>;
 }
 function CalcBox({ title, rows, total, after, style }: { title?: string; rows: [string, string][]; total: number; after?: [string, string]; style?: any }) {
@@ -208,7 +211,7 @@ function OrderWarn({ o }: { o: Order }) {
   if (o.promo) { const pr = s.promos.find(x => x.code === o.promo); if (!pr) w.push('промокода ' + o.promo + ' нет в настройках'); else if ((o.disc || 0) > Math.round(o.goods * pr.pct / 100) + 1) w.push('скидка больше, чем даёт промокод'); }
   if (o.total !== o.goods - (o.disc || 0) + (o.ship || 0)) w.push('итог не равен товары − скидка + доставка');
   if (!w.length) return null;
-  return <View style={{ backgroundColor: t.warnBg, borderRadius: 4, padding: 12, marginVertical: 8 }}><T size={13} color={t.warnInk}><T b size={13} color={t.warnInk}>Проверьте заказ:</T> {w.join('; ')}. Возможно, цены изменили после заказа или заказ подделан.</T></View>;
+  return <View style={{ backgroundColor: t.warnBg, borderRadius: 4, padding: 12 }}><T size={13} color={t.warnInk}><T b size={13} color={t.warnInk}>Проверьте заказ:</T> {w.join('; ')}. Возможно, цены изменили после заказа или заказ подделан.</T></View>;
 }
 
 function SettingsForm() {
@@ -478,8 +481,8 @@ function Suppliers({ onEditProduct }: { onEditProduct: (p: Product) => void }) {
       <T mute size={13} style={{ marginTop: 10, marginBottom: 4 }}>Этот раздел видите только вы, покупатели поставщиков не видят.</T>
       {a.length ? <>
         <View style={{ flexDirection: 'row', gap: 12, marginVertical: 10 }}>
-          <View style={[card(t), { flex: 1, padding: 16 }]}><T xb size={24}>{a.length}</T><T mute size={13}>поставщиков</T></View>
-          <View style={[card(t), { flex: 1, padding: 16 }]}><T xb size={24}>{fromS}</T><T mute size={13}>товаров от них</T></View>
+          <View style={[card(t), { flex: 1, padding: 16 }]}><T xb size={24}>{a.length}</T><T mute size={13}>{plural(a.length, 'поставщик', 'поставщика', 'поставщиков')}</T></View>
+          <View style={[card(t), { flex: 1, padding: 16 }]}><T xb size={24}>{fromS}</T><T mute size={13}>{plural(fromS, 'товар', 'товара', 'товаров')} от них</T></View>
         </View>
         {a.map(x => {
           const n = (x.pids || []).filter(s.P).length;
@@ -488,10 +491,10 @@ function Suppliers({ onEditProduct }: { onEditProduct: (p: Product) => void }) {
               <Av name={x.name} />
               <View style={{ flex: 1 }}>
                 <T b>{x.name}</T>
-                <T mute size={13}>{[x.person, x.phone && fmtPh(normPh(x.phone))].filter(Boolean).join(' · ') || 'Контакты не указаны'}</T>
+                <T mute size={13}>{[x.person, x.phone && fmtPh(normPh(x.phone))].filter(Boolean).join(', ') || 'Контакты не указаны'}</T>
                 <T mute size={12}>{n ? n + ' ' + plural(n, 'товар', 'товара', 'товаров') : 'Товары не привязаны'}</T>
               </View>
-              <View style={{ alignSelf: 'flex-start', borderWidth: 1, borderColor: t.rim, backgroundColor: t.card, borderRadius: 22, paddingHorizontal: 15, minHeight: 44, justifyContent: 'center' }}><T m size={14}>Открыть</T></View>
+              <Icon n="chev" color={t.mute} />
             </Pressable>
           );
         })}
@@ -528,8 +531,8 @@ function SupInfo({ x, onEdit, onEditProduct, onClose }: { x: Supplier; onEdit: (
       {ps.length ? ps.map(p => (
         <View key={p.id} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderColor: t.line }}>
           <View style={{ width: 52 }}><ProductImage p={p} radius={4} /></View>
-          <View style={{ flex: 1 }}><T b size={14}>{p.name}</T><T m size={14} color={p.stock === 0 ? RED : p.stock < 10 ? WARN : t.ink}>Остаток: {p.stock} шт</T></View>
-          <Pressable onPress={() => onEditProduct(p)} style={{ alignSelf: 'flex-start', borderWidth: 1, borderColor: t.rim, backgroundColor: t.card, borderRadius: 22, paddingHorizontal: 15, minHeight: 44, justifyContent: 'center' }}><T m size={14}>Изменить</T></Pressable>
+          <View style={{ flex: 1 }}><T b size={14}>{p.name}</T><View style={{ flexDirection: 'row', marginTop: 4 }}><Stock n={p.stock} /></View></View>
+          <EditBtn name={p.name} onPress={() => onEditProduct(p)} />
         </View>
       )) : <T mute size={14}>Пока ни один товар не привязан. Нажмите «Изменить», чтобы выбрать товары.</T>}
       <Btn icon="edit" title="Изменить" onPress={onEdit} />

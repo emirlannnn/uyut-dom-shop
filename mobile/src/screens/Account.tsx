@@ -1,15 +1,16 @@
 // Профиль, вход и регистрация покупателя, скрытый вход владельца, мои заказы
 import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, useWindowDimensions, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { ACC, INK, useTheme } from '../theme';
 import { colTx, plural, STAT, type Order } from '../data';
 import { type Proof, useShop } from '../store';
 import { authMsg, fmtPh, normPh, SAFE } from '../util';
 import { SmsSheet } from '../components/Sms';
 import { askPermission, permission, type Perm } from '../notify';
-import { Bar, Btn, card, Check, Empty, Field, Icon, OptRow, PwField, PwMatch, Screen, Seg, Sheet, T } from '../components/ui';
+import { Bar, Btn, card, Check, Empty, Field, Icon, IconBtn, OptRow, ProductImage, PwField, PwMatch, Screen, Seg, Sheet, T, WA_GREEN } from '../components/ui';
 import { HomeLogo } from '../components/HomeLogo';
-import { RateButtons, ReviewSheet, SmallBtn } from './Reviews';
+import { ReviewSheet, SmallBtn } from './Reviews';
 
 export function Login() {
   const s = useShop();
@@ -152,23 +153,50 @@ export function NotifCard({ owner }: { owner?: boolean }) {
 }
 
 const ST_BG: Record<string, [string, string]> = { new: [ACC, INK], work: [INK, '#fff'], ship: [INK, '#fff'], done: ['#DDF0E1', '#0F5E2C'] };
-export function OrderCard({ o, children, admin }: { o: Order; children?: React.ReactNode; admin?: boolean }) {
+export function OrderCard({ o, children, admin, warn, onRate }: { o: Order; children?: React.ReactNode; admin?: boolean; warn?: React.ReactNode; onRate?: (pid: string) => void }) {
+  const nav = useNavigation<any>();
   const s = useShop();
   const t = useTheme();
   const [bg, fg] = ST_BG[o.status] || [t.tile, t.ink];
   const date = new Date(o.date).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  const ph = normPh(o.contact || o.phone), act = !['done', 'cancel'].includes(o.status);
+  const inf = ([['pin', o.addr], ['truck', o.shipName], ['wallet', o.payName], ['edit', o.comment]] as [string, string | undefined][]).filter(x => x[1]);
+  const round = { backgroundColor: '#fff', borderRadius: 22 };
   return (
-    <View style={[card(t), { padding: 18, marginBottom: 12, gap: 9 }]}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-        <T xb size={18}>Заказ №{o.num}</T>
-        <View style={{ backgroundColor: bg, paddingHorizontal: 10, paddingVertical: 4 }}><T m size={14} color={fg}>{STAT[o.status]}</T></View>
+    <View style={[card(t), { padding: 16, marginBottom: 14, gap: 14 }]}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+        <View style={{ flex: 1 }}><T b size={18}>Заказ №{o.num}</T><T mute size={14}>{date}</T></View>
+        <View style={{ backgroundColor: bg, paddingHorizontal: 10, paddingVertical: 4 }}><T b size={14} color={fg}>{STAT[o.status]}</T></View>
       </View>
-      <T mute size={14}>{date}{admin ? ` · ${o.name}, ${fmtPh(o.contact || o.phone)}${(o as any).phoneOk === true ? ' (номер подтверждён)' : ''}` : ''}</T>
-      <T mute size={14}>{[o.addr, o.shipName, o.payName, o.comment].filter(Boolean).join(' · ')}</T>
-      <View style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.line, paddingVertical: 10, gap: 4 }}>{o.items.map((i, n) => <T key={n}>{`${(admin && s.P(i.pid)?.name) || i.name} — ${i.qty} шт × ${s.money(i.unit)}${i.opt ? ' (опт)' : ''}`}{!!colTx(i) && <T mute>{'\n' + colTx(i)}</T>}</T>)}</View>
+      {!admin && act && <Steps status={o.status} />}
+      {admin && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: t.tile, paddingVertical: 10, paddingLeft: 14, paddingRight: 8 }}>
+        <View style={{ flex: 1 }}><T b>{o.name}</T><T mute size={14}>{fmtPh(ph)}{(o as any).phoneOk === true ? ', номер подтверждён' : ''}</T></View>
+        {act && ph.length >= 10 && <>
+          <View style={round}><IconBtn n="phone" label="Позвонить" onPress={() => Linking.openURL('tel:+' + ph)} /></View>
+          <View style={round}><IconBtn n="wa" color={WA_GREEN} label="Написать в WhatsApp" onPress={() => Linking.openURL('https://wa.me/' + ph)} /></View>
+        </>}
+      </View>}
+      {warn}
+      <View style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.line }}>
+        {(o.items || []).map((i, n) => {
+          const p = s.P(i.pid), rate = !!onRate && o.status === 'done' && !!p, rv = rate ? s.myRev(i.pid) : null, open = () => nav.navigate('Product', { id: i.pid });
+          return (
+            <View key={n} style={{ flexDirection: 'row', gap: 12, paddingVertical: 12, borderTopWidth: n ? 1 : 0, borderColor: t.line }}>
+              {p ? <Pressable onPress={open} accessibilityLabel={i.name} style={{ width: 56 }}><ProductImage p={p} color={i.colors?.[0]?.n} radius={4} /></Pressable> : <View style={{ width: 56, height: 56, borderRadius: 4, backgroundColor: t.tile }} />}
+              <View style={{ flex: 1 }}>
+                <T onPress={p ? open : undefined} style={{ lineHeight: 20 }}>{(admin && p?.name) || i.name}</T>
+                <T mute size={14}>{i.qty} шт × {s.money(i.unit)}{i.opt ? ', опт' : ''}</T>
+                {!!colTx(i) && <T mute size={14}>{colTx(i)}</T>}
+                {rate && <View style={{ flexDirection: 'row', marginTop: 8 }}><SmallBtn hl={!rv} title={rv ? 'Ваша оценка ' + rv.stars : 'Оценить'} onPress={() => onRate!(i.pid)} /></View>}
+              </View>
+              <T b>{s.money(i.qty * i.unit)}</T>
+            </View>
+          );
+        })}
+      </View>
+      {inf.length > 0 && <View style={{ gap: 8 }}>{inf.map(([k, x]) => <View key={k} style={{ flexDirection: 'row', gap: 10 }}><Icon n={k} size={20} color={t.mute} /><T style={{ flex: 1, lineHeight: 20 }}>{x}</T></View>)}</View>}
       {!!o.promo && <T mute size={14}>Промокод {o.promo}: −{s.money(o.disc || 0)}</T>}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}><T>Итого</T><T xb size={20}>{s.money(o.total)}</T></View>
-      {!admin && <Steps status={o.status} />}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}><View><T>Итого</T>{!!o.ship && <T mute size={14}>с доставкой {s.money(o.ship)}</T>}</View><T b size={22}>{s.money(o.total)}</T></View>
       {children}
     </View>
   );
@@ -182,11 +210,11 @@ function Steps({ status }: { status: string }) {
   const at = STEPS.findIndex(x => x[0] === status);
   if (at < 0 || status === 'done') return null;
   return (
-    <View style={{ flexDirection: 'row', gap: 4, marginTop: 6 }}>
+    <View style={{ flexDirection: 'row', gap: 4 }}>
       {STEPS.map(([k, n], i) => (
         <View key={k} style={{ flex: 1, gap: 6 }}>
           <View style={{ height: 4, backgroundColor: i <= at ? INK : t.line }} />
-          <T m size={width < 350 ? 10.5 : 12} color={i <= at ? t.ink : t.mute} numberOfLines={1}>{n}</T>
+          <T m size={width < 350 ? 10.5 : 12} color={i <= at ? t.ink : t.mute} numberOfLines={1} adjustsFontSizeToFit>{n}</T>
         </View>
       ))}
     </View>
@@ -211,22 +239,21 @@ export function Orders({ navigation }: any) {
       <NotifCard />
       <Seg items={[['active', `Активные (${act.length})`], ['done', `Завершённые (${fin.length})`]]} value={f} onChange={k => setF(k as any)} />
       {f === 'done' && fin.some(o => o.status === 'done') && <OptRow icon="box" title="История покупок" sub="Купить снова и оценить товары" onPress={() => navigation.navigate('History')} />}
-      {a.length ? a.map(o => <OrderCard key={o.id} o={o}>
-        {o.status === 'done' && <RateButtons pids={o.items} onRate={setRate} />}
-        <View style={{ flexDirection: 'row', marginTop: 6 }}>{f === 'active'
-          ? !!s.waNum() && <SmallBtn icon="wa" title="Вопрос по заказу" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по заказу №' + o.num))} />
-          : <SmallBtn icon="redo" title="Повторить заказ" onPress={() => { if (s.repeatOrder(o)) navigation.navigate('Tabs', { screen: 'Cart' }); }} />}</View>
+      {a.length ? a.map(o => <OrderCard key={o.id} o={o} onRate={setRate}>
+        {f === 'active'
+          ? !!s.waNum() && <Btn kind="ghost" icon="wa" title="Вопрос по заказу" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по заказу №' + o.num))} />
+          : <Btn kind="ghost" icon="redo" title="Повторить заказ" onPress={() => { if (s.repeatOrder(o)) navigation.navigate('Tabs', { screen: 'Cart' }); }} />}
       </OrderCard>) : <Empty icon="orders" title="Заказов нет" text={f === 'active' ? 'Оформите заказ, и он появится здесь.' : 'Здесь будут доставленные и отменённые заказы.'} />}
       <ReviewSheet pid={rate} onClose={() => setRate(null)} />
     </Screen>
   );
 }
 
-function MenuRow({ icon, title, note, onPress, chev = true }: { icon: string; title: string; note?: string; onPress: () => void; chev?: boolean }) {
+function MenuRow({ icon, title, note, num, onPress, chev = true, last }: { icon: string; title: string; note?: string; num?: number; last?: boolean; onPress: () => void; chev?: boolean }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 58, borderBottomWidth: chev ? 1 : 0, borderColor: t.line }}>
-      <Icon n={icon} /><T m size={16} style={{ flex: 1 }}>{title}</T>{!!note && <View style={{ backgroundColor: ACC, paddingHorizontal: 11, paddingVertical: 2 }}><T b size={14}>{note}</T></View>}{chev && <Icon n="chev" color={t.mute} />}
+    <Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 58, borderBottomWidth: chev && !last ? 1 : 0, borderColor: t.line }}>
+      <Icon n={icon} /><T m size={16} style={{ flex: 1 }}>{title}</T>{!!note && <View style={{ backgroundColor: ACC, paddingHorizontal: 11, paddingVertical: 2 }}><T b size={14}>{note}</T></View>}{!!num && <T mute>{num}</T>}{chev && <Icon n="chev" color={t.mute} />}
     </Pressable>
   );
 }
@@ -235,7 +262,7 @@ export function Profile({ navigation }: any) {
   const s = useShop();
   const t = useTheme();
   if (!s.session) return <Login />;
-  const nAct = s.orders.filter(o => !['done', 'cancel'].includes(o.status)).length;
+  const my = s.orders.filter(o => !['done', 'cancel'].includes(o.status)).sort((a, b) => b.date - a.date), nAct = my.length, ao = s.owner ? undefined : my[0];
   const av = (c: React.ReactNode) => <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: INK, alignItems: 'center', justifyContent: 'center' }}>{c}</View>;
   const safeCard = s.safe !== 'ok' && (
     <View style={[card(t), { padding: 16, gap: 8, marginBottom: 14 }]}>
@@ -261,12 +288,18 @@ export function Profile({ navigation }: any) {
         {av(<T h size={25} color="#fff">{(s.profile.name || '?')[0]}</T>)}
         <View style={{ flex: 1 }}><T h size={23}>{s.profile.name}</T><T mute size={16}>{fmtPh(s.session.phone)}</T></View>
       </View>
+      {ao && <Pressable onPress={() => navigation.navigate('MyOrders')} accessibilityRole="button" style={[card(t), { padding: 16, marginBottom: 12, gap: 12 }]}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T b size={16}>Заказ №{ao.num}</T><T size={16}>{s.money(ao.total)}</T></View>
+        <Steps status={ao.status} />
+      </Pressable>}
       <View style={[card(t), { paddingHorizontal: 16, paddingVertical: 4 }]}>
         <MenuRow icon="orders" title="Мои заказы" note={nAct ? `${nAct} ${plural(nAct, 'активный', 'активных', 'активных')}` : undefined} onPress={() => navigation.navigate('MyOrders')} />
-        <MenuRow icon="box" title="История покупок" onPress={() => navigation.navigate('History')} />
-        <MenuRow icon="heart" title="Избранное" onPress={() => navigation.navigate('Favs')} />
-        <MenuRow icon="pin" title="Мои адреса" onPress={() => navigation.navigate('Addr')} />
-        {!!s.waNum() && <MenuRow icon="wa" title="Поддержка в WhatsApp" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по магазину ' + (s.settings.name || 'UiGo')))} />}
+        <MenuRow icon="redo" title="История покупок" onPress={() => navigation.navigate('History')} />
+        <MenuRow icon="heart" title="Избранное" num={s.favs.filter(s.P).length} onPress={() => navigation.navigate('Favs')} />
+        <MenuRow icon="pin" title="Мои адреса" num={s.addrs.length} last onPress={() => navigation.navigate('Addr')} />
+      </View>
+      {!!s.waNum() && <View style={[card(t), { paddingHorizontal: 16, paddingVertical: 4, marginTop: 12 }]}><MenuRow last icon="wa" title="Поддержка в WhatsApp" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по магазину ' + (s.settings.name || 'UiGo')))} /></View>}
+      <View style={[card(t), { paddingHorizontal: 16, paddingVertical: 4, marginTop: 12 }]}>
         <MenuRow icon="logout" title="Выйти" chev={false} onPress={s.logout} />
       </View>
       <NotifCard />
