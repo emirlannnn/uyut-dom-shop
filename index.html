@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>UiGo. Товары для дома и косметика</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#FFC72C">
+<meta name="theme-color" content="#0D0805">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=10">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=10">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -23,19 +23,14 @@
 @font-face{font-family:'Golos Text';font-weight:400 800;font-display:swap;src:url(fonts/golos-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:'JetBrains Mono';font-weight:700;font-display:swap;src:url(fonts/jbmono-cyrillic.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:'JetBrains Mono';font-weight:700;font-display:swap;src:url(fonts/jbmono-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-/* заставка: тот же логотип крупно. Лампа опускается, загорается и качается (и при «Уменьшении движения»: просьба владельца) */
-#splash{position:fixed;inset:0;z-index:100;background:#FFE7A6;display:grid;place-items:center;transition:opacity .6s ease,transform .6s ease;overflow:hidden}
+/* заставка: видео владельца (logo/opening.mp4) во весь экран, без кнопок. Кадр вытянут 1080×2640: шнур лампы доходит до верха, фон ролика и экрана один */
+#splash{position:fixed;inset:0;z-index:100;background:#0D0805;display:grid;place-items:center;transition:opacity .6s ease,transform .6s ease;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 #splash.out{opacity:0;transform:scale(1.08);pointer-events:none}
-#splash button{position:absolute;right:16px;top:calc(14px + env(safe-area-inset-top));color:var(--ink,#2A1D18);font:500 15px var(--text);min-height:44px;padding:8px 12px;background:none;border:0}
-.spl{position:relative;width:min(76vw,380px);aspect-ratio:1.05}.spl img{position:absolute;inset:0;width:100%;height:100%}
-.spl-drop,.spl-lamp{position:absolute;inset:0}.spl-lamp{transform-origin:49.9% -90%;animation:splSwing 2.4s ease-in-out infinite;will-change:transform}
-.spl-lamp i{position:absolute;left:48.6%;width:2.6%;bottom:99.8%;height:100vh;background:linear-gradient(90deg,transparent,#53300F 10%,#96603A 45%,#6A3E1E 75%,#331D04 90%,transparent)}
-.spl-drop{animation:splDrop .9s cubic-bezier(.2,.9,.3,1.1) both}.spl-on{animation:splOn .9s 1.05s steps(1,end) both}.spl-txt{animation:splTxt .7s 1.45s cubic-bezier(.2,.8,.2,1) both}
-@keyframes splSwing{0%,100%{transform:rotate(-2.6deg)}50%{transform:rotate(2.6deg)}}
-@keyframes splDrop{from{transform:translateY(-100vh)}to{transform:none}}
-@keyframes splOn{0%{opacity:0}5%{opacity:1}12%{opacity:0}22%{opacity:.8}30%{opacity:0}40%,100%{opacity:1}}
-@keyframes splTxt{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.spl-drop,.spl-txt{animation:none}}
+#splash video,#splash img{grid-area:1/1;width:min(100vw,max(41vh,480px));aspect-ratio:1080/2640;height:auto;opacity:0;pointer-events:none;-webkit-mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+#splash.play video{opacity:1}
+/* телефон не дал запустить видео (энергосбережение, нет сети): проявляется последний кадр, значок «play» не виден */
+#splash.still img{opacity:1;transition:opacity .7s ease}
+#splash video::-webkit-media-controls,#splash video::-webkit-media-controls-start-playback-button{display:none!important;-webkit-appearance:none}
 /* рилсы */
 .reelrow{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:0 calc(var(--gut)*-1);padding:2px var(--gut);scroll-snap-type:x proximity;scroll-padding:0 var(--gut)}
 .rtile{flex:0 0 128px;aspect-ratio:9/16;border-radius:var(--r3);overflow:hidden;position:relative;background:var(--navy);scroll-snap-align:start;text-align:left}
@@ -475,23 +470,23 @@ nav.tabs button{color:var(--ink)}nav.tabs button.on:not(.nlogo){background:#fff;
 @media(min-width:600px) and (max-width:899px){.app,nav.tabs .in,.foot .in{max-width:760px}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.hero{max-height:560px;width:calc(100% + var(--gut)*2)}.ban,.bans1 .ban{flex-basis:70%}.cats{grid-template-columns:repeat(8,minmax(0,1fr));gap:12px}}
 @media print{nav.tabs,.foot{display:none}}
 </style>
-<link rel="preload" as="image" href="logo/glow.webp">
-<link rel="preload" as="image" href="logo/letters.webp">
-<link rel="preload" as="image" href="logo/lamp-off.webp">
-<link rel="preload" as="image" href="logo/lamp.webp">
+<link rel="preload" as="image" href="logo/opening.webp">
 </head>
 <body>
 <div id="splash" aria-hidden="true">
-<div class="spl"><img class="spl-on" src="logo/glow.webp" alt="" decoding="sync"><img class="spl-txt" src="logo/letters.webp" alt="" decoding="sync"><div class="spl-drop"><div class="spl-lamp"><i></i><img src="logo/lamp-off.webp" alt="" decoding="sync"><img class="spl-on" src="logo/lamp.webp" alt="" decoding="sync"></div></div></div>
-<button type="button" id="splx">Пропустить</button>
+<video src="logo/opening.mp4" muted autoplay playsinline preload="auto" disablepictureinpicture disableremoteplayback tabindex="-1"></video>
+<img src="logo/opening.webp" alt="">
 </div>
-<script>(function(){var d=document.getElementById('splash'),done=false;
-function end(){if(done)return;done=true;d.classList.add('out');setTimeout(function(){d.remove()},650)}
-if(window.__nosplash){d.remove();return}
-document.getElementById('splx').addEventListener('click',end);d.addEventListener('click',end);
-function go(){setTimeout(end,matchMedia('(prefers-reduced-motion: reduce)').matches?2600:3700)}
-go();
-setTimeout(end,6000)})();</script>
+<script>(function(){var d=document.getElementById('splash'),v=d.querySelector('video'),tc=document.querySelector('meta[name=theme-color]'),done=false,on=false,still=false;
+function bar(){tc.content='#FFC72C'}
+function end(){if(done)return;done=true;bar();d.classList.add('out');setTimeout(function(){d.remove()},650)}
+if(window.__nosplash){bar();d.remove();return}
+function pic(){if(on||still||done)return;still=true;v.pause();d.classList.add('still');setTimeout(end,2200)}
+v.muted=true;
+v.addEventListener('playing',function(){if(on||still)return;on=true;d.classList.add('play');setTimeout(end,6000)});
+v.addEventListener('ended',end);v.addEventListener('error',pic);
+var p=v.play();if(p&&p.catch)p.catch(pic);
+setTimeout(pic,3000);setTimeout(end,10000)})();</script>
 
 <div class="app" id="app"></div>
 <nav class="tabs" id="tabs"></nav>

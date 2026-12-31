@@ -1,6 +1,6 @@
 // UiGo: работа как приложение. Сначала сеть, без сети — сохранённая копия.
-const C='uigo-v14';
-self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','manifest.webmanifest','icons/icon-192.png','fonts/golos-cyrillic.woff2','fonts/golos-latin.woff2','logo/glow.webp','logo/letters.webp','logo/lamp-off.webp','logo/lamp.webp','cat/kitchen.webp','cat/textile.webp','cat/storage.webp','cat/clean.webp','cat/decor.webp','cat/light.webp','cat/bath.webp','cat/beauty.webp','cat/sale.webp']).catch(()=>{})))});
+const C='uigo-v15';
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','manifest.webmanifest','icons/icon-192.png','fonts/golos-cyrillic.woff2','fonts/golos-latin.woff2','logo/glow.webp','logo/letters.webp','logo/lamp-off.webp','logo/lamp.webp','logo/opening.webp','cat/kitchen.webp','cat/textile.webp','cat/storage.webp','cat/clean.webp','cat/decor.webp','cat/light.webp','cat/bath.webp','cat/beauty.webp','cat/sale.webp']).catch(()=>{})))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin||r.headers.has('range')||/\.(mp4|mov|webm)$/i.test(new URL(r.url).pathname))return;
  const fresh=r.mode==='navigate'||/\/(index\.html)?$|\.js$/.test(new URL(r.url).pathname);
