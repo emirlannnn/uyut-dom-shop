@@ -11,7 +11,8 @@ const db = getFirestore();
 const APP_URL = 'https://emirlannnn.github.io/uyut-dom-shop/';
 const STAT = {new: 'Новый', work: 'Собирается', ship: 'В пути', done: 'Доставлен', cancel: 'Отменён'};
 const SMSG = {work: 'Мы собираем ваш заказ', ship: 'Заказ передан в доставку', done: 'Заказ доставлен. Спасибо за покупку!', cancel: 'Заказ отменён', new: 'Заказ принят'};
-const money = n => Math.round(n || 0).toLocaleString('ru-RU') + ' сом';
+// По умолчанию эти же уведомления доставляет Cloudflare Worker.
+const orderPushEnabled = () => process.env.ORDER_PUSH_SOURCE === 'functions';
 
 // Владелец — аккаунт, uid которого записан в meta/owner
 async function ownerUids() {
@@ -42,15 +43,17 @@ async function sendTo(uids, msg) {
 }
 
 exports.onNewOrder = onDocumentCreated('orders/{id}', async ev => {
+  if (!orderPushEnabled()) return;
   const o = ev.data && ev.data.data(); if (!o) return;
   await sendTo(await ownerUids(), {
     title: 'Новый заказ №' + o.num,
-    body: (o.name || 'Покупатель') + ' · ' + money(o.total) + ' · ' + (o.items || []).length + ' поз.',
+    body: 'Откройте панель магазина, чтобы посмотреть заказ.',
     tag: 'order-' + o.num,
   });
 });
 
 exports.onOrderStatus = onDocumentUpdated('orders/{id}', async ev => {
+  if (!orderPushEnabled()) return;
   const a = ev.data.before.data(), b = ev.data.after.data();
   if (!a || !b || a.status === b.status || !b.uid) return;
   await sendTo([b.uid], {
