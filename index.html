@@ -1440,6 +1440,7 @@ document.addEventListener('click',e=>{
  if(d.rep){const o=myOrders().find(x=>x.id===d.rep);if(!o)return;let miss=0,ok=0;(o.items||[]).forEach(i=>{const p=P(i.pid);if(!p||!(p.stock>0)){miss++;return}const c=cart();st.oid='';((i.colors||[]).length&&colorsOf(p).length?i.colors:[{n:'',q:i.qty}]).forEach(x=>{const k=x.n?keyOf(p.id,x.n):cardKey(p);c[k]=Math.min(Math.floor(p.stock),(c[k]||0)+x.q)});ok++});save();if(!ok){toast('Этих товаров сейчас нет в наличии');return}tab('cart');toast(miss?'Добавили в корзину, кроме закончившихся':'Товары из заказа в корзине');return}
  if(d.myf){st.myF=d.myf;render();return}
  if(d.lm){st.lm=d.lm;render();return}
+ if('tgoff' in d){t.disabled=true;tgLoad('off').then(()=>tgLoad());toast('Уведомления в Telegram выключены');return}
  if('logout' in d){st.lm='in';if(CLOUD){FB&&pushOff().then(()=>FB.auth.signOut());return}S.session=null;save();tab('home',true);toast('Вы вышли');return}
  if('install' in d){installApp();return}
  if('waf' in d){if(waNum())window.open(waUrl('Здравствуйте! Не помню пароль от аккаунта на этот номер. Помогите восстановить вход'),'_blank','noopener');return}
@@ -1503,7 +1504,7 @@ document.addEventListener('change',e=>{
  if(t.dataset.ost){const o=S.orders.find(x=>x.id===t.dataset.ost),was=o.status;o.status=t.value;
   if(t.value==='cancel'&&was!=='cancel')o.items.forEach(i=>{const p=P(i.pid);if(p&&okQty(i.qty))p.stock+=i.qty});
   if(was==='cancel'&&t.value!=='cancel')o.items.forEach(i=>{const p=P(i.pid);if(p&&okQty(i.qty))p.stock=Math.max(0,p.stock-i.qty)});
-  if(CLOUD){const b=FB.db.batch();b.update(FB.db.collection('orders').doc(o.id),{status:o.status});if(o.at&&o.promo&&t.value==='cancel')b.delete(FB.db.collection('promoUses').doc(o.uid+'_'+o.promo));if((t.value==='cancel')!==(was==='cancel'))o.items.forEach(i=>{const p=P(i.pid);if(p)b.update(FB.db.collection('products').doc(p.id),{stock:p.stock})});b.commit().catch(cErr)}
+  if(CLOUD){const b=FB.db.batch();b.update(FB.db.collection('orders').doc(o.id),{status:o.status,stAt:firebase.firestore.FieldValue.serverTimestamp()});if(o.at&&o.promo&&t.value==='cancel')b.delete(FB.db.collection('promoUses').doc(o.uid+'_'+o.promo));if((t.value==='cancel')!==(was==='cancel'))o.items.forEach(i=>{const p=P(i.pid);if(p)b.update(FB.db.collection('products').doc(p.id),{stock:p.stock})});b.commit().catch(cErr)}
   save();render();toast('Статус: '+STAT[t.value]);return}
  if(t.id==='rlF'&&t.files[0]&&st.rup){const f=t.files[0];
   if(!/^video\//.test(f.type)&&!/\.(mp4|mov|webm|m4v|3gp)$/i.test(f.name)){toast('Выберите видеофайл');t.value='';return}
@@ -1617,10 +1618,25 @@ function remindOwner(){if(!owner())return;const a=actOrders();if(!a.length)retur
  buzz();toast('Незавершённых заказов: '+a.length);sysNote('Напоминание: незавершённых заказов '+a.length,(n?'Новых: '+n+'. ':'')+'Откройте панель, чтобы обработать их.','remind')}
 setInterval(()=>{if(!owner())return;const k='uigo_remind',l=+localStorage.getItem(k)||0;if(Date.now()-l>=3600e3){localStorage.setItem(k,Date.now());if(l)remindOwner()}},60e3);
 function notifCard(cust){if(!CLOUD)return'';const N=window.Notification,p=N?N.permission:'none';
- if(cust)return p==='granted'?'':`<div class="ncard"><b>Уведомления о заказе</b><span class="muted" >${p==='denied'?'Запрещены в браузере. Разрешите уведомления для этого сайта в настройках браузера.':p==='none'?'Этот браузер не умеет показывать уведомления. На iPhone установите приложение на экран «Домой».':'Включите, чтобы узнавать, когда заказ собирают, отправляют и доставляют.'}</span>${p==='default'?'<button class="btn" data-notif>Включить уведомления</button>':''}</div>`;
- return`<div class="ncard"><b>Уведомления о новых заказах</b><span class="muted" >${p==='granted'?'Включены. Новый заказ придёт со звуком и уведомлением, а раз в час — напоминание о незавершённых заказах.':p==='denied'?'Запрещены в браузере. Разрешите уведомления для этого сайта в настройках браузера. Звук и счётчик работают и так.':p==='none'?'Этот браузер не умеет показывать уведомления. На iPhone установите приложение на экран «Домой». Звук и счётчик работают.':'Новый заказ придёт со звуком и счётчиком. Включите, чтобы приходило и системное уведомление.'}</span>${p==='default'?'<button class="btn" data-notif>Включить уведомления</button>':''}</div>`}
-async function pushReg(){try{if(!(FB&&FB.msg&&CFG.vapidKey&&me()&&window.Notification&&Notification.permission==='granted'))return;
- const reg=await navigator.serviceWorker.ready;const t=await FB.msg.getToken({vapidKey:CFG.vapidKey,serviceWorkerRegistration:reg});if(!t)return;
+ if(cust)return tgCard(1)+(p==='granted'?'':`<div class="ncard"><b>Уведомления о заказе</b><span class="muted" >${p==='denied'?'Запрещены в браузере. Разрешите уведомления для этого сайта в настройках браузера.':p==='none'?'Этот браузер не умеет показывать уведомления. На iPhone установите приложение на экран «Домой».':'Включите, чтобы узнавать, когда заказ собирают, отправляют и доставляют.'}</span>${p==='default'?'<button class="btn" data-notif>Включить уведомления</button>':''}</div>`);
+ return tgCard()+`<div class="ncard"><b>Уведомления о новых заказах</b><span class="muted" >${p==='granted'?'Включены. Новый заказ придёт со звуком и уведомлением, а раз в час — напоминание о незавершённых заказах.':p==='denied'?'Запрещены в браузере. Разрешите уведомления для этого сайта в настройках браузера. Звук и счётчик работают и так.':p==='none'?'Этот браузер не умеет показывать уведомления. На iPhone установите приложение на экран «Домой». Звук и счётчик работают.':'Новый заказ придёт со звуком и счётчиком. Включите, чтобы приходило и системное уведомление.'}</span>${p==='default'?'<button class="btn" data-notif>Включить уведомления</button>':''}</div>`}
+/* Уведомления в Telegram приходят и при закрытом магазине. Их шлёт sms-worker, ссылка на бота привязана к аккаунту */
+let tgN=null,tgT=null,tgWait=0;
+async function tgLoad(op){const u=FB&&FB.auth.currentUser;if(!u||!smsApi())return;
+ const was=tgN&&tgN.uid===u.uid?tgN:null;tgN={...(was||{}),uid:u.uid,t:Date.now()};
+ try{const j=await smsCall('/notify',{idToken:await u.getIdToken(),op:op||'link'});if(!FB.auth.currentUser||FB.auth.currentUser.uid!==u.uid)return;
+  tgN={uid:u.uid,on:j.on,link:j.link||'',t:Date.now()};if(j.on&&was&&was.on===false){tgWait=0;toast('Уведомления придут в Telegram')}
+  if(!was||was.on!==j.on||was.link!==tgN.link)refresh()}catch(e){}}
+function tgCard(cust){const u=FB&&FB.auth.currentUser;if(!u||!smsApi())return'';
+ if(!tgN||tgN.uid!==u.uid){setTimeout(tgLoad,0);tgN={uid:u.uid,t:Date.now()};return''}
+ if(!tgT)tgT=setInterval(()=>{if(document.hidden||!tgN||!document.getElementById('tgN'))return;const a=Date.now()-tgN.t;if(a>240e3||(Date.now()<tgWait&&a>2500))tgLoad()},1000);
+ if(tgN.on)return`<div class="ncard" id="tgN"><b>Telegram подключён</b><span class="muted">${cust?'Статус каждого заказа придёт сообщением от бота UiGo.':'Каждый новый заказ придёт сообщением от бота UiGo.'}</span><button class="link" data-tgoff>Выключить</button></div>`;
+ return tgN.link?`<div class="ncard" id="tgN"><b>${cust?'Статус заказа в Telegram':'Новые заказы в Telegram'}</b><span class="muted">Сообщения приходят, даже когда магазин закрыт. Откроется бот UiGo: нажмите «Старт».</span><a class="btn" href="${esc(tgN.link)}" target="_blank" rel="noopener" data-tgon>${TGI}Получать в Telegram</a></div>`:''}
+document.addEventListener('click',e=>{if(e.target.closest('[data-tgon]'))tgWait=Date.now()+180e3});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()<tgWait)tgLoad()});
+async function pushReg(){try{if(!(CLOUD&&FB&&me()&&window.Notification&&Notification.permission==='granted'&&'PushManager' in window&&'serviceWorker' in navigator))return;
+ if(!FB.msg){await loadJs(FBJS+'firebase-messaging-compat.js');if(!firebase.messaging.isSupported())return;FB.msg=firebase.messaging()}
+ const reg=await navigator.serviceWorker.ready,t=await FB.msg.getToken({serviceWorkerRegistration:reg});if(!t||!me())return;
  await FB.db.collection('users').doc(me().uid).set({fcm:firebase.firestore.FieldValue.arrayUnion(t),isOwner:owner()},{merge:true});localStorage.setItem('uigo_fcm',t)}catch(e){console.warn('push',e)}}
 async function pushOff(){try{const t=localStorage.getItem('uigo_fcm');if(t&&me())await FB.db.collection('users').doc(me().uid).update({fcm:firebase.firestore.FieldValue.arrayRemove(t)});localStorage.removeItem('uigo_fcm')}catch(e){}}
 function askNotif(){if(!window.Notification){toast('Уведомления здесь недоступны');return}Notification.requestPermission().then(p=>{render();if(p==='granted')pushReg();toast(p==='granted'?'Уведомления включены':'Уведомления не разрешены')})}
@@ -1766,10 +1782,11 @@ async function directPlace(k,a,oid){
  return num;
 }
 const loadJs=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+const FBJS='https://cdn.jsdelivr.net/npm/firebase@13.4.0/';
 async function cloudInit(){
- const v='13.4.0',b='https://cdn.jsdelivr.net/npm/firebase@'+v+'/';
- try{await loadJs(b+'firebase-app-compat.js');await loadJs(b+'firebase-auth-compat.js');await loadJs(b+'firebase-firestore-compat.js');if(CFG.vapidKey&&'PushManager' in window&&'serviceWorker' in navigator)await loadJs(b+'firebase-messaging-compat.js').catch(()=>{})}catch(e){A.innerHTML='<div class="empty"><h3>Нет соединения</h3><p>Не удалось загрузить приложение. Проверьте интернет и обновите страницу.</p></div>';return}
- firebase.initializeApp(CFG.config);FB={auth:firebase.auth(),db:firebase.firestore()};try{if(firebase.messaging&&firebase.messaging.isSupported())FB.msg=firebase.messaging()}catch(e){}
+ const b=FBJS;
+ try{await loadJs(b+'firebase-app-compat.js');await loadJs(b+'firebase-auth-compat.js');await loadJs(b+'firebase-firestore-compat.js');}catch(e){A.innerHTML='<div class="empty"><h3>Нет соединения</h3><p>Не удалось загрузить приложение. Проверьте интернет и обновите страницу.</p></div>';return}
+ firebase.initializeApp(CFG.config);FB={auth:firebase.auth(),db:firebase.firestore()};
  if(CFG.emulator){FB.auth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});FB.auth.settings.appVerificationDisabledForTesting=true;FB.db.useEmulator('127.0.0.1',8080)}
  // Владелец — аккаунт, чей uid записан в meta/owner. Адрес на phone.uyut.app для этого не годится: домен чужой.
  // Пока документа нет, узнаём по старому адресу (ownerHash) и сразу создаём его.
