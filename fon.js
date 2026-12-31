@@ -81,6 +81,28 @@ function compose({w,h,d},a,bg,under){
  q.fillStyle=under;q.fillRect(0,0,OUT,OUT);q.imageSmoothingQuality='high';q.drawImage(c,x0,y0,W,H,(OUT-W*z)/2,(OUT-H*z)/2,W*z,H*z);
  return s.toDataURL('image/jpeg',.86).replace('image/jpeg;','image/jpeg;cut=1;');
 }
+// До 31.12.2026 подложка была бежевой и сохранялась внутри фото. whitePhoto меняет её на белую и не трогает сам товар:
+// заливает бежевое от краёв и в просветах (между ручкой и кастрюлей), а у мягкого края товара вычитает бежевый оттенок.
+// Вернёт новый data: или null, если бежевой подложки у фото нет.
+const OLD=[234,220,203];
+window.whitePhoto=function(im,cut){
+ const w=im.naturalWidth,h=im.naturalHeight,N=w*h,c=canvas(w,h),g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);
+ const m=g.getImageData(0,0,w,h),d=m.data;let n=0,ok=0;
+ const edge=i=>{n++;if(dist(d,i*4,OLD)<8)ok++};for(let x=0;x<w;x++){edge(x);edge((h-1)*w+x)}for(let y=0;y<h;y++){edge(y*w);edge(y*w+w-1)}
+ if(ok/n<.9)return null;
+ const out=new Uint8Array(N),seen=new Uint8Array(N),q=new Int32Array(N);
+ for(let s=0;s<N;s++){if(seen[s]||dist(d,s*4,OLD)>=7)continue;
+  let t=0,e=0,side=false,dev=0;seen[s]=1;q[e++]=s;const add=i=>{if(!seen[i]&&dist(d,i*4,OLD)<7){seen[i]=1;q[e++]=i}};
+  while(t<e){const i=q[t++],x=i%w;dev+=dist(d,i*4,OLD);if(x)add(i-1);else side=true;if(x<w-1)add(i+1);else side=true;if(i>=w)add(i-w);else side=true;if(i<N-w)add(i+w);else side=true}
+  // просвет внутри товара почти идеально ровный; похожая по цвету часть самого товара — нет
+  if(side||(e>40&&dev/e<2.5))for(let k=0;k<e;k++)out[q[k]]=1}
+ const src=new Uint8ClampedArray(d);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,j=i*4;if(out[i]){d[j]=d[j+1]=d[j+2]=255;continue}
+  let near=0,mx=0;for(let v=-3;v<=3;v++)for(let u=-3;u<=3;u++){const X=x+u,Y=y+v;if(X<0||Y<0||X>=w||Y>=h)continue;const k=Y*w+X;if(out[k])near++;else mx=Math.max(mx,dist(src,k*4,OLD))}
+  if(near>40&&dist(src,j,OLD)<30){d[j]=d[j+1]=d[j+2]=255;continue} // одиночные точки от сжатия JPEG
+  if(near){const a=clamp(dist(src,j,OLD)/(mx||1));for(let k=0;k<3;k++)d[j+k]=src[j+k]+(1-a)*(255-OLD[k])}}
+ g.putImageData(m,0,0);const u=c.toDataURL('image/jpeg',.9);return cut?u.replace('image/jpeg;','image/jpeg;cut=1;'):u;
+};
 // mode: 'auto' или 'plain' (заливка). Вернёт {url, plain}: plain — есть ли смысл предлагать другой способ. null — товар не отделился.
 window.cutPhoto=async function(im,under,mode){
  const p=read(im),own=ownAlpha(p),bg=own?null:plainBg(p),done=(a,b)=>{const url=compose(p,a,b,under);return url&&{url,plain:!!bg}};
