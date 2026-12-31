@@ -396,6 +396,7 @@ input.code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:26px;fo
 .cst{font-size:13px;color:var(--mute)}.cst b{color:var(--ink);font-weight:600}.cst.none{color:var(--warn)}
 .stock{font-weight:500}.stock.low{color:var(--warn)}.stock.zero{color:var(--red)}
 .pcalc{padding:16px;display:grid;gap:7px;font-size:15px;align-content:start}.pcalc h4{margin:0 0 2px;font:600 16px/1.25 var(--disp)}
+#sad{display:grid;gap:14px}.wk{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center}.wk b{display:block;font-weight:600}.wk span{font-size:14px;color:var(--mute)}.wk button{height:44px;display:grid;place-items:center}.wk button:last-child svg{transform:scaleX(-1)}.wk button:disabled{opacity:.25;cursor:default}
 .pcalc>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px}.pcalc span{color:var(--mute);font-size:14px}.pcalc b{font-weight:600}.pcalc .tot b{font:600 20px/1.3 var(--disp)}
 .sav{width:52px;height:52px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font:700 17px/1 var(--disp);flex:none}
 .sinfo{display:grid;gap:9px;margin:4px 0 8px}.sinfo div{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;font-size:15px}.sinfo span{color:var(--mute)}.sinfo b{font-weight:500}
@@ -605,9 +606,14 @@ const pct=n=>(Math.round(n*10)/10).toLocaleString('ru-RU')+'%';
 const markup=(price,cost)=>cost>0?(price/cost-1)*100:0;
 const wholeOf=p=>p.whole>0?Math.min(p.whole,retail(p)):0;
 // Итог продаж: выручка за товары без доставки, себестоимость и прибыль. Товары без себестоимости в прибыль не входят.
-function profitSum(){let rev=0,cost=0,miss=0;const no=new Set();
- S.orders.filter(o=>o.status!=='cancel').forEach(o=>{const k=o.goods>0?1-(o.disc||0)/o.goods:1;(o.items||[]).forEach(i=>{const c=costAt(i.pid,o.date),v=i.unit*i.qty*k;if(c){rev+=v;cost+=c*i.qty}else{miss+=v;no.add(i.pid)}})});
+// from и to — границы по дате заказа, без них считается всё время.
+function profitSum(from=0,to=Infinity){let rev=0,cost=0,miss=0;const no=new Set();
+ S.orders.filter(o=>o.status!=='cancel'&&o.date>=from&&o.date<to).forEach(o=>{const k=o.goods>0?1-(o.disc||0)/o.goods:1;(o.items||[]).forEach(i=>{const c=costAt(i.pid,o.date),v=i.unit*i.qty*k;if(c){rev+=v;cost+=c*i.qty}else{miss+=v;no.add(i.pid)}})});
  return{rev,cost,profit:rev-cost,miss,no:no.size}}
+// Садака: 10% от прибыли за неделю, с понедельника по воскресенье. ago — сколько недель назад. При убытке садака 0.
+const SADAKA=.1;
+function weekOf(ago){const a=new Date();a.setHours(0,0,0,0);a.setDate(a.getDate()-(a.getDay()+6)%7-ago*7);const b=new Date(a);b.setDate(b.getDate()+7);return[a,b]}
+function sadaka(ago){const[a,b]=weekOf(ago),x=profitSum(+a,+b);return{...x,a,b,sum:Math.round(Math.max(0,x.profit)*SADAKA)}}
 const costLine=p=>{const c=costOf(p.id);if(!c)return'<div class="cst none">Себестоимость не указана</div>';const a=retail(p)-c,w=wholeOf(p);
  return`<div class="cst">Себестоимость: <b>${money(c)}</b></div><div class="cst">Прибыль: <b class="${a<0?'neg':'pos'}">${money(a)}</b>${w?`, опт <b class="${w<c?'neg':'pos'}">${money(w-c)}</b>`:''}</div>`};
 const prof=()=>CLOUD?(S.profile||{}):(S.users.find(x=>x.phone===(me()||{}).phone)||{});
@@ -1044,8 +1050,15 @@ function admin(){
  const top=S.products.map(p=>[p,sold(p.id)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,5),mx=top[0]?top[0][1]:1;
  return seg+notifCard()+`<div class="kpis"><div class="kpi"><b>${S.orders.filter(o=>o.status==='new').length}</b><span>новых заказов</span></div><div class="kpi"><b>${act.length}</b><span>заказов всего</span></div><div class="kpi"><b>${money(rev)}</b><span>выручка</span></div><div class="kpi"><b>${S.products.length}</b><span>товаров</span></div></div>${profCard()}
  <div class="sec"><h2>Заканчиваются</h2>${more('data-adm="prod"','Все товары')}</div>${low.length?low.map(admRow).join(''):'<p class="muted">Все товары в достатке.</p>'}
- <div class="sec"><h2>Продаётся лучше всего</h2></div>${top.length?top.map(([p,q])=>`<div class="tbar"><div><span>${esc(p.name)}</span><b>${q} шт</b></div><i><u style="width:${q/mx*100}%"></u></i></div>`).join(''):'<p class="muted">Продаж пока нет.</p>'}`;
+ <div class="sec"><h2>Продаётся лучше всего</h2></div>${top.length?top.map(([p,q])=>`<div class="tbar"><div><span>${esc(p.name)}</span><b>${q} шт</b></div><i><u style="width:${q/mx*100}%"></u></i></div>`).join(''):'<p class="muted">Продаж пока нет.</p>'}
+ <div class="fgap"></div><div class="foot up"><div class="in"><div class="tot"><small>За эту неделю</small><b>${money(sadaka(0).sum)}</b></div><button class="btn" data-sad="0">${ic('heart')}Садака 10%</button></div></div>`;
 }
+function sadIn(){const n=st.sad,x=sadaka(n),e=new Date(x.b);e.setDate(e.getDate()-1);const f=d=>d.toLocaleDateString('ru-RU',{day:'numeric',month:'long'}),old=S.orders.some(o=>o.date<+x.a);
+ return`<div class="wk"><button data-sad="${n+1}" aria-label="Предыдущая неделя" ${old?'':'disabled'}>${ic('back')}</button><div aria-live="polite"><b>${n===0?'Эта неделя':n===1?'Прошлая неделя':`${n} ${plural(n,'неделю','недели','недель')} назад`}</b><span>${f(x.a)} – ${f(e)}</span></div><button data-sad="${n-1}" aria-label="Следующая неделя" ${n?'':'disabled'}>${ic('back')}</button></div>
+ <div class="pcalc"><div><span>Продано товаров на</span><b>${money(x.rev)}</b></div><div><span>Себестоимость</span><b>${money(x.cost)}</b></div><div><span>Прибыль</span><b class="${x.profit<0?'neg':'pos'}">${money(x.profit)}</b></div><div class="tot"><span>Садака 10%</span><b>${money(x.sum)}</b></div></div>
+ <p class="muted" style="font-size:14px;margin:0">${n?'':'Неделя ещё идёт, сумма обновляется с каждым заказом. '}${x.profit<0?'За неделю убыток, поэтому садака 0. ':''}Без доставки и отменённых заказов.${x.no?` Не посчитано: ${money(x.miss)} — у ${x.no} ${plural(x.no,'товара','товаров','товаров')} не указана себестоимость.`:''}</p>`}
+function sadSheet(n){st.sad=Math.max(0,n);const b=document.getElementById('sad');if(b){b.innerHTML=sadIn();return}
+ sheet(`<h3>Садака</h3><div id="sad">${sadIn()}</div><button class="btn ghost" data-close>Закрыть</button>`)}
 function profCard(){const x=profitSum();
  return`<div class="sec"><h2>Прибыль</h2></div><div class="pcalc"><div><span>Продано товаров на</span><b>${money(x.rev)}</b></div><div><span>Себестоимость</span><b>${money(x.cost)}</b></div><div class="tot"><span>Прибыль</span><b class="${x.profit<0?'neg':'pos'}">${money(x.profit)}</b></div></div>
  <p class="muted" style="font-size:14px;margin:10px 0 0">Со скидками по промокодам, без доставки и отменённых заказов.${x.no?` Не посчитано: ${money(x.miss)} — у ${x.no} ${plural(x.no,'товара','товаров','товаров')} не указана себестоимость.`:''}</p>`}
@@ -1399,6 +1412,7 @@ document.addEventListener('click',e=>{
  if('forgot' in d){sheet(`<h2 >Забыли пароль?</h2><p>Напишите нам в WhatsApp с того номера, на который зарегистрирован аккаунт. Так мы убедимся, что номер ваш.</p><p>Мы удалим старый аккаунт, и вы сразу зарегистрируетесь с этим же номером и новым паролем.</p><p class="muted">Адреса, избранное и история заказов начнутся заново. Уже оформленные заказы мы доставим.</p>${waNum()?`<button class="btn" data-waf>${WAI}Написать в WhatsApp</button>`:''}<button class="btn ghost" data-close>Закрыть</button>`);return}
  if(d.adm){st.adm=d.adm;if(st.tab!=='adm')tab('adm');else{render();scrollTo(0,0)}const o=document.querySelector('.seg .on');if(o)o.scrollIntoView({block:'nearest',inline:'nearest'});return}
  if(d.of){st.ordF=d.of;render();return}
+ if(d.sad){if(owner())sadSheet(+d.sad);return}
  if('newp' in d){editSheet(null);return}
  if(d.ep){editSheet(P(d.ep));return}
  if('newsup' in d){supForm(null);return}
@@ -1613,7 +1627,7 @@ function cErr(e){console.error(e);toast(/permission/i.test(e&&e.message)?'Нет
 const AUTHM=[['sms/bad_code','Неверный код из SMS'],['sms/code_expired','Время на подтверждение вышло, начните заново'],['sms/too_many_tries','Слишком много неверных попыток. Запросите новый код'],['sms/wait','Новый код можно запросить через минуту'],['sms/too_many','Слишком много кодов на этот номер. Попробуйте завтра'],['sms/daily_limit','Сегодня коды закончились. Напишите нам в WhatsApp'],['sms/exists','Этот номер уже зарегистрирован. Войдите или восстановите пароль'],['sms/bad_phone','Введите номер полностью'],['sms/weak_password','Пароль — минимум 6 символов'],['sms/nikita_4','SMS не отправлено: пополните счёт SMSPRO'],['sms/nikita_5','SMS не отправлено: имя отправителя ещё не согласовано'],['sms/nikita','SMS не отправлено, попробуйте позже'],['sms/no_messenger','Подтверждение через мессенджеры не настроено'],['sms/not_verified','Номер ещё не подтверждён'],['sms/network','Нет связи с сервисом подтверждения. Проверьте интернет'],['sms/','Сервис подтверждения не ответил, попробуйте позже'],['requires-recent-login','Выйдите и войдите снова, затем повторите'],['token-expired','Войдите снова'],['unauthorized-domain','Добавьте домен сайта в Firebase → Authentication → Authorized domains'],['operation-not-allowed','Вход по паролю не включён в Firebase (Email/Password)'],['email-already','Этот номер уже зарегистрирован. Войдите или восстановите пароль'],['weak-password','Пароль — минимум 6 символов'],['too-many','Слишком много попыток, подождите'],['network','Нет соединения с интернетом'],['invalid-email','Проверьте номер телефона'],['invalid','Неверный телефон или пароль'],['wrong-password','Неверный телефон или пароль'],['user-not-found','Неверный телефон или пароль']];
 function authMsg(e){const c=(e&&e.code)||'';for(const [k,m] of AUTHM)if(c.includes(k))return m;return 'Не получилось: '+(c||e&&e.message||'ошибка')}
 const clean=p=>{const o={...p};delete o.id;return JSON.parse(JSON.stringify(o))};
-function refresh(){if(cur().v==='reels'&&st.rSig===rsig())return;const a=document.activeElement;if(a&&A.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='sq'){a.addEventListener('blur',()=>render(),{once:true});return}render()}
+function refresh(){const sd=document.getElementById('sad');if(sd&&owner())sd.innerHTML=sadIn();if(cur().v==='reels'&&st.rSig===rsig())return;const a=document.activeElement;if(a&&A.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='sq'){a.addEventListener('blur',()=>render(),{once:true});return}render()}
 function cloudClean(){const a=S.products.filter(isDemo),r=(S.reels||[]).filter(x=>String(x.id).startsWith('demo-'));if(!a.length&&!r.length)return;
  const b=FB.db.batch();a.forEach(p=>b.delete(FB.db.collection('products').doc(p.id)));r.forEach(x=>b.delete(FB.db.collection('reels').doc(x.id)));
  b.commit().then(()=>toast('Демо-товары удалены: '+a.length+' шт')).catch(e=>console.error('clean',e))}
