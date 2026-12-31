@@ -426,6 +426,13 @@ function useShopState() {
   // сеанс подтверждения: ссылки на бота и в WhatsApp; потом спрашиваем /status, пока не подтвердят
   const vStart = (ph: string, purpose: 'reg' | 'reset'): Promise<{ sid: string; tg: string; wa: string; code: string }> => smsCall('/start', { phone: ph, purpose });
   const vStatus = (ph: string, sid: string): Promise<{ verified: boolean; error?: string }> => smsCall('/status', { phone: ph, sid });
+  // Уведомления о заказах в Telegram: приходят и при закрытом приложении, их шлёт sms-worker.
+  // link — личная ссылка на бота, привязанная к аккаунту; null — сервис не настроен или нет связи
+  async function tgNotify(op: 'link' | 'off'): Promise<{ on: boolean; link?: string } | null> {
+    const u = auth.currentUser;
+    if (!u || !smsOn) return null;
+    try { return await smsCall('/notify', { idToken: await u.getIdToken(), op }); } catch { return null; }
+  }
   // Проверка формы регистрации. Вернёт номер (996...), если можно отправлять SMS
   function regCheck(nmIn: string, phIn: string, pwIn: string, pw2: string): string | null {
     const ph = normPh(phIn), pw = pwIn.trim();
@@ -558,7 +565,7 @@ function useShopState() {
   async function setStatus(o: Order, st: Status) {
     const was = o.status; if (was === st) return;
     const b = writeBatch(db);
-    b.update(doc(db, 'orders', o.id), { status: st });
+    b.update(doc(db, 'orders', o.id), { status: st, stAt: serverTimestamp() });
     if ((o as any).at && o.promo && st === 'cancel') b.delete(doc(db, 'promoUses', (o as any).uid + '_' + o.promo));
     if ((st === 'cancel') !== (was === 'cancel')) o.items.forEach(i => {
       const p = productsRef.current.find(x => x.id === i.pid); if (!p || !okQty(i.qty)) return;
@@ -753,7 +760,7 @@ function useShopState() {
     P, money, retail, unitFor, isNew, sold, promos, filtered, calc,
     lines, inCart, needColor, pickColor, toggleFav, setCart, removeFromCart, repeatOrder, toCart, addRecent, delRecent, clearRecent, addAddr, delAddr,
     reviews, revsOf, rstat, myRev, boughtIn, saveReview, deleteReview,
-    login, register, safe, logout, smsOn, smsSend, smsCheck, vConfig, vStart, vStatus, regCheck, registerSms, resetSms,
+    login, register, safe, logout, smsOn, smsSend, smsCheck, vConfig, vStart, vStatus, tgNotify, regCheck, registerSms, resetSms,
     placeOrder, setStatus, saveProduct, deleteProduct, saveSettings, loadPics, photosOf, photoFor,
   };
 }
