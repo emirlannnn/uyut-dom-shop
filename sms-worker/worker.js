@@ -71,8 +71,10 @@ export default {
       if (path === '/send') return out(await send(env, ph, b.purpose, ip));
       if (path === '/check') return out(await check(env, ph, b.code, false));
       if (path === '/register' || path === '/reset') {
-        const pw = String(b.password || '').trim();
-        if (pw.length < 6) return out(fail('weak_password'));
+        const pw = b.password;
+        if (typeof pw !== 'string' || pw !== pw.trim() || !/^\p{Lu}/u.test(pw) || [...pw].length < 8) {
+          return out(fail('weak_password'));
+        }
         // подтверждение: сеанс Telegram/WhatsApp (sid) или код из SMS (code)
         const c = b.sid ? await vdo(env, 'use', { ph, sid: String(b.sid), p: path === '/register' ? 'reg' : 'reset' }) : await check(env, ph, b.code, true);
         if (!c.body.ok) return out(c);
@@ -122,8 +124,10 @@ async function check(env, ph, codeIn, use) {
 }
 
 // ---------- отправка ----------
+/** @returns {Promise<{ok:boolean, error?:string, test?:boolean}>} */
 async function deliver(env, ph, code) {
   const text = 'UiGo: код ' + code + '. Никому его не сообщайте.';
+  /** @type {{ok:boolean, error?:string}} */
   let last = { ok: false, error: 'no_provider' };
   for (const p of String(env.SMS_PROVIDER || '').split(',').map(s => s.trim()).filter(Boolean)) {
     if (p === 'test' && env.TEST_MODE === '1') return { ok: true, test: true };
@@ -194,7 +198,10 @@ async function register(env, ph, password, chat) {
 async function reset(env, ph, password, chat) {
   const u = await findUser(env, ph);
   if (!u) return fail('no_account');
-  await idt(env, '/accounts:update', { localId: u.localId, password });
+  // После подтверждения номера переносим старый служебный адрес без изменения UID.
+  const patch = { localId: u.localId, password };
+  if (u.email === mail(ph, OLD)) patch.email = mail(ph);
+  await idt(env, '/accounts:update', patch);
   await bindChat(env, u.localId, chat);
   return { body: { ok: true } };
 }
@@ -318,7 +325,7 @@ const APP_URL = 'https://emirlannnn.github.io/uyut-dom-shop/';
 const STAT = { new: 'Принят', work: 'Собирается', ship: 'В пути', done: 'Доставлен', cancel: 'Отменён' };
 const SMSG = { new: 'Мы приняли ваш заказ.', work: 'Мы собираем ваш заказ.', ship: 'Заказ передан в доставку.', done: 'Заказ доставлен. Спасибо за покупку!', cancel: 'Заказ отменён.' };
 const SICO = { new: '🧾', work: '📦', ship: '🚚', done: '✅', cancel: '❌' };
-const money = n => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+$)/g, ' ') + ' сом';
+
 
 // Firestore REST ключом сервисного аккаунта (правила базы на него не действуют)
 async function fs(env, path, body) {
@@ -333,28 +340,36 @@ const val = v => 'mapValue' in v ? obj(v.mapValue.fields) : 'arrayValue' in v ? 
   : 'integerValue' in v ? +v.integerValue : 'timestampValue' in v ? Date.parse(v.timestampValue) : Object.values(v)[0];
 const obj = f => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, val(v)]));
 const ownerUid = async env => { const d = await fs(env, '/meta/owner'); return d ? obj(d.fields).uid || '' : ''; };
-// заказы, у которых время в поле field позже from
-async function ordersSince(env, field, from) {
-  const j = await fs(env, ':runQuery', { structuredQuery: { from: [{ collectionId: 'orders' }], limit: 200, orderBy: [{ field: { fieldPath: field } }],
-    where: { fieldFilter: { field: { fieldPath: field }, op: 'GREATER_THAN', value: { timestampValue: new Date(from).toISOString() } } } } });
-  return j.filter(x => x.document).map(x => ({ ...obj(x.document.fields), id: x.document.name.split('/').pop() }));
+// Сохраняем точную метку Firestore и имя документа. В одной миллисекунде бывает несколько заказов.
+async function ordersSince(env, field, from, after) {
+  const query = {
+    from: [{ collectionId: 'orders' }], limit: 200,
+    orderBy: [field, '__name__'].map(fieldPath => ({ field: { fieldPath }, direction: 'ASCENDING' })),
+    where: { fieldFilter: { field: { fieldPath: field }, op: 'GREATER_THAN',
+      value: { timestampValue: new Date(from).toISOString() } } },
+  };
+  if (after) query.startAt = { values: [{ timestampValue: after.time }, { referenceValue: after.name }], before: false };
+  const rows = await fs(env, ':runQuery', { structuredQuery: query });
+  return rows.filter(r => r.document).map(({document:d}) => ({
+    ...obj(d.fields), id:d.name.split('/').pop(), cursor:{time:d.fields[field].timestampValue,name:d.name}
+  }));
 }
 function ownerText(o) {
-  const items = (o.items || []).map(i => '• ' + i.name + ((i.colors || []).length ? ' (' + i.colors.map(c => c.n + ' ' + c.q).join(', ') + ')' : '') + ': ' + i.qty + ' шт × ' + money(i.unit));
-  return ['🛒 Новый заказ №' + o.num, '', o.name || 'Покупатель', o.phone ? '+' + normPh(o.phone) : '', o.addr || '', '', ...items, '',
-    (o.shipName || 'Доставка') + ': ' + money(o.ship), o.disc ? 'Скидка' + (o.promo ? ' (' + o.promo + ')' : '') + ': ' + money(o.disc) : '',
-    'Итого: ' + money(o.total), o.payName ? 'Оплата: ' + o.payName : ''].join('\n').replace(/\n{3,}/g, '\n\n').slice(0, 4000);
+  return '🛒 Новый заказ №' + o.num + '\nОткройте панель магазина, чтобы посмотреть заказ.';
 }
 // Отправить человеку в Telegram и в браузер. false — никуда не дошло из-за временного сбоя, надо повторить
 async function sendTo(env, uid, m) {
   let done = false, again = false;
-  const chat = (await vdo(env, 'chat', { uid })).body.chat;
+  const binding = (await vdo(env, 'chat', { uid })).body;
+  if(!binding.ok) throw Error('notification binding');
+  const chat=binding.chat;
   if (chat && env.TG_BOT_TOKEN) {
     const j = await tgApi(env, 'sendMessage', { chat_id: chat, text: m.text, reply_markup: { inline_keyboard: [[{ text: 'Открыть магазин', url: APP_URL }]] } }).catch(() => ({}));
     if (j.ok) done = true;
     else if (j.error_code === 403) await vdo(env, 'unbind', { chat }); // бота заблокировали
     else { console.warn('tg', j.error_code, j.description); again = again || !(j.error_code >= 400 && j.error_code < 429); }
   }
+  if (env.ORDER_PUSH_SOURCE === 'functions') return done || !again;
   const u = await fs(env, '/users/' + encodeURIComponent(uid)).catch(() => { again = true; return null; });
   const bad = [];
   for (const token of ((u && obj(u.fields).fcm) || []).slice(-10)) {
@@ -369,32 +384,49 @@ async function sendTo(env, uid, m) {
   if (bad.length) await fs(env, ':commit', { writes: [{ transform: { document: u.name, fieldTransforms: [{ fieldPath: 'fcm', removeAllFromArray: { values: bad.map(stringValue => ({ stringValue })) } }] } }] }).catch(e => console.error(e));
   return done || !again;
 }
-// Каждую минуту. Отметки «уже отправлено» — в Durable Object, поэтому повторный проход ничего не дублирует
+// Независимые позиции двух очередей. При остановке Worker продолжаем с последней доставки.
 async function notifyTick(env) {
   if (!env.FIREBASE_SA && !env.AUTH_EMULATOR) return;
-  const now = Date.now(), last = (await vdo(env, 'cur', {})).body.at;
-  if (!last) { await vdo(env, 'cur', { at: now }); return; } // первый запуск: о старых заказах не пишем
-  const from = last - 120e3; // запас на расхождение часов
-  const [fresh, moved] = await Promise.all([ordersSince(env, 'at', from), ordersSince(env, 'stAt', from)]);
-  let ok = true;
-  const once = async (k, uid, m) => {
-    if (!uid || !(await vdo(env, 'claim', { k })).body.mine) return;
-    let sent = false;
-    try { sent = await sendTo(env, uid, m); } catch (e) { console.error(e && e.stack || e); }
-    if (!sent) { ok = false; await vdo(env, 'unclaim', { k }); }
-  };
-  if (fresh.length) {
-    const own = await ownerUid(env);
-    for (const o of fresh) await once('o:' + o.id, own, { text: ownerText(o), title: 'Новый заказ №' + o.num, body: (o.name || 'Покупатель') + ' · ' + money(o.total), tag: 'order-' + o.num });
+  const checkpoint=(await vdo(env, 'cur', {})).body;
+  if(!checkpoint.ok) throw Error('notification cursor');
+  const last=checkpoint.at;
+  if (!last) { await vdo(env, 'cur', { at: Date.now()+120000 }); return; }
+  async function drain(field) {
+    const fresh = field === 'at';
+    const page = (await vdo(env,'position',{field})).body;
+    if (!page.ok) throw Error('notification position');
+    let after=page.position;
+    for (;;) {
+      const rows = await ordersSince(env,field,last-120000,after);
+      if (!rows.length) break;
+      const own = fresh ? await ownerUid(env) : null;
+      for (const o of rows) {
+        const uid = fresh ? own : o.uid;
+        if (fresh && !uid) return;
+        const k = fresh ? 'o:'+o.id : 'c:'+o.id+':'+o.stAt;
+        const claim = (await vdo(env,'claim',{k})).body;
+        if (!claim.mine && !claim.done) return;
+        if (claim.mine) {
+          const status = STAT[o.status] || o.status, body = SMSG[o.status] || '';
+          const tag = 'order-'+o.num;
+          const msg = fresh ? {text:ownerText(o),title:'Новый заказ №'+o.num,
+            body:'Откройте панель магазина, чтобы посмотреть заказ.',tag} :
+            {text:(SICO[o.status]||'📦')+' Заказ №'+o.num+': '+status+'\n'+body,
+             title:'Заказ №'+o.num+': '+status,body,tag};
+          if (uid && !(await sendTo(env,uid,msg))) {
+            await vdo(env,'unclaim',{k}); return;
+          }
+        }
+        const result = await vdo(env,'delivered',{field,k,position:o.cursor});
+        if (!result.body.ok) throw Error('notification checkpoint');
+        after = o.cursor;
+      }
+      if (rows.length < 200) break;
+    }
   }
-  for (const o of moved) {
-    const s = STAT[o.status] || o.status, t = SMSG[o.status] || '';
-    await once('c:' + o.id + ':' + o.stAt, o.uid, { text: (SICO[o.status] || '📦') + ' Заказ №' + o.num + ': ' + s + '\n' + t, title: 'Заказ №' + o.num + ': ' + s, body: t, tag: 'order-' + o.num });
-  }
-  // при сбое повторяем через минуту, но не дольше часа
-  await vdo(env, 'cur', { at: ok ? now : Math.max(last, now - 3600e3) });
+  const results = await Promise.allSettled(['at','stAt'].map(drain));
+  for (const result of results) if (result.status === 'rejected') throw result.reason;
 }
-
 // Вход покупателя: проверяем подпись токена Firebase по открытым ключам Google
 let jwks = null;
 const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
@@ -417,7 +449,7 @@ async function tokenUid(env, t) {
 async function notifyApi(env, b) {
   const uid = await tokenUid(env, b.idToken);
   if (!uid) return fail('auth', 401);
-  if (b.op === 'off') { await vdo(env, 'unbind', { uid }); return { body: { ok: true, on: false } }; }
+  if (b.op === 'off') { const r=await vdo(env, 'unbind', { uid }); if(!r.body.ok)return r; return { body: { ok: true, on: false } }; }
   const on = !!(await vdo(env, 'chat', { uid })).body.chat;
   if (b.op !== 'link') return { body: { ok: true, on } };
   const bot = await tgLink(env);
@@ -509,7 +541,17 @@ export class Verify {
       return res({ ok: true, uid: v.uid });
     }
     if (op === 'cur') { const v = await get('n:cur'); if (b.at) await s.put('n:cur', { at: b.at, exp: YEARS }); return res({ ok: true, at: v ? v.at : 0 }); }
-    if (op === 'claim') { if (await get('n:' + b.k)) return res({ ok: true, mine: false }); await s.put('n:' + b.k, { exp: now + 864e5 }); return res({ ok: true, mine: true }); }
+    if (op === 'position') return res({ok:true,position:(await get('pos:'+b.field))?.position});
+    if (op === 'claim') {
+      const old=await get('n:'+b.k);
+      if (old) return res({ok:true,mine:false,done:!old.processing});
+      await s.put('n:'+b.k,{processing:true,exp:now+90000});
+      return res({ok:true,mine:true});
+    }
+    if (op === 'delivered') {
+      await s.put({['n:'+b.k]:{exp:now+864e5},['pos:'+b.field]:{position:b.position,exp:YEARS}});
+      return res({ok:true});
+    }
     if (op === 'unclaim') { await s.delete('n:' + b.k); return res({ ok: true }); }
     return err('not_found', 404);
   }
