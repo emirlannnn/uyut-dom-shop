@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { INK, RED, WARN } from '../theme';
+import { INK, RED, WARN, useTheme } from '../theme';
 import { cardKey, catOf, colorsOf, type Product } from '../data';
 import { useShop } from '../store';
 import { Icon, Price, ProductImage, SupLine, T } from './ui';
@@ -10,16 +10,17 @@ import { RatingLine } from '../screens/Reviews';
 
 export function ProductCard({ p }: { p: Product }) {
   const nav = useNavigation<any>();
-  const s = useShop();
+  const s = useShop(), t = useTheme();
   const r = s.retail(p), fav = s.favs.includes(p.id), sold = s.sold(p.id), many = colorsOf(p).length > 1, key = cardKey(p), inC = many ? s.inCart(p.id) : s.cart[key] || 0;
   const [pick, setPick] = useState(false); // несколько цветов: «+» открывает выбор
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: t.card, borderWidth: 1, borderColor: t.line, borderRadius: 4, overflow: 'hidden' }}>
       <Pressable onPress={() => nav.navigate('Product', { id: p.id })} accessibilityLabel={p.name} style={({ pressed }) => ({ opacity: pressed ? 0.78 : 1 })}>
         <View style={{ marginBottom: 10 }}>
           <ProductImage p={p} style={p.stock > 0 ? undefined : { opacity: 0.55 }} />
           {p.disc ? <Tag text={`−${p.disc}%`} bg={RED} color="#fff" /> : s.isNew(p) ? <Tag text="Новинка" bg="#fff" color={INK} /> : sold > 5 ? <Tag text="Хит" bg={INK} color="#fff" /> : null}
         </View>
+        <View style={{ paddingHorizontal: 12, paddingBottom: 14 }}>
         <T xb numberOfLines={2} style={{ lineHeight: 20 }}>{p.name}</T>
         <T mute size={14}>{catOf(p.cat).n}</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 7, marginTop: 6 }}>
@@ -32,6 +33,7 @@ export function ProductCard({ p }: { p: Product }) {
           {!(p.stock > 0) ? <T m size={13} color={RED}>нет в наличии</T> : s.owner ? <T mute size={13}>в наличии {p.stock}</T> : p.stock < 10 ? <T m size={13} color={WARN}>осталось {p.stock}</T> : null}
         </View>
         <SupLine pid={p.id} />
+        </View>
       </Pressable>
       {/* «+» кладёт товар в корзину, дальше количество меняют прямо здесь */}
       {p.stock > 0 && !s.owner && <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, aspectRatio: 1 }}>
@@ -65,7 +67,7 @@ export function Grid({ items }: { items: Product[] }) {
   const rows: Product[][] = [];
   for (let i = 0; i < items.length; i += 2) rows.push(items.slice(i, i + 2));
   return (
-    <View style={{ gap: 32 }}>
+    <View style={{ gap: 12 }}>
       {rows.map((r, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 12 }}>
           <ProductCard p={r[0]} />
