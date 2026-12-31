@@ -16,6 +16,7 @@ import {
 } from '../components/ui';
 import { Gallery } from '../components/Gallery';
 import { ColorChips } from '../components/Colors';
+import { CatalogStrip, SearchBar } from '../components/ShopNav';
 
 const hi = () => { const h = new Date().getHours(); return h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер'; };
 // Пока товары загружаются, показываем пустые карточки, а не «товаров нет»
@@ -214,7 +215,6 @@ export function Search({ navigation }: any) {
 export function ProductScreen({ route, navigation }: any) {
   const s = useShop();
   const t = useTheme();
-  const ins = useSafeAreaInsets();
   const p = s.P(route.params.id);
   const cs = colorsOf(p);
   const [col, setCol] = useState(''), color = cs.length === 1 ? cs[0] : cs.includes(col) ? col : '';
@@ -227,7 +227,11 @@ export function ProductScreen({ route, navigation }: any) {
   const choose = (c: string) => { const n = s.cart[keyOf(p.id, c)]; if (n || inC) setQ(n || 1); setCol(c); };
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <SearchBar right={<Pressable onPress={() => s.toggleFav(p.id)} accessibilityRole="button" accessibilityLabel="В избранное" accessibilityState={{ selected: fav }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon n="heart" size={24} color={fav ? RED : INK} fill={fav ? RED : 'none'} />
+      </Pressable>} />
       <ScrollView contentContainerStyle={{ paddingBottom: 130 }}>
+        <CatalogStrip cat={p.cat} />
         <Gallery p={p} color={color} />
         <View style={{ paddingHorizontal: 20 }}>
           <T h size={27} style={{ lineHeight: 34, marginTop: 20, marginBottom: 10 }}>{p.name}</T>
@@ -268,12 +272,6 @@ export function ProductScreen({ route, navigation }: any) {
           <ReviewsBlock p={p} />
         </View>
       </ScrollView>
-      <View pointerEvents="box-none" style={{ position: 'absolute', left: 20, right: 20, top: ins.top + 8, flexDirection: 'row', justifyContent: 'space-between' }}>
-        <IconBtn n="back" size={46} label="Назад" bg="#fff" onPress={() => navigation.goBack()} />
-        <Pressable onPress={() => s.toggleFav(p.id)} accessibilityRole="button" accessibilityLabel="В избранное" accessibilityState={{ selected: fav }} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
-          <Icon n="heart" size={24} color={fav ? RED : INK} fill={fav ? RED : 'none'} />
-        </Pressable>
-      </View>
       <Foot>
         <View><T mute size={12}>Итого</T><T xb size={22}>{s.money(u * q)}</T></View>
         {!s.owner && <Btn style={{ flex: 1 }} disabled={p.stock <= 0} title={p.stock <= 0 ? 'Нет в наличии' : !ready ? 'Выберите цвет' : !inC ? 'В корзину' : inC === q ? 'Перейти в корзину' : `Изменить на ${q} шт`}
