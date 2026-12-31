@@ -1,0 +1,20 @@
+name: Shop tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/*.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund firebase-tools@16.0.1 firebase@13.4.0 @firebase/rules-unit-testing@6.0.0
+      - run: ./node_modules/.bin/firebase emulators:exec --only firestore,storage --project demo-uigo 'node tests/rules.integration.cjs'
