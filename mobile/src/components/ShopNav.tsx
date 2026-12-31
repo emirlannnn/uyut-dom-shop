@@ -22,6 +22,24 @@ export function SearchBar({ right }: { right?: React.ReactNode }) {
   );
 }
 
+// Разделы плитками: в шторке «Каталог» и на экране поиска
+export function CatTiles({ onPick }: { onPick: (id: string) => void }) {
+  const t = useTheme(), s = useShop();
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
+      {CATS.map(c => {
+        const n = s.products.filter(p => p.cat === c.id).length;
+        return (
+          <Pressable key={c.id} onPress={() => onPick(c.id)} accessibilityRole="button" style={{ width: '48.5%', backgroundColor: t.tile, padding: 12, gap: 6 }}>
+            <Glyph cat={c.id} size={46} />
+            <View><T m size={16} numberOfLines={1}>{c.n}</T><T mute size={13}>{n ? `${n} ${plural(n, 'товар', 'товара', 'товаров')}` : 'Пока пусто'}</T></View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 // cat — раздел открытого товара, он стоит первым
 export function CatalogStrip({ cat }: { cat: string }) {
   const t = useTheme(), s = useShop(), nav = useNavigation<any>();
@@ -37,17 +55,7 @@ export function CatalogStrip({ cat }: { cat: string }) {
         {cats.map(c => <Chip key={c.id} title={c.n} onPress={() => go(c.id)} />)}
       </Chips>
       <Sheet visible={open} onClose={() => setOpen(false)} title="Каталог">
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
-          {CATS.map(c => {
-            const n = s.products.filter(p => p.cat === c.id).length;
-            return (
-              <Pressable key={c.id} onPress={() => go(c.id)} accessibilityRole="button" style={{ width: '48.5%', backgroundColor: t.tile, padding: 12, gap: 6 }}>
-                <Glyph cat={c.id} size={46} />
-                <View><T m size={16} numberOfLines={1}>{c.n}</T><T mute size={13}>{n ? `${n} ${plural(n, 'товар', 'товара', 'товаров')}` : 'Пока пусто'}</T></View>
-              </Pressable>
-            );
-          })}
-        </View>
+        <CatTiles onPick={go} />
         <Btn kind="ghost" title="Все товары" onPress={() => go()} />
       </Sheet>
     </>

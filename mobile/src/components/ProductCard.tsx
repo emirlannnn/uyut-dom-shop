@@ -1,33 +1,33 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { INK, RED, WARN, useTheme } from '../theme';
-import { cardKey, catOf, colorsOf, type Product } from '../data';
+import { ACC, INK, RED, WARN, useTheme } from '../theme';
+import { cardKey, colorsOf, type Product } from '../data';
 import { useShop } from '../store';
 import { Icon, Price, ProductImage, SupLine, T } from './ui';
 import { ColorSheet } from './Colors';
 import { RatingLine } from '../screens/Reviews';
 
-export function ProductCard({ p }: { p: Product }) {
+// push — открыть новый экран поверх текущего товара, а не заменить его
+export function ProductCard({ p, push }: { p: Product; push?: boolean }) {
   const nav = useNavigation<any>();
   const s = useShop(), t = useTheme();
   const r = s.retail(p), fav = s.favs.includes(p.id), sold = s.sold(p.id), many = colorsOf(p).length > 1, key = cardKey(p), inC = many ? s.inCart(p.id) : s.cart[key] || 0;
   const [pick, setPick] = useState(false); // несколько цветов: «+» открывает выбор
   return (
     <View style={{ flex: 1, backgroundColor: t.card, borderWidth: 1, borderColor: t.line, borderRadius: 4, overflow: 'hidden' }}>
-      <Pressable onPress={() => nav.navigate('Product', { id: p.id })} accessibilityLabel={p.name} style={({ pressed }) => ({ opacity: pressed ? 0.78 : 1 })}>
+      <Pressable onPress={() => (push ? nav.push('Product', { id: p.id }) : nav.navigate('Product', { id: p.id }))} accessibilityLabel={p.name} style={({ pressed }) => ({ opacity: pressed ? 0.78 : 1 })}>
         <View style={{ marginBottom: 10 }}>
           <ProductImage p={p} style={p.stock > 0 ? undefined : { opacity: 0.55 }} />
-          {p.disc ? <Tag text={`−${p.disc}%`} bg={RED} color="#fff" /> : s.isNew(p) ? <Tag text="Новинка" bg="#fff" color={INK} /> : sold > 5 ? <Tag text="Хит" bg={INK} color="#fff" /> : null}
+          {p.disc ? <Tag text={`−${p.disc}%`} bg={RED} color="#fff" /> : s.isNew(p) ? <Tag text="Новинка" bg={ACC} color={INK} /> : sold > 5 ? <Tag text="Хит" bg={INK} color="#fff" /> : null}
         </View>
         <View style={{ paddingHorizontal: 12, paddingBottom: 14 }}>
-        <T xb numberOfLines={2} style={{ lineHeight: 20 }}>{p.name}</T>
-        <T mute size={14}>{catOf(p.cat).n}</T>
+        <T m numberOfLines={2} style={{ lineHeight: 20, minHeight: 40 }}>{p.name}</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 7, marginTop: 6 }}>
           <Price v={r} size={26} color={p.disc ? RED : undefined} />
           {!!p.disc && <T mute size={14} style={{ textDecorationLine: 'line-through' }}>{s.money(p.price)}</T>}
         </View>
-        {!!p.whole && <T mute size={14} style={{ marginTop: 2 }}>от {s.settings.th} шт <T xb size={14}>{s.money(Math.min(p.whole, r))}</T></T>}
+        {!!p.whole && p.whole < r && <T mute size={14} style={{ marginTop: 2 }}>от {s.settings.th} шт <T xb size={14}>{s.money(p.whole)}</T></T>}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, marginTop: 4 }}>
           <RatingLine pid={p.id} />
           {!(p.stock > 0) ? <T m size={13} color={RED}>нет в наличии</T> : s.owner ? <T mute size={13}>в наличии {p.stock}</T> : p.stock < 10 ? <T m size={13} color={WARN}>осталось {p.stock}</T> : null}
@@ -63,15 +63,15 @@ function Tag({ text, bg, color }: { text: string; bg: string; color: string }) {
 }
 
 // Сетка в два столбца
-export function Grid({ items }: { items: Product[] }) {
+export function Grid({ items, push }: { items: Product[]; push?: boolean }) {
   const rows: Product[][] = [];
   for (let i = 0; i < items.length; i += 2) rows.push(items.slice(i, i + 2));
   return (
     <View style={{ gap: 12 }}>
       {rows.map((r, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 12 }}>
-          <ProductCard p={r[0]} />
-          {r[1] ? <ProductCard p={r[1]} /> : <View style={{ flex: 1 }} />}
+          <ProductCard p={r[0]} push={push} />
+          {r[1] ? <ProductCard p={r[1]} push={push} /> : <View style={{ flex: 1 }} />}
         </View>
       ))}
     </View>
