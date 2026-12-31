@@ -105,7 +105,7 @@
    Строгий вид: белая страница, чёрный текст, серые плитки без скруглений, крупные цены, ровная сетка.
    Красный — главное действие и скидка, жёлтый — акция и открытая вкладка. Шрифт один, Golos Text: он знает ң, ө, ү. */
 :root{color-scheme:light;--bg:#fff;--card:#fff;--tile:#F5F5F5;--line:#DFDFDF;--edge:#8A8A8A;--ink:#111;--mute:#5C5C5C;
---red:#D93326;--acc:#FFC72C;--ph:#EADCCB;--ok:#17803F;--warn:#8F5B00;--btn:var(--red);--btnInk:#fff;--navy:var(--ink);
+--red:#D93326;--acc:#FFC72C;--ph:#fff;--ok:#17803F;--warn:#8F5B00;--btn:var(--red);--btnInk:#fff;--navy:var(--ink);
 --disp:'Golos Text',system-ui,sans-serif;--head:'Golos Text',system-ui,sans-serif;--text:'Golos Text',system-ui,-apple-system,sans-serif;
 --r1:4px;--r2:4px;--r3:4px;--gut:20px;--tabs:62px;--safe:env(safe-area-inset-bottom)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -174,8 +174,10 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none}
 .ban h3{font:400 15px/1.35 var(--text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-wrap:wrap}
 .ban p{margin-top:auto;padding-top:10px;font:700 20px/1.3 var(--text);display:flex;flex-wrap:wrap;align-items:baseline;gap:0 7px;white-space:nowrap}.ban p s{font-weight:400;font-size:14px;color:var(--mute)}
 .ban>img{position:absolute;right:0;top:0;width:56%;height:100%;object-fit:cover;mix-blend-mode:multiply;-webkit-mask:linear-gradient(90deg,transparent,#000 24%);mask:linear-gradient(90deg,transparent,#000 24%)}
+/* товар без фона показываем целиком: на белом тёмный край фото закрывал бы текст */
+.ban>img[src*="cut=1"]{width:46%;object-fit:contain;-webkit-mask:none;mask:none}
 .ban>svg.g{position:absolute;right:16px;top:50%;width:112px;transform:translateY(-50%)}
-.ban.promo{background:var(--acc)}.ban .code{margin-top:auto;display:inline-flex;align-items:center;gap:6px;background:var(--ink);color:#fff;border-radius:20px;min-height:40px;padding:0 16px;font-size:14px;font-weight:600;white-space:nowrap}.ban .code svg.i{width:18px;height:18px;color:var(--acc)}
+.ban:not(.promo){border:1px solid var(--line)}.ban.promo{background:var(--acc)}.ban .code{margin-top:auto;display:inline-flex;align-items:center;gap:6px;background:var(--ink);color:#fff;border-radius:20px;min-height:40px;padding:0 16px;font-size:14px;font-weight:600;white-space:nowrap}.ban .code svg.i{width:18px;height:18px;color:var(--acc)}
 .ban>svg.lamp{position:absolute;right:0;top:0;height:100%;width:52%}
 .aks{display:grid;gap:12px;margin:14px 0 26px}.aks .ban{width:100%}
 .dots{display:flex;justify-content:center;gap:6px;margin-top:12px}.dots i{width:6px;height:6px;border-radius:3px;background:var(--edge);opacity:.4;transition:width .2s}.dots i.on{width:18px;background:var(--ink);opacity:1}
@@ -220,7 +222,7 @@ button.pill{min-height:36px}
 .stars{display:inline-flex;align-items:center;gap:3px}.stars em{color:#C98200;font-style:normal}.stars b{color:var(--ink);font-weight:600}
 .opt{font-size:14px;margin-top:3px;line-height:1.4;color:var(--mute)}.opt b{font-weight:700;color:var(--ink)}
 .ph{background:var(--tile);border-radius:0;aspect-ratio:1;display:grid;place-items:center;overflow:hidden;position:relative}
-/* фото целиком, на серо-оранжевой подложке. Белый фон обычных фото сливается с ней (multiply).
+/* фото целиком, на белой подложке (решение Emir 31.12.2026).
    Фото с пометкой cut=1 уже без фона, подложка в них такая же (PHBG), смешивать не нужно */
 .ph:has(img),.hero:has(img),.pbox{background:var(--ph);isolation:isolate}
 .pbox{position:relative;display:block}
@@ -1209,7 +1211,7 @@ function editSheet(p){
 // Фото в форме товара: показываем результат сразу, фон убираем сами, исходное фото можно вернуть.
 // st.edit.photos = [{img, c — цвет на фото, ph:{orig, im, cut, cut2, now, plain}}], первое — главное; sel — открытое в форме.
 // more: 'load' или 'err', пока не получены остальные фото товара: тогда их не трогаем, чтобы случайно не стереть.
-const PHBG='#EADCCB';
+const PHBG='#FFFFFF';
 async function photoMore(){
  const e=st.edit,p=P(e.pid);e.more='load';photoForm();
  try{const a=await loadPics(p);e.photos.push(...a.map(x=>({...x})));e.more='ok'}catch(x){delete picC[e.pid];e.more='err'}
@@ -1615,6 +1617,33 @@ function refresh(){if(cur().v==='reels'&&st.rSig===rsig())return;const a=documen
 function cloudClean(){const a=S.products.filter(isDemo),r=(S.reels||[]).filter(x=>String(x.id).startsWith('demo-'));if(!a.length&&!r.length)return;
  const b=FB.db.batch();a.forEach(p=>b.delete(FB.db.collection('products').doc(p.id)));r.forEach(x=>b.delete(FB.db.collection('reels').doc(x.id)));
  b.commit().then(()=>toast('Демо-товары удалены: '+a.length+' шт')).catch(e=>console.error('clean',e))}
+// Старые фото сохранены с бежевой подложкой внутри. Когда владелец открывает магазин, меняем её на белую и сохраняем:
+// так фото белые и на сайте, и в приложении. Проверенные фото помним на этом устройстве, чтобы не разбирать их каждый раз.
+let whiteOn=false;
+async function whitenAll(){
+ if(!CLOUD||!owner()||whiteOn)return;whiteOn=true;
+ let mem={},n=0;try{mem=JSON.parse(localStorage.getItem('uigo_white'))||{}}catch(e){}
+ const sig=p=>(p.img||'').length+'.'+(p.picsAt||0);
+ const fix=async u=>{if(!u||!u.startsWith('data:'))return null;return whitePhoto(await loadImg(u),u.slice(0,40).includes('cut=1'))};
+ try{await cutter();
+  for(const {id} of [...S.products]){const p=P(id);if(!p||mem[id]===sig(p)||(st.edit&&st.edit.pid===id))continue;
+   try{const old=p.img,img=await fix(old),pics=(await loadPics(p)).map(x=>({...x})),was=JSON.stringify(pics);let k=0;
+    for(const x of pics){const u=await fix(x.img);if(u){x.img=u;k++}}
+    if(!img&&!k){mem[id]=sig(p);continue}
+    if(k&&JSON.stringify(pics).length>MAX_PICB)continue;
+    const ref=FB.db.collection('products').doc(id),at=Date.now();
+    // товар могли изменить, пока фото обрабатывались: тогда ничего не пишем, попробуем в следующий раз
+    const done=await FB.db.runTransaction(async t=>{const a=await t.get(ref),b=k?await t.get(picRef(id)):null;
+     if(!a.exists||(a.data().img||'')!==(old||'')||(b&&JSON.stringify(okPics(b.exists&&b.data().pics))!==was))return false;
+     // прежние фото остаются в meta/bezh_<товар> и bezhp_<товар>: у товара такого же бежевого цвета мог пострадать край
+     const m=x=>FB.db.collection('meta').doc(x+id);if(img)t.set(m('bezh_'),{img:old,at});if(k)t.set(m('bezhp_'),{pics:JSON.parse(was),at});
+     if(k)t.set(picRef(id),{pics});t.update(ref,{...(img?{img}:{}),...(k?{picsAt:at}:{})});return true});
+    if(done)n+=k+(img?1:0);
+   }catch(e){console.error('white',id,e)}}
+  try{localStorage.setItem('uigo_white',JSON.stringify(mem))}catch(e){}
+  if(n)toast('Фон стал белым, фото: '+n);
+ }catch(e){console.error('white',e)}finally{whiteOn=false}
+}
 // Заказ проверяют правила базы (firestore.rules.example): цены и промокоды они сверяют с документом meta/prices,
 // который ведёт приложение владельца (syncPrices), а остаток можно уменьшить только вместе с заказом.
 // st.oid — номер попытки: повторная отправка того же заказа не создаст второй.
@@ -1707,7 +1736,7 @@ const em=user.email||'';
   try{S.profile={name:x.name||'',phone};
    S.favs[phone]=[...new Set([...(x.favs||[]),...(S.favs.guest||[])])];S.addrs[phone]=x.addrs||[];S.recent[phone]=x.recent||[];
    const g=S.carts.guest||{},c=S.carts[phone]||(S.carts[phone]={});for(const k in g)c[k]=(c[k]||0)+g[k];delete S.carts.guest;delete S.favs.guest}catch(e){console.error(e)}
-  if(isO){setTimeout(cloudClean,1500);syncPrices()}
+  if(isO){setTimeout(cloudClean,1500);setTimeout(whitenAll,4000);syncPrices()}
   if(isO)unsubS=FB.db.collection('suppliers').onSnapshot(q=>{const a=q.docs.map(d=>({...d.data(),id:d.id})),b=a.find(x=>x.id===COSTS);S.sups=a.filter(x=>x.id!==COSTS);S.costs=(b&&b.costs)||{};refresh()},e=>console.error(e));
   const oq=isO?FB.db.collection('orders'):FB.db.collection('orders').where('uid','==',user.uid);
   let first=true;

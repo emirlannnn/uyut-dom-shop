@@ -7,6 +7,8 @@
 <script>
 var send=function(o){if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify(o));else window.__out=o};
 window.run=async function(id,src,under,mode){
+ // сборки приложения до 31.12.2026 просят бежевую подложку, теперь она белая у всех
+ under='#FFFFFF';
  try{var i=new Image();await new Promise(function(ok,no){i.onload=ok;i.onerror=function(){no(new Error('img'))};i.src=src});
   var r=await cutPhoto(i,under,mode);send({id:id,url:r?r.url:'',plain:!!(r&&r.plain)})}
  catch(e){send({id:id,err:String(e&&e.message||e)})}
