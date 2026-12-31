@@ -17,8 +17,8 @@ export function Splash({ onDone, onStart }: { onDone: () => void; onStart?: () =
   const done = useRef(false);
   const [laid, setLaid] = useState(false);
   const [still, setStill] = useState(false);   // видео не запустилось: показываем последний кадр
-  // без звука и не прерывая музыку в телефоне
-  const player = useVideoPlayer(VIDEO, p => { p.loop = false; p.muted = true; p.audioMixingMode = 'mixWithOthers'; });
+  // со звуком (просьба владельца), музыку в телефоне не прерывает
+  const player = useVideoPlayer(VIDEO, p => { p.loop = false; p.muted = false; p.audioMixingMode = 'mixWithOthers'; });
 
   const finish = () => {
     if (done.current) return;
