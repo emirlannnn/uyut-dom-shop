@@ -4,10 +4,10 @@ import { Image, Linking, Pressable, ScrollView, TextInput, useWindowDimensions, 
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { ACC, F, INK, OK, RED, WARN, useTheme } from '../theme';
-import { CATS, COLORS, MAX_COL, STAT, colorsOf, initials, plural, MAX_PICB, MAX_PICS, type Order, type Pic, type Product, type Settings, type Status, type Supplier, WA_DEF } from '../data';
+import { CATS, COLORS, MAX_COL, STAT, colorsOf, initials, plural, MAX_PICB, MAX_PICS, type Order, type Pic, type Product, type Settings, type Status, type Supplier, SHIP, shipOf, TERMS, termOf, type TermKey, WA_DEF } from '../data';
 import { useShop } from '../store';
 import { daysAgo, fmtPh, normPh, okQty } from '../util';
-import { Bar, Btn, card, Check, Chip, Chips, Empty, Field, Icon, Photo, ProductImage, Screen, Sec, Seg, Sheet, SupLine, T } from '../components/ui';
+import { Bar, Btn, card, Check, Chip, Chips, Empty, Field, Icon, Lbl, Photo, ProductImage, Screen, Sec, Seg, Sheet, SupLine, T } from '../components/ui';
 import { BgCutter, type Cutter } from '../components/BgCutter';
 import { ColorChips } from '../components/Colors';
 import { NotifCard, OrderCard } from './Account';
@@ -217,16 +217,34 @@ function OrderWarn({ o }: { o: Order }) {
 function SettingsForm() {
   const s = useShop();
   const [v, setV] = useState<Settings>(s.settings);
-  useEffect(() => setV(s.settings), [s.settings]);
+  // Пока поле правят, в нём то, что набрано, в том числе пусто; стандартный текст подставится при сохранении
+  const terms0 = (x: Settings) => Object.fromEntries((Object.keys(TERMS) as TermKey[]).map(k => [k, termOf(x, k)])) as Record<TermKey, string>;
+  const price0 = (x: Settings) => ({ std: String(shipOf(x, 'std').p), exp: String(shipOf(x, 'exp').p) });
+  const [tm, setTm] = useState(() => terms0(s.settings)), [pr, setPr] = useState(() => price0(s.settings));
+  useEffect(() => { setV(s.settings); setTm(terms0(s.settings)); setPr(price0(s.settings)); }, [s.settings]);
+  const tf = (k: TermKey, label: string, half?: boolean) => <Field style={half ? { flex: 1 } : undefined} label={label} maxLength={80} placeholder={TERMS[k]} value={tm[k]} onChangeText={x => setTm({ ...tm, [k]: x })} />;
+  const pf = (k: 'std' | 'exp', label: string) => <Field style={{ flex: 1, opacity: s.shipOk ? 1 : 0.5 }} editable={s.shipOk} label={`${label}, ${v.cur}`} keyboardType="number-pad" maxLength={6} value={pr[k]} onChangeText={x => setPr({ ...pr, [k]: n(x) })} />;
   const n = (x: string) => x.replace(/\D/g, '');
   return (
     <View style={{ gap: 14 }}>
       <Field label="Название магазина" value={v.name} onChangeText={x => setV({ ...v, name: x })} />
       <Field label="Валюта" value={v.cur} onChangeText={x => setV({ ...v, cur: x })} />
-      <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Field style={{ flex: 1 }} label="Опт от (шт)" keyboardType="number-pad" value={String(v.th)} onChangeText={x => setV({ ...v, th: +n(x) as any })} />
-        <Field style={{ flex: 1 }} label="Новинка (дней)" keyboardType="number-pad" value={String(v.newDays)} onChangeText={x => setV({ ...v, newDays: +n(x) as any })} />
-      </View>
+      <Field label="Новинка (дней)" keyboardType="number-pad" value={String(v.newDays)} onChangeText={x => setV({ ...v, newDays: +n(x) as any })} />
+      <T h size={22} style={{ marginTop: 10 }}>Доставка и оплата</T>
+      <T mute size={14} style={{ marginTop: -8, lineHeight: 20 }}>Этот блок покупатель видит внизу главной. Цены и сроки сразу меняются и при оформлении заказа. Пустое поле вернёт стандартный текст.</T>
+      <Lbl>Доставка</Lbl>
+      {tf('dT', 'Заголовок')}
+      <View style={{ flexDirection: 'row', gap: 12 }}>{tf('dD', 'Срок', true)}{pf('std', 'Цена')}</View>
+      <View style={{ flexDirection: 'row', gap: 12 }}>{tf('eD', 'Срок экспресса', true)}{pf('exp', 'Цена экспресса')}</View>
+      {!s.shipOk && <T mute size={14} style={{ lineHeight: 20 }}>Цены доставки пока закрыты: база принимает только 150 и 350. Чтобы менять цены, вставьте в Firebase → Firestore → Правила новые правила, затем откройте приложение заново. Тексты и сроки можно менять уже сейчас.</T>}
+      <Lbl>Самовывоз</Lbl>
+      {tf('pT', 'Заголовок')}{tf('pX', 'Текст')}
+      <Lbl>Оплата</Lbl>
+      {tf('oT', 'Заголовок')}{tf('oX', 'Текст')}
+      <Lbl>Опт</Lbl>
+      <Field label="Опт от (шт)" keyboardType="number-pad" value={String(v.th)} onChangeText={x => setV({ ...v, th: +n(x) as any })} />
+      {tf('wX', 'Текст')}
+      <T h size={22} style={{ marginTop: 10 }}>Остальное</T>
       <Field label="Адрес сервиса подтверждения номера" keyboardType="url" autoCapitalize="none" placeholder="Пусто — регистрация без подтверждения" value={v.smsApi || ''} onChangeText={x => setV({ ...v, smsApi: x.trim() })} />
       <T mute size={13} style={{ marginTop: -8 }}>Адрес вида https://uigo-sms.….workers.dev, когда сервис развернут (папка sms-worker). С ним при регистрации и в «Забыли пароль?» покупатель подтверждает номер через Telegram, WhatsApp или SMS — что включено в сервисе.</T>
       <Field label="WhatsApp для поддержки (номер, например 0700 123 456)" keyboardType="phone-pad" placeholder="Пусто — кнопка поддержки скрыта" value={v.wa ?? WA_DEF} onChangeText={x => setV({ ...v, wa: x })} />
@@ -234,7 +252,10 @@ function SettingsForm() {
       <Field label="Промокоды (по одному в строке: КОД процент описание)" multiline value={v.promos} onChangeText={x => setV({ ...v, promos: x })} />
       <Btn title="Сохранить" onPress={() => {
         if (!v.name.trim() || !v.cur.trim()) { s.toast('Заполните название и валюту'); return; }
-        s.saveSettings({ ...v, wa: (v.wa ?? WA_DEF).trim(), name: v.name.trim(), cur: v.cur.trim(), th: Math.max(2, +v.th || 10), newDays: Math.max(1, +v.newDays || 14) });
+        const terms: Settings['terms'] = {};
+        (Object.keys(TERMS) as TermKey[]).forEach(k => { const x = tm[k].trim(); if (x && x !== TERMS[k]) terms[k] = x; });
+        const p = (x: string) => Math.min(100000, +x || 0);
+        s.saveSettings({ ...v, terms, ...(s.shipOk ? { shipP: { [SHIP[1].n]: p(pr.std), [SHIP[2].n]: p(pr.exp) } } : {}), wa: (v.wa ?? WA_DEF).trim(), name: v.name.trim(), cur: v.cur.trim(), th: Math.max(2, +v.th || 10), newDays: Math.max(1, +v.newDays || 14) });
       }} />
     </View>
   );

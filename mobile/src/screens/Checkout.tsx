@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ACC, INK, OK, RED, useTheme } from '../theme';
-import { colorsOf, colTx, DISTR, PAY, plural, SHIP, STREETS, stFind } from '../data';
+import { colorsOf, colTx, DISTR, PAY, plural, SHIP, shipOf, STREETS, stFind } from '../data';
 import { useShop } from '../store';
 import { fmtPh } from '../util';
 import {
@@ -73,7 +73,7 @@ export function Cart({ navigation }: any) {
       }} />
     </>}>
       {head}{rows}
-      <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 14 }}><Icon n="truck" size={24} /><T mute size={14} style={{ flex: 1, lineHeight: 20 }}>Доставка по Бишкеку {s.money(SHIP[1].p)}, самовывоз бесплатно. Способ и адрес выберете на следующем шаге.</T></View>
+      <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 14 }}><Icon n="truck" size={24} /><T mute size={14} style={{ flex: 1, lineHeight: 20 }}>{s.term('dT')}: {s.shipM('std')}, самовывоз бесплатно. Способ и адрес выберете на следующем шаге.</T></View>
     </Screen>
   );
 }
@@ -100,7 +100,7 @@ export function CheckoutScreen({ navigation }: any) {
       <Bar title="Оформление" />
       {!done && <>
         <Lbl style={{ marginTop: 4 }}>Как получить</Lbl>
-        <OptCard>{SHIP.map((x, i) => <OptLine key={x.id} title={x.n} sub={x.d} radio={k.sh.id === x.id} last={i === SHIP.length - 1}
+        <OptCard>{SHIP.map(y => shipOf(s.settings, y.id)).map((x, i) => <OptLine key={x.id} title={x.n} sub={x.d} radio={k.sh.id === x.id} last={i === SHIP.length - 1}
           right={<T b>{x.p ? s.money(x.p) : 'Бесплатно'}</T>} onPress={() => s.setCk({ ...s.ck, ship: x.id })} />)}</OptCard>
         {!pick && <><Lbl>Куда привезти</Lbl>
           <OptCard><OptLine last icon="pin" title={ad ? ad.name : 'Добавить адрес'} sub={ad ? ad.text : 'Улица, дом, квартира'} right={chev} onPress={() => navigation.navigate('Addr', { ck: true })} /></OptCard></>}

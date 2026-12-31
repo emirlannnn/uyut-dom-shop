@@ -6,7 +6,7 @@ import { Linking, Pressable, ScrollView, TextInput, useWindowDimensions, View } 
 import { HomeLogo } from '../components/HomeLogo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACC, COLL_BG, F, INK, OK, RED, SUN, useTheme } from '../theme';
-import { CATS, catOf, colorsOf, keyOf, SHIP, STAT, type Product } from '../data';
+import { CATS, catOf, colorsOf, keyOf, STAT, type Product } from '../data';
 import { countF, EMPTY_F, hit, useShop, type Filters } from '../store';
 import { DealCard, DealsRow, useDeals } from '../components/Deals';
 import { Grid, ProductCard } from '../components/ProductCard';
@@ -104,8 +104,8 @@ export function Home({ navigation }: any) {
 // Условия магазина одним блоком: те же цены доставки и порог опта, что и при оформлении
 function Terms() {
   const s = useShop(), t = useTheme();
-  const a = [['truck', 'Доставка по Бишкеку', `${SHIP[1].d}, ${s.money(SHIP[1].p)}. Экспресс за 3 часа, ${s.money(SHIP[2].p)}`], ['box', 'Самовывоз бесплатно', 'Можно забрать сегодня'],
-    ['wallet', 'Оплата при получении', 'Наличными, картой или переводом'], ['tag', `Опт от ${s.settings.th} штук`, 'Цена снижается сама, цвета можно смешивать']];
+  const a = [['truck', s.term('dT'), s.shipTx()], ['box', s.term('pT'), s.term('pX')],
+    ['wallet', s.term('oT'), s.term('oX')], ['tag', `Опт от ${s.settings.th} ${plural(s.settings.th, 'штуки', 'штук', 'штук')}`, s.term('wX')]];
   return (
     <>
       <Sec title="Доставка и оплата" />
@@ -332,7 +332,7 @@ export function ProductScreen({ route, navigation }: any) {
           {s.owner && <SupNote pid={p.id} />}
           {!!p.desc && <><Lbl>Описание</Lbl><T size={16} style={{ lineHeight: 24 }}>{p.desc}</T></>}
           {!s.owner && <View style={{ marginTop: 26, borderWidth: 1, borderColor: t.line, borderRadius: 14, paddingHorizontal: 16 }}>
-            {([['truck', `Доставка по Бишкеку: ${SHIP[1].d}, ${s.money(SHIP[1].p)}. Экспресс за 3 часа: ${s.money(SHIP[2].p)}`], ['box', 'Самовывоз бесплатно'], ['wallet', 'Оплата при получении или переводом']] as const).map(([i, x], n) => (
+            {([['truck', `${s.term('dT')}: ${s.shipTx()}`], ['box', s.term('pT')], ['wallet', `${s.term('oT')}: ${s.term('oX').replace(/^./, c => c.toLowerCase())}`]] as const).map(([i, x], n) => (
               <View key={i} style={{ flexDirection: 'row', gap: 12, paddingVertical: 13, borderTopWidth: n ? 1 : 0, borderColor: t.line }}><Icon n={i} size={24} /><T style={{ flex: 1, lineHeight: 20 }}>{x}</T></View>
             ))}
           </View>}

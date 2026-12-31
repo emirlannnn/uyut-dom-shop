@@ -13,8 +13,8 @@ import { auth, db, storage } from './firebase';
 import { deletePart, readPart, writePart } from './reelbytes';
 import { OWNER_HASH } from './config';
 import { catOf, cardKey, colOf, colorsOf, keyOf, pidOf,
-  DEFAULT_SETTINGS, PAY, SHIP, STAT, SMSG, WA_DEF, isDemo,
-  type Addr, type Order, type Review, type OrderItem, type Product, type Reel, type Settings, type Status, type Supplier, okPics, type Pic,
+  DEFAULT_SETTINGS, PAY, shipOf, shipBook, termOf, STAT, SMSG, WA_DEF, isDemo,
+  type Addr, type Order, type Review, type OrderItem, type Product, type Reel, type Settings, type Status, type Supplier, okPics, type Pic, type TermKey,
 } from './data';
 import { OLD, SAFE, authMsg, cleanOrd, firstOnly, MAX_LINES, MAX_QTY, mailOf, mailPh, normPh, okQty, once, sortJ, sha, uid as mkId } from './util';
 
@@ -157,7 +157,7 @@ function useShopState() {
       i.qty += q; if (col) (i.colors || (i.colors = [])).push({ n: col, q });
     });
     items.forEach(i => { const p = P(i.pid)!; i.unit = unitFor(p, i.qty); i.opt = i.qty >= settings.th && p.whole > 0 && i.unit < retail(p); goods += i.unit * i.qty; });
-    const sh = SHIP.find(s => s.id === ck.ship) || SHIP[1], pr = promos.find(x => x.code === ck.promo);
+    const sh = shipOf(settings, ck.ship), pr = promos.find(x => x.code === ck.promo);
     goods = Math.round(goods); const disc = pr ? Math.round(goods * pr.pct / 100) : 0;
     const ship = sh.id === 'pick' ? 0 : sh.p;
     return { items, goods, ship, sh, pr, disc, total: goods - disc + ship };
@@ -532,7 +532,7 @@ function useShopState() {
         products.forEach(p => { if (p.price > 0) { r[p.id] = retail(p); if (p.whole > 0) w[p.id] = Math.min(Math.round(p.whole), retail(p)); } });
         promos.forEach(x => { if (!x.code.includes('/') && !promo[x.code]) promo[x.code] = { pct: x.pct, once: once(x), first: firstOnly(x) }; });
         const th = Math.min(MAX_QTY, +settings.th || 10), qn = Array.from({ length: MAX_QTY }, (_, i) => i + 1);
-        const b = { r, w, th, qn, big: qn.slice(th - 1), promo }, ref = doc(db, 'meta', 'prices'), d = await getDocFromServer(ref);
+        const b = { r, w, th, qn, big: qn.slice(th - 1), promo, ship: shipBook(settings) }, ref = doc(db, 'meta', 'prices'), d = await getDocFromServer(ref);
         if (!d.exists() || sortJ(d.data()) !== sortJ(b)) await setDoc(ref, b);
       } catch (e) { console.warn('prices', e); }
     }, 500);
@@ -719,6 +719,18 @@ function useShopState() {
     try { await setDoc(doc(db, 'meta', 'settings'), { ...s }); toast('Настройки сохранены'); } catch (e) { cErr(e); }
   }
   // ---- WhatsApp поддержки
+  // ---- доставка и оплата: тексты и цены из настроек
+  const term = (k: TermKey) => termOf(settings, k);
+  const shipM = (id: string) => { const p = shipOf(settings, id).p; return p ? money(p) : 'бесплатно'; };
+  const shipTx = () => `${term('dD')}, ${shipM('std')}. Экспресс ${term('eD')}, ${shipM('exp')}`;
+  // Цены доставки можно менять, только когда правила базы читают их из meta/prices: старые отклонят заказ с другой ценой
+  const [shipOk, setShipOk] = useState(false);
+  useEffect(() => {
+    setShipOk(false); if (!owner) return;
+    let on = true;
+    getDocFromServer(doc(db, 'shipCheck', 'x')).then(() => { if (on) setShipOk(true); }).catch(() => {});
+    return () => { on = false; };
+  }, [owner]);
   const waNum = () => { const d = normPh(settings.wa ?? WA_DEF); return d.length >= 10 ? d : ''; };
   const waUrl = (text: string) => 'https://wa.me/' + waNum() + (text ? '?text=' + encodeURIComponent(text) : '');
   // ---- демо-товары первой версии: удаляем из базы, когда входит владелец
@@ -736,7 +748,7 @@ function useShopState() {
 
   return {
     products, loaded, loadErr, settings, reels, sups, supOf, costOf, wholeOf, profitSum, sadaka,
-    saveSupplier, deleteSupplier, waNum, waUrl, updateReel, deleteReel, uploadReel, reelParts, orders, session, profile, owner, authReady, cart, favs, addrs, recent, cartCount, nNew,
+    saveSupplier, deleteSupplier, waNum, waUrl, term, shipM, shipTx, shipOk, updateReel, deleteReel, uploadReel, reelParts, orders, session, profile, owner, authReady, cart, favs, addrs, recent, cartCount, nNew,
     f, setF, ck, setCk, fCount, toastMsg, toast,
     P, money, retail, unitFor, isNew, sold, promos, filtered, calc,
     lines, inCart, needColor, pickColor, toggleFav, setCart, removeFromCart, repeatOrder, toCart, addRecent, delRecent, clearRecent, addAddr, delAddr,
