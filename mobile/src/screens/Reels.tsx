@@ -9,7 +9,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as VideoThumbnails from 'expo-video-thumbnails';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { File, Paths } from 'expo-file-system';
-import { ACC, INK, PHBG, RED, useTheme } from '../theme';
+import { ACC, BTN, INK, PHBG, useTheme } from '../theme';
 import { abs, type Product, type Reel } from '../data';
 import { useShop } from '../store';
 import { Btn, Empty, Field, Glyph, Icon, imgSource, Photo, Radio, Sec, T, Sheet } from '../components/ui';
@@ -82,8 +82,8 @@ function ReelItem({ r, h, active, near, sound, setSound, onEdit }: {
       <View style={{ position: 'absolute', left: 16, right: 76, bottom: 24, gap: 10 }}>
         {!!r.title && <T b size={17} color="#fff" style={{ textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 6 }}>{r.title}</T>}
         {p && (
-          <Pressable onPress={() => nav.navigate('Product', { id: p.id })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(255,255,255,.94)', borderRadius: 4, padding: 8 }}>
-            <View style={{ width: 48, height: 48, borderRadius: 4, overflow: 'hidden', backgroundColor: PHBG, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable onPress={() => nav.navigate('Product', { id: p.id })} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(255,255,255,.94)', borderRadius: 14, padding: 8 }}>
+            <View style={{ width: 48, height: 48, borderRadius: 14, overflow: 'hidden', backgroundColor: PHBG, alignItems: 'center', justifyContent: 'center' }}>
               {pSrc ? <Photo uri={pSrc.uri} /> : <Glyph cat={p.cat} size={30} />}
             </View>
             <View style={{ flex: 1 }}>
@@ -93,7 +93,7 @@ function ReelItem({ r, h, active, near, sound, setSound, onEdit }: {
                 {!!p.disc && <T size={12} color="#75645A" style={{ textDecorationLine: 'line-through' }}>{s.money(p.price)}</T>}
               </View>
             </View>
-            <View style={{ backgroundColor: RED, borderRadius: 22, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' }}><T b color="#fff">Купить</T></View>
+            <View style={{ backgroundColor: BTN, borderRadius: 14, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' }}><T b color={INK}>Купить</T></View>
           </Pressable>
         )}
       </View>
@@ -242,7 +242,7 @@ function ReelForm({ r, onClose, onDone }: { r: Reel | 'new' | null; onClose: () 
       </>}
       <Field label="Подпись" value={title} onChangeText={setTitle} maxLength={120} placeholder="Например: как раскладывается сушилка" />
       <T m size={14}>Товар из видео</T>
-      <ScrollView nestedScrollEnabled style={{ maxHeight: 220, borderWidth: 1, borderColor: t.line, borderRadius: 4 }} contentContainerStyle={{ paddingHorizontal: 12 }}>
+      <ScrollView nestedScrollEnabled style={{ maxHeight: 220, borderWidth: 1, borderColor: t.line, borderRadius: 14 }} contentContainerStyle={{ paddingHorizontal: 12 }}>
         {[{ id: '', name: 'Без товара' }, ...prods].map(p => (
           <Pressable key={p.id || 'none'} onPress={() => setPid(p.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderColor: t.line }}>
             <Radio on={pid === p.id} />
@@ -278,7 +278,7 @@ export function ReelsRow() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 10 }}>
         {a.map(r => (
           <Pressable key={r.id} onPress={() => nav.navigate('Reels', { id: r.id })} accessibilityLabel={r.title || 'Видео'}
-            style={{ width: 124, height: 214, borderRadius: 4, overflow: 'hidden', backgroundColor: INK }}>
+            style={{ width: 124, height: 214, borderRadius: 14, overflow: 'hidden', backgroundColor: INK }}>
             {!!r.poster && <Image source={{ uri: abs(r.poster) }} style={StyleSheet.absoluteFill} />}
             <View style={{ position: 'absolute', top: 8, left: 8, width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(0,0,0,.45)', alignItems: 'center', justifyContent: 'center' }}><Icon n="play" size={14} color="#fff" fill="#fff" /></View>
             <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 8, backgroundColor: 'rgba(0,0,0,.35)' }}>
@@ -298,8 +298,8 @@ export function ReelButton({ p }: { p: Product }) {
   const a = s.reels.filter(r => r.pid === p.id);
   if (!a.length) return null;
   return (
-    <Pressable onPress={() => nav.navigate('Tabs', { screen: 'Reels', params: { id: a[0].id } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: t.tile, borderRadius: 4, padding: 10, marginTop: 14 }}>
-      <View style={{ width: 44, height: 60, borderRadius: 4, overflow: 'hidden', backgroundColor: INK, alignItems: 'center', justifyContent: 'center' }}>
+    <Pressable onPress={() => nav.navigate('Tabs', { screen: 'Reels', params: { id: a[0].id } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: t.tile, borderRadius: 14, padding: 10, marginTop: 14 }}>
+      <View style={{ width: 44, height: 60, borderRadius: 14, overflow: 'hidden', backgroundColor: INK, alignItems: 'center', justifyContent: 'center' }}>
         {!!a[0].poster && <Image source={{ uri: abs(a[0].poster) }} style={StyleSheet.absoluteFill} />}
         <Icon n="play" size={18} color="#fff" fill="#fff" />
       </View>

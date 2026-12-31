@@ -1,14 +1,14 @@
 // Акции: товары со скидкой, промокод на первый заказ и цена от N штук. Всё берётся из товаров
 // и настроек магазина, поэтому раздел не пустеет, когда скидок на товары нет.
-import React, { useId, useState } from 'react';
-import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { Animated, Easing, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { SvgXml } from 'react-native-svg';
-import { ACC, INK, PHBG, RED } from '../theme';
+import { ACC, GOLD, HOT, INK, TEAL } from '../theme';
 import { type Product } from '../data';
 import { useShop } from '../store';
 import { firstOnly } from '../util';
-import { Glyph, Icon, imgSource, Photo, T } from './ui';
+import { Glyph, Grad, Icon, imgSource, Photo, T } from './ui';
 
 type Deal =
   | { k: 'sale' | 'opt'; id: string; p: Product }
@@ -32,24 +32,29 @@ export function useDeals(): Deal[] {
 // id градиента свой у каждой карточки: в веб-сборке одинаковые id мешают друг другу
 const useGid = () => 'g' + useId().replace(/\W/g, '');
 const lampXml = (id: string) => `<svg viewBox="0 0 180 204" preserveAspectRatio="xMaxYMin slice"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path d="M62 92h72l42 112H20z" fill="url(#${id})"/><path d="M98 -10v52" stroke="${INK}" stroke-width="2.5"/><circle cx="98" cy="91" r="11" fill="#fff"/><path d="M58 91a40 46 0 0 1 80 0z" fill="${INK}"/><path d="M91 38h14v8H91z" fill="${INK}"/></svg>`;
-function Fade() {
-  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '26%' }}><SvgXml xml={fadeXml(useGid())} width="100%" height="100%" /></View>;
+// лампа в акции качается так же, как в логотипе
+function Lamp() {
+  const swing = useRef(new Animated.Value(-1)).current;
+  useEffect(() => {
+    const to = (v: number) => Animated.timing(swing, { toValue: v, duration: 1200, easing: Easing.inOut(Easing.sin), useNativeDriver: true });
+    const a = Animated.loop(Animated.sequence([to(1), to(-1)]));
+    a.start();
+    return () => a.stop();
+  }, []);
+  const rotate = swing.interpolate({ inputRange: [-1, 1], outputRange: ['-6deg', '6deg'] });
+  return <Animated.View pointerEvents="none" style={{ position: 'absolute', right: 0, top: 0, width: 180, height: 208, transformOrigin: '50% 0px', transform: [{ rotate }] }}><SvgXml xml={lampXml(useGid())} width={180} height={208} /></Animated.View>;
 }
-const Lamp = () => <View pointerEvents="none" style={{ position: 'absolute', right: 0, top: 0, width: 180, height: 208 }}><SvgXml xml={lampXml(useGid())} width={180} height={208} /></View>;
-// край фото плавно переходит в подложку
-const fadeXml = (id: string) => `<svg viewBox="0 0 10 10" preserveAspectRatio="none"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${PHBG}"/><stop offset="1" stop-color="${PHBG}" stop-opacity="0"/></linearGradient></defs><path d="M0 0h10v10H0z" fill="url(#${id})"/></svg>`;
-
 export function DealCard({ d, width }: { d: Deal; width: number }) {
   const s = useShop(), nav = useNavigation<any>(), tight = width < 300;
-  const box = { width, minHeight: 208, overflow: 'hidden' as const, backgroundColor: d.k === 'promo' ? ACC : PHBG, borderWidth: d.k === 'promo' ? 0 : 1, borderColor: '#DFDFDF' };
-  const text = { width: '56%' as const, minHeight: 208, paddingVertical: 20, paddingLeft: 20, alignItems: 'flex-start' as const };
+  const box = { width, minHeight: 208, overflow: 'hidden' as const, borderRadius: 26 };
+  const text = { width: '55%' as const, minHeight: 208, paddingVertical: 20, paddingLeft: 18, paddingRight: 6, alignItems: 'flex-start' as const };
   const press = ({ pressed }: { pressed: boolean }) => [box, { opacity: pressed ? 0.8 : 1 }];
   if (d.k === 'promo') {
     const on = s.ck.promo === d.code;
     return (
       <Pressable disabled={s.owner} accessibilityRole="button" style={press}
         onPress={() => { s.setCk({ ...s.ck, promo: d.code }); s.toast(`Промокод ${d.code} применится при оформлении`); }}>
-        <Lamp />
+        <Grad c={GOLD} /><Lamp />
         <View style={text}>
           <T m size={14}>На первый заказ</T>
           <T h size={tight ? 40 : 46} style={{ marginTop: 2, marginBottom: 4 }}>−{d.pct}%</T>
@@ -62,21 +67,24 @@ export function DealCard({ d, width }: { d: Deal; width: number }) {
     );
   }
   const { p } = d, src = imgSource(p), sale = d.k === 'sale';
-  // товар без фона показываем целиком: на белом тёмный край фото закрывал бы текст
-  const cut = !!src && src.uri.slice(0, 40).includes('cut=1');
+  // фото на белой плитке: так хорошо выглядят и фото без фона, и обычные
+  const pic = Math.min(180, width * 0.42);
   return (
     <Pressable accessibilityRole="button" onPress={() => nav.navigate('Product', { id: p.id })} style={press}>
-      <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: cut ? '46%' : '56%', alignItems: 'center', justifyContent: 'center' }}>
-        {src ? <><Photo cover={!cut} uri={src.uri} />{!cut && <Fade />}</> : <Glyph cat={p.cat} size={112} />}
+      <Grad c={sale ? HOT : TEAL} />
+      <View style={{ position: 'absolute', right: 14, top: 0, bottom: 0, justifyContent: 'center' }}>
+        <View style={{ width: pic, height: pic, borderRadius: 22, backgroundColor: '#fff', padding: 6, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+          {src ? <Photo uri={src.uri} /> : <Glyph cat={p.cat} size={pic * 0.7} />}
+        </View>
       </View>
       <View style={text}>
-        <T m size={14}>{sale ? 'Скидка' : 'Оптовая цена'}</T>
-        {sale ? <T h size={tight ? 40 : 46} color={RED} style={{ marginTop: 2, marginBottom: 4 }}>−{p.disc}%</T>
-          : <T h size={tight ? 21 : 24} style={{ marginTop: 4, marginBottom: 6 }}>От {s.settings.th} штук дешевле</T>}
-        <T numberOfLines={2} style={{ lineHeight: 20 }}>{p.name}</T>
+        <T m size={14} color="#fff">{sale ? 'Скидка' : 'Оптовая цена'}</T>
+        {sale ? <T h size={tight ? 40 : 46} color="#fff" style={{ marginTop: 2, marginBottom: 4 }}>−{p.disc}%</T>
+          : <T h size={tight ? 21 : 24} color="#fff" style={{ marginTop: 4, marginBottom: 6 }}>От {s.settings.th} штук дешевле</T>}
+        <T color="#fff" numberOfLines={2} style={{ lineHeight: 20 }}>{p.name}</T>
         <View style={{ marginTop: 'auto', paddingTop: 10, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6 }}>
-          <T xb size={20}>{s.money(sale ? s.retail(p) : p.whole)}</T>
-          <T size={14} color="#5C5C5C" style={{ textDecorationLine: 'line-through' }}>{s.money(sale ? p.price : s.retail(p))}</T>
+          <T xb size={20} color="#fff">{s.money(sale ? s.retail(p) : p.whole)}</T>
+          <T size={14} color="#fff" style={{ textDecorationLine: 'line-through' }}>{s.money(sale ? p.price : s.retail(p))}</T>
         </View>
       </View>
     </Pressable>

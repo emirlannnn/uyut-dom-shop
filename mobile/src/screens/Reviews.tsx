@@ -41,7 +41,7 @@ export function ReviewSheet({ pid, onClose }: { pid: string | null; onClose: () 
     <Sheet visible={!!p} onClose={onClose} title={m ? 'Ваш отзыв' : 'Оцените товар'}>
       {p && <>
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-          <ProductImage p={p} radius={4} style={{ width: 64 }} /><T b size={14} style={{ flex: 1 }}>{p.name}</T>
+          <ProductImage p={p} radius={14} style={{ width: 64 }} /><T b size={14} style={{ flex: 1 }}>{p.name}</T>
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 }} accessibilityRole="radiogroup">
           {[1, 2, 3, 4, 5].map(i => (
@@ -114,7 +114,7 @@ export function ReviewsBlock({ p }: { p: Product }) {
       {!s.owner && (mine
         ? <Btn kind="ghost" icon="edit" title="Изменить мой отзыв" onPress={() => setOpen(p.id)} />
         : ok ? <Btn kind="ghost" title="Оценить товар" onPress={() => setOpen(p.id)} />
-        : <View style={{ backgroundColor: t.tile, borderRadius: 4, paddingHorizontal: 15, paddingVertical: 13 }}><T>{cust ? 'Оценить товар можно после того, как заказ с ним будет доставлен.' : 'Отзывы оставляют покупатели после доставки заказа.'}</T></View>)}
+        : <View style={{ backgroundColor: t.tile, borderRadius: 14, paddingHorizontal: 15, paddingVertical: 13 }}><T>{cust ? 'Оценить товар можно после того, как заказ с ним будет доставлен.' : 'Отзывы оставляют покупатели после доставки заказа.'}</T></View>)}
       {(all ? a : a.slice(0, 3)).map(r => <ReviewItem key={r.id} r={r} mine={!!mine && r.id === mine.id} />)}
       {a.length > 3 && !all && <Btn kind="ghost" style={{ marginTop: 12 }} title={`Показать все ${a.length} ${plural(a.length, 'отзыв', 'отзыва', 'отзывов')}`} onPress={() => setAll(true)} />}
       <ReviewSheet pid={open} onClose={() => setOpen(null)} />
@@ -166,7 +166,7 @@ export function History({ navigation }: any) {
           const p = s.P(x.pid), rv = s.myRev(x.pid);
           return (
             <View key={x.pid} style={{ flexDirection: 'row', gap: 14, paddingVertical: 16, borderBottomWidth: 1, borderColor: t.line }}>
-              {p ? <Pressable onPress={() => navigation.navigate('Product', { id: p.id })}><ProductImage p={p} radius={4} style={{ width: 92 }} /></Pressable> : <View style={{ width: 88, height: 88, borderRadius: 4, backgroundColor: t.tile }} />}
+              {p ? <Pressable onPress={() => navigation.navigate('Product', { id: p.id })}><ProductImage p={p} radius={14} style={{ width: 92 }} /></Pressable> : <View style={{ width: 88, height: 88, borderRadius: 4, backgroundColor: t.tile }} />}
               <View style={{ flex: 1, gap: 4 }}>
                 <T b size={16} onPress={p ? () => navigation.navigate('Product', { id: p.id }) : undefined}>{x.name}</T>
                 <T mute size={14}>Последний раз {new Date(x.last).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}, всего {x.qty}{'\u00a0'}шт{x.times > 1 ? ` · ${x.times} ${plural(x.times, 'раз', 'раза', 'раз')}` : ''}</T>

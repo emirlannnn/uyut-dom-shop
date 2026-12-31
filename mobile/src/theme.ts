@@ -1,11 +1,12 @@
-// Цвета — как на сайте, дизайн v9: белая страница, чёрный текст, серые плитки без скруглений.
-// Красный — только главное действие и скидка, чёрный INK — выбранное, жёлтый — акция и открытая вкладка.
+// Цвета — как на сайте, дизайн v11 «Солнечный»: жёлтая шапка, белый лист, яркие баннеры, скругления.
+// Жёлтая кнопка — главное действие, красный — скидка, INK — текст и выбранное.
 // Сайт всегда светлый, поэтому и приложение всегда светлое.
 export const ACC = '#FFC72C';
 export const RED = '#D93326';
-export const INK = '#111111';
+export const INK = '#22150D';
 // цвета логотипа и заставки: логотип от дизайна страниц не зависит
 export const LOGO_INK = '#2A1D18', LOGO_BG = '#FFE7A6';
+export const BTN = '#FFD02E';
 export const OK = '#17803F';
 export const WARN = '#8F5B00';
 // подложка под фото товаров, такая же на сайте (PHBG в index.html). Белая с 31.12.2026; старые фото с бежевым фоном
@@ -13,8 +14,8 @@ export const WARN = '#8F5B00';
 export const PHBG = '#FFFFFF';
 
 const light = {
-  dark: false, bg: '#ffffff', tile: '#F5F5F5', line: '#DFDFDF', edge: '#8A8A8A', rim: '#111111', ink: INK, mute: '#5C5C5C',
-  btn: RED, btnInk: '#ffffff', chipOn: INK, chipOnInk: '#ffffff', warnBg: '#F5F5F5', warnInk: INK,
+  dark: false, bg: '#ffffff', tile: '#F5F4F2', line: '#E8E3DD', edge: '#8F857D', rim: INK, ink: INK, mute: '#665A52',
+  btn: BTN, btnInk: INK, chipOn: INK, chipOnInk: '#ffffff', warnBg: '#F5F4F2', warnInk: INK,
   card: '#ffffff',
 };
 export type Theme = typeof light;
@@ -26,3 +27,6 @@ export const F = {
   // открытый пароль
   mono: 'JetBrainsMono_700Bold',
 };
+// переходы цвета: светлая плитка раздела, баннеры, подборки
+export const SUN = ['#FFF6DA', '#FFE9A8'], HOT = ['#CF2F18', '#E4491C', '#FF8A2A'], TEAL = ['#14665A', '#1D8371'], GOLD = ['#FFC72C', '#FFA63D'];
+export const COLL_BG = [['#FFC72C', '#FF9345'], ['#FFB199', '#FFD98A'], ['#A9DDBE', '#F4E58C']];

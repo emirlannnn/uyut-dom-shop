@@ -38,7 +38,7 @@ export function ColorSheet({ p, onClose }: { p: Product | null; onClose: () => v
         const k = keyOf(p.id, c);
         return (
           <View key={c} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, borderBottomWidth: 1, borderColor: t.line }}>
-            {(!!p.pics || !!p.imgColor) && <ProductImage p={p} color={c} radius={4} style={{ width: 48 }} />}
+            {(!!p.pics || !!p.imgColor) && <ProductImage p={p} color={c} radius={14} style={{ width: 48 }} />}
             <Dot n={c} size={22} /><T m style={{ flex: 1 }}>{c}</T>
             <Qty small value={s.cart[k] || 0} onChange={n => s.setCart(k, n)} />
           </View>
