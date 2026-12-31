@@ -530,7 +530,14 @@ const daysAgo=d=>Date.now()-d*864e5;
 /* названия демо-товаров из первой версии: их удаляем, если они остались в базе (у настоящих товаров есть своё фото) */
 const DEMO_NAMES=new Set(["Сковорода с антипригарным покрытием 26 см", "Набор кухонных ножей, 5 шт", "Кастрюля эмалированная 3 л", "Плед флисовый 150×200", "Комплект постельного белья, евро", "Полотенце махровое 70×140", "Контейнеры для продуктов, 6 шт", "Корзина плетёная с ручками", "Вакуумные пакеты для одежды, 5 шт", "Швабра с отжимом и ведром", "Губки для посуды, 10 шт", "Средство для стёкол 500 мл", "Ваза керамическая 25 см", "Настенные часы бесшумные", "Настольная LED-лампа", "Гирлянда тёплый свет 10 м", "Коврик для ванной противоскользящий", "Набор для ванной: дозатор и стакан", "Крем для рук увлажняющий 75 мл", "Шампунь для всех типов волос 400 мл", "Гель для душа 500 мл", "Жидкое мыло 300 мл", "Губная помада матовая", "Набор кистей для макияжа, 7 шт"]);
 const isDemo=p=>p&&DEMO_NAMES.has(p.name)&&!p.img;
-const SHIP=[{id:'pick',n:'Самовывоз',d:'Сегодня, из магазина',p:0},{id:'std',n:'Обычная доставка',d:'1–2 дня',p:150},{id:'exp',n:'Экспресс',d:'В течение 3 часов',p:350}];
+const SHIP=[{id:'pick',n:'Самовывоз',d:'Сегодня, из магазина',p:0},{id:'std',n:'Обычная доставка',d:'1–2 дня',p:150},{id:'exp',n:'Экспресс',d:'за 3 часа',p:350}];
+// Блок «Доставка и оплата»: тексты (settings.terms) и цены доставки (settings.shipP, ключ — название способа) владелец меняет в Настройках.
+// Пустое поле — стандартный текст. Цену доставки правила базы сверяют с meta/prices.ship (okOrder), названия способов менять нельзя.
+const TERMS={dT:'Доставка по Бишкеку',dD:'1–2 дня',eD:'за 3 часа',pT:'Самовывоз бесплатно',pX:'Можно забрать сегодня',oT:'Оплата при получении',oX:'Наличными, картой или переводом',wX:'Цена снижается сама, цвета можно смешивать'};
+const term=k=>String((S.settings.terms||{})[k]||'').trim()||TERMS[k];
+const shipOf=id=>{const x=SHIP.find(s=>s.id===id)||SHIP[1],n=(S.settings.shipP||{})[x.n];return{...x,p:x.id!=='pick'&&Number.isInteger(n)&&n>=0?n:x.p,d:x.id==='pick'?term('pX'):x.id==='std'?term('dD'):term('eD').replace(/^./,c=>c.toUpperCase())}};
+const shipM=id=>{const p=shipOf(id).p;return p?money(p):'бесплатно'};
+const shipTx=()=>`${esc(term('dD'))}, ${shipM('std')}. Экспресс ${esc(term('eD'))}, ${shipM('exp')}`;
 const PAY=[{id:'cash',n:'Наличными при получении'},{id:'card',n:'Картой курьеру'},{id:'transfer',n:'Переводом на карту'}];
 const seed=()=>{
  return{settings:{name:'UiGo',cur:'сом',th:10,newDays:14,promos:'ДОМ10 10 Скидка 10% на первый заказ\nОПТ5 5 Дополнительно 5% для оптовиков'},
@@ -730,7 +737,7 @@ function deals(){
  return[...sale,...code,...opt];
 }
 // Условия магазина одним блоком: те же цены доставки и порог опта, что и при оформлении
-const terms=()=>`<div class="sec"><h2>Доставка и оплата</h2></div><div class="terms"><div>${ic('truck')}<span><b>Доставка по Бишкеку</b><small>${SHIP[1].d}, ${money(SHIP[1].p)}. Экспресс за 3 часа, ${money(SHIP[2].p)}</small></span></div><div>${ic('box')}<span><b>Самовывоз бесплатно</b><small>Можно забрать сегодня</small></span></div><div>${ic('wallet')}<span><b>Оплата при получении</b><small>Наличными, картой или переводом</small></span></div><div>${ic('tag')}<span><b>Опт от ${S.settings.th} штук</b><small>Цена снижается сама, цвета можно смешивать</small></span></div></div>${waNum()?`<button class="btn ghost ask" data-wa>${WAI}Написать в магазин</button>`:''}`;
+const terms=()=>`<div class="sec"><h2>Доставка и оплата</h2></div><div class="terms"><div>${ic('truck')}<span><b>${esc(term('dT'))}</b><small>${shipTx()}</small></span></div><div>${ic('box')}<span><b>${esc(term('pT'))}</b><small>${esc(term('pX'))}</small></span></div><div>${ic('wallet')}<span><b>${esc(term('oT'))}</b><small>${esc(term('oX'))}</small></span></div><div>${ic('tag')}<span><b>Опт от ${S.settings.th} ${plural(S.settings.th,'штуки','штук','штук')}</b><small>${esc(term('wX'))}</small></span></div></div>${waNum()?`<button class="btn ghost ask" data-wa>${WAI}Написать в магазин</button>`:''}`;
 // Избранное: сердечко в шапке, на нём число товаров
 const favBtn=()=>{if(owner())return'';const n=favs().filter(P).length;return`<button class="ib fvb" data-go="favs" aria-label="Избранное${n?`, ${n}`:''}">${ic('heart')}${n?`<span class="cnt">${n}</span>`:''}</button>`};
 function home(){
@@ -852,7 +859,7 @@ function detail(){
  <div class="foot"><div class="in"><div class="tot"><small>Итого</small><b id="dqt"></b></div>${owner()?`<button class="btn" data-ep="${p.id}">${ic('edit')}Изменить товар</button>`:`<button class="btn" id="dqb" data-addq="${p.id}" ${p.stock>0?'':'disabled'}>${p.stock>0?'В корзину':'Нет в наличии'}</button>`}</div></div>
  ${owner()?(()=>{const s=supOf(p.id);return`<div class="note row2"><span>Поставщик: <b>${s?esc(s.name):'нет, свой товар'}</b><br><small class="muted">Видите только вы</small></span>${s?`<button class="sm" data-sup="${s.id}">Открыть</button>`:''}</div>`})():''}
  ${p.desc?`<div class="lbl">Описание</div><p class="desc">${esc(p.desc)}</p>`:''}
- ${owner()?'':`<div class="info"><div>${ic('truck')}<span>Доставка по Бишкеку: ${SHIP[1].d}, ${money(SHIP[1].p)}. Экспресс за 3 часа: ${money(SHIP[2].p)}</span></div><div>${ic('box')}<span>Самовывоз бесплатно</span></div><div>${ic('wallet')}<span>Оплата при получении или переводом</span></div></div>`}
+ ${owner()?'':`<div class="info"><div>${ic('truck')}<span>${esc(term('dT'))}: ${shipTx()}</span></div><div>${ic('box')}<span>${esc(term('pT'))}</span></div><div>${ic('wallet')}<span>${esc(term('oT'))}: ${esc(term('oX').replace(/^./,c=>c.toLowerCase()))}</span></div></div>`}
  ${waNum()&&!owner()?`<button class="btn ghost" data-wa="${p.id}" style="margin-top:22px">${WAI}Спросить о товаре</button>`:''}
  ${reelsForProduct(p)}</div></div><div class="revw">${revBlock(p)}</div>${same(p)}<div class="fgap"></div>`;
 }
@@ -928,7 +935,7 @@ function cartView(){
   ${!opt&&wholeOf(p)&&wholeOf(p)<retail(p)&&left>0&&left<=5?`<div class="hint">Добавьте ещё ${left} шт, и каждая будет по ${money(wholeOf(p))}</div>`:''}
   <div class="bot"><b class="pr">${money(u*q)}</b><div class="qty"><button data-cq="${key}" data-d="-1" aria-label="Меньше">−</button><input type="number" inputmode="numeric" data-ci="${key}" value="${q}" aria-label="Количество"><button data-cq="${key}" data-d="1" aria-label="Больше">+</button></div></div></div></div>`}).join('');
  const n=ls.reduce((a,l)=>a+Math.max(0,l.q),0);
- return head+`<div class="cols2"><div>${rows}</div><aside><p class="cnote">${ic('truck')}<span>Доставка по Бишкеку ${money(SHIP[1].p)}, самовывоз бесплатно. Способ и адрес выберете на следующем шаге.</span></p><div class="foot up"><div class="in"><div class="tot"><small>${n} ${plural(n,'товар','товара','товаров')}</small><b>${money(tot)}</b></div><button class="btn" data-checkout ${tot>0||noColor()?'':'disabled'}>Оформить заказ</button></div></div></aside></div><div class="fgap"></div>`;
+ return head+`<div class="cols2"><div>${rows}</div><aside><p class="cnote">${ic('truck')}<span>${esc(term('dT'))}: ${shipM('std')}, самовывоз бесплатно. Способ и адрес выберете на следующем шаге.</span></p><div class="foot up"><div class="in"><div class="tot"><small>${n} ${plural(n,'товар','товара','товаров')}</small><b>${money(tot)}</b></div><button class="btn" data-checkout ${tot>0||noColor()?'':'disabled'}>Оформить заказ</button></div></div></aside></div><div class="fgap"></div>`;
 }
 
 function calc(){
@@ -936,7 +943,7 @@ function calc(){
  // одна строка на товар, цвета внутри неё
  lines().forEach(({p,col,q})=>{if(!(q>0))return;let i=by[p.id];if(!i)items.push(i=by[p.id]={pid:p.id,name:p.name,qty:0});i.qty+=q;if(col)(i.colors||(i.colors=[])).push({n:col,q})});
  items.forEach(i=>{const p=P(i.pid);i.unit=unitFor(p,i.qty);i.opt=i.qty>=S.settings.th&&p.whole>0&&i.unit<retail(p);goods+=i.unit*i.qty});
- const sh=SHIP.find(s=>s.id===st.ck.ship)||SHIP[1],pr=promos().find(x=>x.code===st.ck.promo);
+ const sh=shipOf(st.ck.ship),pr=promos().find(x=>x.code===st.ck.promo);
  goods=Math.round(goods);const disc=pr?Math.round(goods*pr.pct/100):0;
  return{items,goods,ship:sh.id==='pick'?0:sh.p,sh,pr,disc,total:goods-disc+(sh.id==='pick'?0:sh.p)};
 }
@@ -945,7 +952,7 @@ function checkout(){
  const a=addrs(),ad=a.find(x=>x.id===st.ck.addr)||a[0],k=calc(),pick=k.sh.id==='pick',n=k.items.reduce((x,i)=>x+i.qty,0);
  if(ad)st.ck.addr=ad.id;
  return bar('Оформление')+`<div class="cols2"><div><div class="lbl" style="margin-top:4px">Как получить</div>
- <div class="ocard" role="radiogroup" aria-label="Доставка">${SHIP.map(x=>optRow(`data-ship="${x.id}"`,k.sh.id===x.id,x.n,x.d,x.p?money(x.p):'Бесплатно')).join('')}</div>
+ <div class="ocard" role="radiogroup" aria-label="Доставка">${SHIP.map(y=>shipOf(y.id)).map(x=>optRow(`data-ship="${x.id}"`,k.sh.id===x.id,x.n,esc(x.d),x.p?money(x.p):'Бесплатно')).join('')}</div>
  ${pick?'':`<div class="lbl">Куда привезти</div><div class="ocard"><button class="orow" data-go="addr">${ic('pin')}<span class="tx">${ad?`<b>${esc(ad.name)}</b><small>${esc(ad.text)}</small>`:'<b>Добавить адрес</b><small>Улица, дом, квартира</small>'}</span>${ic('chev','i chev')}</button></div>`}
  <div class="lbl">Оплата</div>
  <div class="ocard" role="radiogroup" aria-label="Оплата">${PAY.map(x=>optRow(`data-pay="${x.id}"`,st.ck.pay===x.id,x.n)).join('')}</div>
@@ -1058,9 +1065,16 @@ function admin(){
   ${a.length?`<div class="kpis" style="margin:10px 0 6px"><div class="kpi"><b>${a.length}</b><span>${plural(a.length,'поставщик','поставщика','поставщиков')}</span></div><div class="kpi"><b>${fromS}</b><span>${plural(fromS,'товар','товара','товаров')} от них</span></div></div>`+a.map(supRow).join(''):`<div class="empty">${ic('truck')}<h3>Поставщиков пока нет</h3><p>Добавьте фирму или человека, у которого берёте товары.</p></div>`}`}
  if(st.adm==='ord'){const a=S.orders.filter(o=>st.ordF==='all'||o.status===st.ordF).sort((x,y)=>y.date-x.date);
   return seg+`<div class="chips" style="margin-bottom:14px">${[['all','Все'],...Object.entries(STAT)].map(([k,t])=>`<button class="chip ${st.ordF===k?'on':''}" data-of="${k}">${t} (${k==='all'?S.orders.length:S.orders.filter(o=>o.status===k).length})</button>`).join('')}</div>${a.length?a.map(o=>ordCard(o,true)).join(''):'<div class="empty"><h3>Заказов нет</h3></div>'}`}
- if(st.adm==='set'){const s=S.settings;
+ if(st.adm==='set'){const s=S.settings,lock=CLOUD&&!st.shipOk,tf=(k,l)=>`<label>${l}<input type="text" data-term="${k}" maxlength="80" value="${esc(term(k))}" placeholder="${esc(TERMS[k])}"></label>`,pf=(id,l)=>`<label>${l}, ${esc(s.cur)}<input type="number" id="sh_${id}" min="0" max="100000" step="1" inputmode="numeric" value="${shipOf(id).p}" required ${lock?'disabled':''}></label>`;
   return seg+`<form class="form" id="fSet"><label>Название магазина<input type="text" id="sN" value="${esc(s.name)}" required></label><label>Валюта<input type="text" id="sC" value="${esc(s.cur)}" required></label>
-  <div class="f2"><label>Опт от (шт)<input type="number" id="sT" min="2" value="${s.th}" required></label><label>Новинка (дней)<input type="number" id="sD" min="1" value="${s.newDays}" required></label></div>
+  <label>Новинка (дней)<input type="number" id="sD" min="1" value="${s.newDays}" required></label>
+  <h2 style="margin-top:10px">Доставка и оплата</h2><p class="muted" style="margin:-6px 0 0">Этот блок покупатель видит внизу главной. Цены и сроки сразу меняются и при оформлении заказа. Пустое поле вернёт стандартный текст.</p>
+  <div class="lbl" style="margin:4px 0 -4px">Доставка</div>${tf('dT','Заголовок')}<div class="f2">${tf('dD','Срок')}${pf('std','Цена')}</div><div class="f2">${tf('eD','Срок экспресса')}${pf('exp','Цена экспресса')}</div>
+  ${lock?`<div class="ncard"><b>Цены доставки пока закрыты</b><span class="muted">База принимает только 150 и 350. Чтобы менять цены, вставьте в Firebase → Firestore → Правила новые правила, затем откройте сайт заново. Тексты и сроки можно менять уже сейчас.</span></div>`:''}
+  <div class="lbl" style="margin:4px 0 -4px">Самовывоз</div>${tf('pT','Заголовок')}${tf('pX','Текст')}
+  <div class="lbl" style="margin:4px 0 -4px">Оплата</div>${tf('oT','Заголовок')}${tf('oX','Текст')}
+  <div class="lbl" style="margin:4px 0 -4px">Опт</div><label>Опт от (шт)<input type="number" id="sT" min="2" value="${s.th}" required></label>${tf('wX','Текст')}
+  <h2 style="margin-top:10px">Остальное</h2>
   ${CLOUD?`<label>Адрес сервиса подтверждения номера<input type="url" id="sSms" value="${esc(s.smsApi||'')}" placeholder="Пусто — регистрация без подтверждения"></label><p class="muted" style="margin-top:-6px">Вставьте адрес вида https://uigo-sms.….workers.dev, когда сервис развернут (папка sms-worker). С ним при регистрации и в «Забыли пароль?» покупатель подтверждает номер через Telegram, WhatsApp или SMS — что включено в сервисе.</p>`:''}
   <label>WhatsApp для поддержки (номер, например 0700 123 456)<input type="tel" id="sW" inputmode="tel" value="${esc(s.wa==null?WA_DEF:s.wa)}" placeholder="Пусто — кнопка поддержки скрыта"></label>${waNum()?`<a class="link" href="${waUrl('')}" target="_blank" rel="noopener" style="display:block;margin:-4px 0 6px">Ссылка: ${waUrl('')}</a>`:''}
   <label>Промокоды (по одному в строке: КОД процент описание)<textarea id="sPr">${esc(s.promos||'')}</textarea></label>
@@ -1543,7 +1557,10 @@ document.addEventListener('submit',e=>{
   const a={id:uid(),name:v('aN'),text,city:'Бишкек',district:d,street,house:h,apt:ap,note:c};addrs().push(a);st.ck.addr=a.id;st.addNew=false;save();if(inCk())back();else render();toast('Адрес сохранён');return}
  if(f.id==='fRev'){revSave(f.dataset.pid);return}
  if(f.id==='fPromo'){document.querySelector('[data-promoapply]').click();return}
- if(f.id==='fSet'){const s=S.settings;s.name=v('sN');s.cur=v('sC');s.th=Math.max(2,+v('sT')||10);s.newDays=Math.max(1,+v('sD')||14);s.promos=document.getElementById('sPr').value;s.wa=v('sW');if(CLOUD){s.smsApi=v('sSms');delete s.sms;FB.db.collection('meta').doc('settings').set({...s}).catch(cErr)}else{S.owner.login=v('sL');if(v('sP'))S.owner.pass=v('sP')}save();render();toast('Настройки сохранены');return}
+ if(f.id==='fSet'){const s=S.settings;s.name=v('sN');s.cur=v('sC');s.th=Math.max(2,+v('sT')||10);s.newDays=Math.max(1,+v('sD')||14);s.promos=document.getElementById('sPr').value;s.wa=v('sW');
+  s.terms={};f.querySelectorAll('[data-term]').forEach(i=>{const x=i.value.trim();if(x&&x!==TERMS[i.dataset.term])s.terms[i.dataset.term]=x});
+  const pr=id=>Math.min(100000,Math.max(0,Math.round(+v('sh_'+id)||0)));if(!document.getElementById('sh_std').disabled)s.shipP={[SHIP[1].n]:pr('std'),[SHIP[2].n]:pr('exp')};
+  if(CLOUD){s.smsApi=v('sSms');delete s.sms;const m=FB.db.collection('meta'),b=FB.db.batch();b.set(m.doc('settings'),{...s});if(seen.p&&seen.s)b.set(m.doc('prices'),priceBook());b.commit().catch(cErr)}else{S.owner.login=v('sL');if(v('sP'))S.owner.pass=v('sP')}save();render();toast('Настройки сохранены');return}
  if(f.id==='fRl'){const u=st.rup;if(!u||!u.file){toast('Выберите видео');return}if(u.busy)return;u.busy=true;st.lock=true;
   const go=document.getElementById('rlGo'),pg=document.getElementById('rlPg'),cx=document.getElementById('rlCx'),pb=document.getElementById('rlPb'),pt=document.getElementById('rlPt');
   go.disabled=true;go.textContent='Загружаем…';cx.style.display='none';pg.style.display='grid';
@@ -1689,7 +1706,7 @@ async function whitenAll(){
 // Заказ проверяют правила базы (firestore.rules.example): цены и промокоды они сверяют с документом meta/prices,
 // который ведёт приложение владельца (syncPrices), а остаток можно уменьшить только вместе с заказом.
 // st.oid — номер попытки: повторная отправка того же заказа не создаст второй.
-const MAX_QTY=1000,MAX_LINES=15; // больше разных товаров правила базы за один раз проверить не могут
+const MAX_QTY=1000,MAX_LINES=14; // больше разных товаров правила базы за один раз проверить не могут
 let placing=false;
 async function cloudPlace(k,a){
  if(placing)return;
@@ -1733,7 +1750,7 @@ async function safePlace(k,a,oid){
 // Владелец: держим meta/prices в точности как витрина. Правила базы считают по нему сумму заказа.
 let prT=null;const seen={p:false,s:false};
 function priceBook(){const r={},w={},promo={};S.products.forEach(p=>{if(p.price>0){r[p.id]=retail(p);if(p.whole>0)w[p.id]=Math.min(Math.round(p.whole),retail(p))}});
- promos().forEach(x=>{if(!x.code.includes('/')&&!promo[x.code])promo[x.code]={pct:x.pct,once:!!once(x),first:firstOnly(x)}});const th=Math.min(MAX_QTY,+S.settings.th||10),qn=Array.from({length:MAX_QTY},(_,i)=>i+1);return{r,w,th,qn,big:qn.slice(th-1),promo}}
+ promos().forEach(x=>{if(!x.code.includes('/')&&!promo[x.code])promo[x.code]={pct:x.pct,once:!!once(x),first:firstOnly(x)}});const th=Math.min(MAX_QTY,+S.settings.th||10),qn=Array.from({length:MAX_QTY},(_,i)=>i+1);return{r,w,th,qn,big:qn.slice(th-1),promo,ship:Object.fromEntries(SHIP.map(x=>[x.n,shipOf(x.id).p]))}}
 const sortJ=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
 function syncPrices(){if(!CLOUD||!owner()||!seen.p||!seen.s)return;clearTimeout(prT);prT=setTimeout(async()=>{if(!owner())return;
  try{const ref=FB.db.collection('meta').doc('prices'),b=priceBook(),d=await ref.get({source:'server'});if(!d.exists||sortJ(d.data())!==sortJ(b))await ref.set(b)}catch(e){console.error('prices',e)}},500)}
@@ -1770,6 +1787,8 @@ async function cloudInit(){
   if(!user){S.session=null;S.profile=null;save();badge();tab('home',true);return}
 const em=user.email||'';
   const isO=await isOwn(user);
+  // Цены доставки можно менять, только когда в базе правила, которые читают их из meta/prices: старые отклонят заказ с другой ценой
+  st.shipOk=false;if(isO)FB.db.collection('shipCheck').doc('x').get({source:'server'}).then(()=>{st.shipOk=true;refresh()}).catch(()=>{});
   let x={},bad=false;try{const d=await FB.db.collection('users').doc(user.uid).get();if(d.exists)x=d.data()}catch(e){console.error(e);bad=true}
   if(!isO&&!x.phone&&!pendReg&&!mailPh(em)){FB.auth.signOut();toast(bad?'Не удалось загрузить профиль. Проверьте интернет и войдите снова':'Войдите или зарегистрируйтесь по номеру телефона');return}
   const phone=x.phone||(pendReg&&pendReg.ph)||mailPh(em);
