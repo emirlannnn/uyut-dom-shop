@@ -12,7 +12,9 @@ export type Pic = { img: string; c: string };
 export const MAX_PICS = 10, MAX_PICB = 950e3;
 export const okPics = (a: any): Pic[] => (Array.isArray(a) ? a : []).filter(x => x && typeof x.img === 'string' && x.img).map(x => ({ img: x.img, c: typeof x.c === 'string' ? x.c : '' }));
 // smsApi — адрес сервиса SMS-кодов (sms-worker); пусто — регистрация без SMS
-export type Settings = { name: string; cur: string; th: number; newDays: number; promos: string; wa?: string; smsApi?: string };
+export type Settings = { name: string; cur: string; th: number; newDays: number; promos: string; wa?: string; smsApi?: string;
+  // Блок «Доставка и оплата»: terms — тексты (нет ключа — стандартный), shipP — цены доставки по названию способа
+  terms?: Partial<Record<TermKey, string>>; shipP?: Record<string, number> };
 export type OrderItem = { pid: string; name: string; qty: number; unit: number; opt: boolean; colors?: { n: string; q: number }[] };
 // Цвета, как на сайте. Остаток, оптовая цена и строка заказа общие на товар: правила базы проверяют заказ по товарам.
 export const COLORS: [string, string][] = [['Белый', '#ffffff'], ['Чёрный', '#1b1b1b'], ['Серый', '#9a9a9a'], ['Бежевый', '#e3cfae'], ['Коричневый', '#7a4a2b'], ['Красный', '#d92d20'], ['Бордовый', '#7d1328'], ['Розовый', '#f59bb8'], ['Оранжевый', '#f5821f'], ['Жёлтый', '#fdd017'], ['Зелёный', '#2f9e44'], ['Голубой', '#7cc4f0'], ['Синий', '#2257c4'], ['Фиолетовый', '#7b3fb5'], ['Золотой', '#c9a227'], ['Серебристый', '#c6cbd1']];
@@ -65,8 +67,21 @@ export const catOf = (id: string) => CATS.find(c => c.id === id) || CATS[0];
 export const SHIP = [
   { id: 'pick', n: 'Самовывоз', d: 'Сегодня, из магазина', p: 0 },
   { id: 'std', n: 'Обычная доставка', d: '1–2 дня', p: 150 },
-  { id: 'exp', n: 'Экспресс', d: 'В течение 3 часов', p: 350 },
+  { id: 'exp', n: 'Экспресс', d: 'за 3 часа', p: 350 },
 ];
+export const TERMS = {
+  dT: 'Доставка по Бишкеку', dD: '1–2 дня', eD: 'за 3 часа', pT: 'Самовывоз бесплатно', pX: 'Можно забрать сегодня',
+  oT: 'Оплата при получении', oX: 'Наличными, картой или переводом', wX: 'Цена снижается сама, цвета можно смешивать',
+};
+export type TermKey = keyof typeof TERMS;
+export const termOf = (s: Settings, k: TermKey) => String(s.terms?.[k] || '').trim() || TERMS[k];
+// Способ получения с ценой и сроком из настроек. Цену правила базы сверяют с meta/prices.ship, названия менять нельзя.
+export const shipOf = (s: Settings, id: string) => {
+  const x = SHIP.find(y => y.id === id) || SHIP[1], n = s.shipP?.[x.n];
+  const d = x.id === 'pick' ? termOf(s, 'pX') : x.id === 'std' ? termOf(s, 'dD') : termOf(s, 'eD').replace(/^./, c => c.toUpperCase());
+  return { ...x, p: x.id !== 'pick' && Number.isInteger(n) && n! >= 0 ? n! : x.p, d };
+};
+export const shipBook = (s: Settings) => Object.fromEntries(SHIP.map(x => [x.n, shipOf(s, x.id).p]));
 export const PAY = [
   { id: 'cash', n: 'Наличными при получении' },
   { id: 'card', n: 'Картой курьеру' },
