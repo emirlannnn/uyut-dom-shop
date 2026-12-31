@@ -210,8 +210,10 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none}
 button.pill{min-height:36px}
 
 /* карточка товара */
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 12px}
-.card{position:relative}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+/* рамка вокруг карточки товара (Emir, 31.12.2026), текст внутри с отступом */
+.card{position:relative;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--card)}
+.cbody{padding-bottom:14px}.cbody>:not(.ph),.skel .card u{margin-left:12px;margin-right:12px}.cbody:focus-visible{outline-offset:-3px}.skel .card{padding-bottom:14px}
 .cbody{display:block;width:100%;text-align:left}
 .cbody>.ph{margin-bottom:11px}
 .cbody .pr{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;margin-top:6px}
@@ -447,7 +449,7 @@ nav.tabs button.on:not(.nlogo){background:var(--tile);border-radius:24px}
 .bar{top:var(--top);min-height:76px}.bar h1{font-size:32px}
 .bar.hbar{display:none}.bar.hbar+.sbox{margin-top:28px;height:60px}
 .sec{margin-top:52px}.sec h2{font-size:32px}
-.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:40px 20px}.cbody .big{font-size:30px}
+.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}.cbody .big{font-size:30px}
 .cats{grid-template-columns:repeat(8,minmax(0,1fr));gap:16px}.cat{font-size:15px}
 .banners{gap:20px}.ban,.bans1 .ban{flex:0 0 calc(50% - 10px)}.ban,.ban .bt{min-height:280px}.ban .bt{padding:32px 0 32px 32px}.ban small{font-size:16px}.ban b{font-size:68px}.ban b.w{font-size:34px}.ban h3{font-size:17px}.ban p{font-size:22px}.dots{display:none}.aks{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 .coll{flex:0 0 calc((100% - 40px)/3)}.coll .pbox{aspect-ratio:4/3}.coll .pbox img{object-fit:cover}.colls{gap:20px}.coll b{font-size:20px}
