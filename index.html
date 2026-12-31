@@ -23,37 +23,19 @@
 @font-face{font-family:'Golos Text';font-weight:400 800;font-display:swap;src:url(fonts/golos-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:'JetBrains Mono';font-weight:700;font-display:swap;src:url(fonts/jbmono-cyrillic.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:'JetBrains Mono';font-weight:700;font-display:swap;src:url(fonts/jbmono-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-/* заставка: логотип UiGo, нарисованный кодом */
+/* заставка: тот же логотип крупно. Лампа опускается, загорается и качается (и при «Уменьшении движения»: просьба владельца) */
 #splash{position:fixed;inset:0;z-index:100;background:#FFE7A6;display:grid;place-items:center;transition:opacity .6s ease,transform .6s ease;overflow:hidden}
-#splash svg{width:min(88vw,440px);height:auto;overflow:visible}
 #splash.out{opacity:0;transform:scale(1.08);pointer-events:none}
 #splash button{position:absolute;right:16px;top:calc(14px + env(safe-area-inset-top));color:var(--ink,#2A1D18);font:500 15px var(--text);min-height:44px;padding:8px 12px;background:none;border:0}
-#spLamp{transform-origin:454px -60px;transform:translateY(-520px)}
-#spCone,#spHalo{opacity:0}
-.sp-l{opacity:0;transform-box:fill-box;transform-origin:50% 100%}
-.sp-dust{opacity:0}
-#splash.play #spLamp{animation:spDrop .9s cubic-bezier(.2,.9,.3,1.15) forwards,spSwing 2.4s .85s ease-out forwards}
-#splash.play #spBulb{animation:spBulb .9s 1.05s steps(1,end) forwards}
-#splash.play #spHalo{animation:spOn .9s 1.05s steps(1,end) forwards,spPulse 2.4s 2s ease-in-out infinite}
-#splash.play #spCone{transform-origin:454px 432px;animation:spCone .9s 1.05s steps(1,end) forwards,spConeSw 2.4s .85s ease-out forwards}
-#splash.play .sp-l{animation:spRise .7s cubic-bezier(.2,.8,.2,1) forwards}
-#splash.play .sp-l:nth-child(1){animation-delay:1.55s}#splash.play .sp-l:nth-child(2){animation-delay:1.65s}#splash.play .sp-l:nth-child(3){animation-delay:1.75s}#splash.play .sp-l:nth-child(4){animation-delay:1.85s}
-#splash.play .sp-dust{animation:spDust 3s 1.6s ease-in-out infinite}
-#splash.play .sp-dust:nth-child(2n){animation-duration:3.6s;animation-delay:1.9s}#splash.play .sp-dust:nth-child(3n){animation-duration:2.7s;animation-delay:2.1s}
-@keyframes spDrop{from{transform:translateY(-520px)}to{transform:translateY(0)}}
-@keyframes spSwing{0%{transform:rotate(0)}15%{transform:rotate(5deg)}35%{transform:rotate(-3.5deg)}55%{transform:rotate(2deg)}75%{transform:rotate(-1deg)}100%{transform:rotate(0)}}
-@keyframes spConeSw{0%{transform:rotate(0)}15%{transform:rotate(5deg)}35%{transform:rotate(-3.5deg)}55%{transform:rotate(2deg)}75%{transform:rotate(-1deg)}100%{transform:rotate(0)}}
-@keyframes spBulb{0%{fill:#fff}12%{fill:#B98A2B}22%{fill:#fff}30%{fill:#B98A2B}40%,100%{fill:#fff}}
-@keyframes spOn{0%{opacity:1}12%{opacity:0}22%{opacity:.8}30%{opacity:0}40%,100%{opacity:1}}
-@keyframes spCone{0%{opacity:.9}12%{opacity:0}22%{opacity:.7}30%{opacity:0}40%,100%{opacity:1}}
-@keyframes spPulse{50%{opacity:.75}}
-@keyframes spRise{from{opacity:0;transform:translateY(60px) scale(.9);filter:blur(6px)}to{opacity:1;transform:none;filter:blur(0)}}
-@keyframes spDust{0%{opacity:0;transform:translate(0,0)}40%{opacity:.9}100%{opacity:0;transform:translate(14px,-46px)}}
-/* «Уменьшение движения» на телефоне: лампа не падает и буквы не вылетают, но сама лампа качается и мигает (просьба владельца) */
-@media(prefers-reduced-motion:reduce){#splash.play .sp-l,#splash.play .sp-dust{animation:none}#splash.play .sp-l{transform:none;opacity:1}
-#splash.play #spLamp{transform:none;animation:spSwing 2.4s ease-out forwards}
-#splash.play #spCone{opacity:1;animation:spCone .9s 1.05s steps(1,end) forwards,spConeSw 2.4s ease-out forwards}
-#splash.play #spHalo{opacity:1;animation:spOn .9s 1.05s steps(1,end) forwards}#splash.play #spBulb{fill:#fff}}
+.spl{position:relative;width:min(76vw,380px);aspect-ratio:1.05}.spl img{position:absolute;inset:0;width:100%;height:100%}
+.spl-drop,.spl-lamp{position:absolute;inset:0}.spl-lamp{transform-origin:49.9% -90%;animation:splSwing 2.4s ease-in-out infinite;will-change:transform}
+.spl-lamp i{position:absolute;left:48.6%;width:2.6%;bottom:99.8%;height:100vh;background:linear-gradient(90deg,transparent,#53300F 10%,#96603A 45%,#6A3E1E 75%,#331D04 90%,transparent)}
+.spl-drop{animation:splDrop .9s cubic-bezier(.2,.9,.3,1.1) both}.spl-on{animation:splOn .9s 1.05s steps(1,end) both}.spl-txt{animation:splTxt .7s 1.45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes splSwing{0%,100%{transform:rotate(-2.6deg)}50%{transform:rotate(2.6deg)}}
+@keyframes splDrop{from{transform:translateY(-100vh)}to{transform:none}}
+@keyframes splOn{0%{opacity:0}5%{opacity:1}12%{opacity:0}22%{opacity:.8}30%{opacity:0}40%,100%{opacity:1}}
+@keyframes splTxt{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.spl-drop,.spl-txt{animation:none}}
 /* рилсы */
 .reelrow{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:0 calc(var(--gut)*-1);padding:2px var(--gut);scroll-snap-type:x proximity;scroll-padding:0 var(--gut)}
 .rtile{flex:0 0 128px;aspect-ratio:9/16;border-radius:var(--r3);overflow:hidden;position:relative;background:var(--navy);scroll-snap-align:start;text-align:left}
@@ -140,11 +122,11 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 .hrow>.fvb{margin-left:auto}.hello+.fvb{margin-left:0}.hello{margin-left:auto;text-align:right;line-height:1.25}.hello small{color:var(--ink);font-size:13px;display:block}.hello b{font:600 17px/1.2 var(--disp)}
 /* лампа в логотипе всё время качается и мигает, и при «Уменьшении движения» тоже: так просил владелец.
    --t — сдвиг по часам страницы, чтобы движение не начиналось заново при каждой перерисовке */
-.hlogo{position:relative;display:block;flex:none;height:76px;aspect-ratio:1130/724;margin-left:-8px}.hlogo.big{height:140px;margin-left:0}
+.hlogo{position:relative;display:block;flex:none;height:92px;aspect-ratio:1.05;margin-left:-3px}.hlogo.big{height:184px;margin-left:0}
 .hlogo img{position:absolute;inset:0;width:100%;height:100%}
-.hl-lamp{position:absolute;inset:0;transform-origin:49.8% 0;animation:hlSwing 2.4s ease-in-out var(--t,0s) infinite;will-change:transform}
+.hl-lamp{position:absolute;inset:0;transform-origin:49.9% 0;animation:hlSwing 2.4s ease-in-out var(--t,0s) infinite;will-change:transform}
 .hl-glow{animation:hlBlink 7s linear var(--t,0s) infinite}
-@keyframes hlSwing{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+@keyframes hlSwing{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
 @keyframes hlBlink{0%,70%{opacity:1}71%,73%{opacity:.08}74.5%,79%{opacity:1}80%,84%{opacity:.08}85.5%,100%{opacity:1}}
 
 /* поиск */
@@ -182,7 +164,7 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none}
 .ban>img,.ban>i{position:absolute;right:14px;top:50%;transform:translateY(-50%);width:43%;aspect-ratio:1;max-height:calc(100% - 28px);object-fit:contain;background:#fff;border-radius:22px;padding:6px}
 .ban>i svg.g{width:100%;height:100%}
 .ban.whl{background:linear-gradient(115deg,#14665A,#1D8371)}.ban.promo{background:linear-gradient(115deg,#FFC72C,#FFA63D);color:var(--ink)}.ban .code{margin-top:auto;display:inline-flex;align-items:center;gap:6px;background:var(--ink);color:#fff;border-radius:20px;min-height:40px;padding:0 16px;font-size:14px;font-weight:600;white-space:nowrap}.ban .code svg.i{width:18px;height:18px;color:var(--acc)}
-.ban>svg.lamp{position:absolute;right:0;top:0;height:100%;width:52%}
+.ban>svg.lamp{position:absolute;right:0;top:0;height:100%;width:52%}.ban>svg.lamp g{transform-origin:98px -10px;animation:hlSwing 2.4s ease-in-out infinite}
 .aks{display:grid;gap:12px;margin:14px 0 26px}.aks .ban{width:100%}
 .dots{display:flex;justify-content:center;gap:6px;margin-top:12px}.dots i{width:6px;height:6px;border-radius:3px;background:var(--edge);opacity:.4;transition:width .2s}.dots i.on{width:18px;background:var(--ink);opacity:1}
 
@@ -465,7 +447,7 @@ nav.tabs button.on svg.i path:first-child,nav.tabs button.on svg.i circle:first-
 .app{max-width:1240px;padding-top:var(--top);padding-bottom:72px}
 nav.tabs,nav.tabs[style]{display:block!important;top:0;bottom:auto;padding:0;border-radius:0;box-shadow:none;background:var(--acc)}
 nav.tabs .in{max-width:1240px;padding:0 var(--gut);display:flex;align-items:center;gap:4px;height:var(--top)}
-nav.tabs .nlogo{display:block;margin-right:auto;min-height:0}
+nav.tabs .hlogo{height:74px}nav.tabs .nlogo{display:block;margin-right:auto;min-height:0}
 nav.tabs button:not(.nlogo){display:flex;align-items:center;gap:8px;font-size:16px;min-height:48px;padding:0 14px;border-radius:var(--r1)}
 nav.tabs button{color:var(--ink)}nav.tabs button.on:not(.nlogo){background:#fff;border-radius:16px}
 .cnt{position:static;box-shadow:none}
@@ -500,31 +482,14 @@ nav.tabs button{color:var(--ink)}nav.tabs button.on:not(.nlogo){background:#fff;
 </head>
 <body>
 <div id="splash" aria-hidden="true">
-<svg id="splsvg" viewBox="140 -40 800 820" role="img" aria-label="UiGo">
-<defs>
- <linearGradient id="spConeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
- <radialGradient id="spGlow"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
- <clipPath id="spClip"><path d="M376 432H532L700 780H208Z"/></clipPath>
-</defs>
-<g id="spCone"><path d="M376 432H532L700 780H208Z" fill="url(#spConeG)"/>
- <g clip-path="url(#spClip)" fill="#FFC72C"><circle class="sp-dust" cx="418" cy="545" r="3"/><circle class="sp-dust" cx="488" cy="540" r="2.2"/><circle class="sp-dust" cx="368" cy="660" r="2.6"/><circle class="sp-dust" cx="538" cy="690" r="2"/><circle class="sp-dust" cx="458" cy="520" r="1.8"/><circle class="sp-dust" cx="318" cy="740" r="2.4"/></g></g>
-<g transform="translate(170 720) scale(.291)" fill="#2A1D18">
- <path class="sp-l" d="M119 -219V-764L27 -778V-800H321V-778L229 -764V-219Q229 -121 284 -68.5Q339 -16 451 -16Q663 -16 663 -219V-739L570 -778V-800H783V-778L687 -739V-219Q687 -99 620 -39.5Q553 20 402 20Q255 20 187 -45.5Q119 -111 119 -219Z"/><path class="sp-l" d="M851 0V-20L921 -30V-487L851 -497V-517H1021V-30L1091 -20V0Z"/><path class="sp-l" d="M1180 -400Q1180 -524 1227 -619Q1274 -714 1358.5 -767Q1443 -820 1552 -820Q1655 -820 1726 -768L1787 -820H1808V-572H1787L1721 -737Q1649 -797 1552 -797Q1482 -797 1426.5 -761Q1371 -725 1339.5 -656Q1308 -587 1308 -492V-309Q1308 -214 1337.5 -145Q1367 -76 1419.5 -39.5Q1472 -3 1542 -3Q1628 -3 1675.5 -56Q1723 -109 1723 -198V-291L1630 -305V-327H1929V-305L1836 -291V-198Q1836 -141 1805 -91.5Q1774 -42 1708 -11Q1642 20 1542 20Q1433 20 1351 -33Q1269 -86 1224.5 -181Q1180 -276 1180 -400Z"/><path class="sp-l" d="M1996 -259Q1996 -338 2030.5 -399Q2065 -460 2124 -493.5Q2183 -527 2255 -527Q2327 -527 2386 -493.5Q2445 -460 2479.5 -399Q2514 -338 2514 -259Q2514 -180 2479.5 -118.5Q2445 -57 2386 -23.5Q2327 10 2255 10Q2183 10 2124 -23.5Q2065 -57 2030.5 -118.5Q1996 -180 1996 -259ZM2404 -209V-309Q2404 -398 2366.5 -451.5Q2329 -505 2255 -505Q2181 -505 2143.5 -451.5Q2106 -398 2106 -309V-209Q2106 -120 2143.5 -66Q2181 -12 2255 -12Q2329 -12 2366.5 -66Q2404 -120 2404 -209Z"/>
-</g>
-<g id="spLamp">
- <line x1="454" y1="-900" x2="454" y2="330" stroke="#2A1D18" stroke-width="6"/>
- <circle id="spHalo" cx="454" cy="440" r="120" fill="url(#spGlow)"/>
- <circle id="spBulb" cx="454" cy="432" r="27" fill="#B98A2B"/>
- <path d="M362 433a92 112 0 0 1 184 0z" fill="#FFC72C"/><path d="M438 306h32v22h-32z" fill="#2A1D18"/>
-</g>
-</svg>
+<div class="spl"><img class="spl-on" src="logo/glow.webp" alt="" decoding="sync"><img class="spl-txt" src="logo/letters.webp" alt="" decoding="sync"><div class="spl-drop"><div class="spl-lamp"><i></i><img src="logo/lamp-off.webp" alt="" decoding="sync"><img class="spl-on" src="logo/lamp.webp" alt="" decoding="sync"></div></div></div>
 <button type="button" id="splx">Пропустить</button>
 </div>
 <script>(function(){var d=document.getElementById('splash'),done=false;
 function end(){if(done)return;done=true;d.classList.add('out');setTimeout(function(){d.remove()},650)}
 if(window.__nosplash){d.remove();return}
 document.getElementById('splx').addEventListener('click',end);d.addEventListener('click',end);
-function go(){d.classList.add('play');setTimeout(end,matchMedia('(prefers-reduced-motion: reduce)').matches?2600:3700)}
+function go(){setTimeout(end,matchMedia('(prefers-reduced-motion: reduce)').matches?2600:3700)}
 go();
 setTimeout(end,6000)})();</script>
 
