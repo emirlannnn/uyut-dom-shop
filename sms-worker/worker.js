@@ -9,6 +9,8 @@
 // POST /status   {phone, sid}                              → {ok, verified, error?}
 // POST /register {phone, sid | code, password}             → {ok}
 // POST /reset    {phone, sid | code, password}             → {ok}
+// POST /notify   {idToken, op:'status'|'link'|'off'}       → {ok, on, link?} (уведомления о заказах в Telegram; idToken — вход Firebase)
+// Раз в минуту (cron) сервис сам смотрит новые заказы и смены статуса в Firestore и сообщает владельцу и покупателю.
 // POST /tg  — вебхук Telegram-бота, GET|POST /wa — вебхук WhatsApp Cloud API, GET /tg-setup — подключить вебхук бота.
 //
 // POST /send     {phone, purpose:'reg'|'reset'}            → {ok}
@@ -32,6 +34,7 @@ const mail = (ph, dom = SAFE) => 'p' + ph + dom;
 const fail = (error, status = 400) => ({ status, body: { ok: false, error } });
 
 export default {
+  async scheduled(ev, env) { await notifyTick(env); },
   async fetch(req, env) {
     const origin = req.headers.get('Origin') || '';
     const allow = String(env.ALLOWED_ORIGINS || 'https://emirlannnn.github.io').split(',').map(s => s.trim());
@@ -56,6 +59,9 @@ export default {
     if (req.method !== 'POST' || !okOrigin) return out(fail('forbidden', 403));
     let b = {};
     try { b = await req.json(); } catch { return out(fail('bad_request')); }
+    if (path === '/notify') {
+      try { return out(await notifyApi(env, b)); } catch (e) { console.error(e && e.stack || e); return out(fail('server', 500)); }
+    }
     const ph = normPh(b.phone);
     if (!/^996\d{9}$/.test(ph)) return out(fail('bad_phone'));
     const ip = req.headers.get('CF-Connecting-IP') || 'local';
@@ -70,7 +76,7 @@ export default {
         // подтверждение: сеанс Telegram/WhatsApp (sid) или код из SMS (code)
         const c = b.sid ? await vdo(env, 'use', { ph, sid: String(b.sid), p: path === '/register' ? 'reg' : 'reset' }) : await check(env, ph, b.code, true);
         if (!c.body.ok) return out(c);
-        return out(path === '/register' ? await register(env, ph, pw) : await reset(env, ph, pw));
+        return out(path === '/register' ? await register(env, ph, pw, c.body.chat) : await reset(env, ph, pw, c.body.chat));
       }
       return out(fail('not_found', 404));
     } catch (e) {
@@ -177,15 +183,19 @@ async function findUser(env, ph) {
   const u = j.users || [];
   return u.find(x => x.email === mail(ph)) || u[0] || null;
 }
-async function register(env, ph, password) {
+// chat — чат Telegram, где только что подтвердили этот номер: туда же будут приходить статусы заказов
+const bindChat = (env, uid, chat) => chat && uid ? vdo(env, 'bind', { uid, chat }).catch(e => console.error('bind', e)) : null;
+async function register(env, ph, password, chat) {
   if (await findUser(env, ph)) return fail('exists');
-  await idt(env, '/accounts', { email: mail(ph), password, phoneNumber: '+' + ph });
+  const u = await idt(env, '/accounts', { email: mail(ph), password, phoneNumber: '+' + ph });
+  await bindChat(env, u.localId, chat);
   return { body: { ok: true } };
 }
-async function reset(env, ph, password) {
+async function reset(env, ph, password, chat) {
   const u = await findUser(env, ph);
   if (!u) return fail('no_account');
   await idt(env, '/accounts:update', { localId: u.localId, password });
+  await bindChat(env, u.localId, chat);
   return { body: { ok: true } };
 }
 
@@ -202,7 +212,8 @@ const waNum = env => env.WA_NUMBER && env.WA_APP_SECRET ? normPh(env.WA_NUMBER) 
 async function config(env) {
   const sms = String(env.SMS_PROVIDER || '').split(',').map(x => x.trim()).some(p =>
     (p === 'nikita' && env.NIKITA_LOGIN && env.NIKITA_PWD) || (p === 'telegram' && env.TG_TOKEN) || (p === 'test' && env.TEST_MODE === '1'));
-  return { sms: !!sms, tg: !!(await tgLink(env)), wa: !!waNum(env) };
+  const tg = !!(await tgLink(env));
+  return { sms: !!sms, tg, wa: !!waNum(env), notify: tg };
 }
 // все сеансы живут в одном Durable Object: так ответ бота сразу виден странице, без задержек KV
 async function vdo(env, op, body) {
@@ -254,23 +265,33 @@ async function tgHook(req, env) {
   const m = ((await req.json().catch(() => ({}))) || {}).message;
   if (!m || !m.from || !m.chat || m.chat.type !== 'private') return new Response('ok');
   const say = (text, kb) => tgApi(env, 'sendMessage', { chat_id: m.chat.id, text, reply_markup: kb || { remove_keyboard: true } });
+  if (/^\/stop\b/.test(m.text || '')) {
+    await vdo(env, 'unbind', { chat: m.chat.id });
+    await say('Уведомления о заказах выключены. Включить снова можно в магазине UiGo.'); return new Response('ok');
+  }
   const sid = /^\/start\s+([\w-]{16,64})/.exec(m.text || '');
   if (sid) {
+    const l = await vdo(env, 'linkuse', { t: sid[1], chat: m.chat.id });
+    if (l.body.ok) {
+      const own = l.body.uid === await ownerUid(env).catch(() => '');
+      await say('✅ Готово. ' + (own ? 'Сюда будут приходить новые заказы магазина UiGo.' : 'Сюда будут приходить статусы ваших заказов в UiGo.') + ' Выключить: /stop');
+      return new Response('ok');
+    }
     const r = await vdo(env, 'tgstart', { uid: m.from.id, sid: sid[1] });
-    if (!r.body.ok) { await say('Ссылка устарела. Вернитесь в магазин UiGo и нажмите «Подтвердить в Telegram» ещё раз.'); return new Response('ok'); }
+    if (!r.body.ok) { await say('Ссылка устарела. Вернитесь в магазин UiGo и нажмите ' + (sid[1].startsWith('n_') ? '«Получать в Telegram»' : '«Подтвердить в Telegram»') + ' ещё раз.'); return new Response('ok'); }
     await say('Чтобы подтвердить номер для магазина UiGo, нажмите кнопку «Отправить мой номер» внизу.', { keyboard: [[{ text: '📱 Отправить мой номер', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true });
     return new Response('ok');
   }
   if (m.contact) {
     // принимаем только свой контакт: user_id контакта совпадает с отправителем
     if (m.contact.user_id !== m.from.id) { await say('Нужен ваш собственный номер. Нажмите кнопку «Отправить мой номер».'); return new Response('ok'); }
-    const r = await vdo(env, 'confirm', { key: 't:' + m.from.id, ph: normPh(m.contact.phone_number) });
-    const t = r.body.ok ? '✅ Номер подтверждён. Вернитесь в магазин UiGo — всё продолжится само.'
+    const r = await vdo(env, 'confirm', { key: 't:' + m.from.id, chat: m.chat.id, ph: normPh(m.contact.phone_number) });
+    const t = r.body.ok ? '✅ Номер подтверждён. Вернитесь в магазин UiGo — всё продолжится само.\n\nСюда же будут приходить статусы ваших заказов. Выключить: /stop'
       : r.body.error === 'other_number' ? 'Номер этого Telegram не совпадает с номером, который вы ввели в магазине. Введите в магазине номер своего Telegram или выберите другой способ.'
       : 'Ссылка устарела. Вернитесь в магазин UiGo и нажмите «Подтвердить в Telegram» ещё раз.';
     await say(t); return new Response('ok');
   }
-  await say('Это бот магазина UiGo для подтверждения номера. Откройте его кнопкой «Подтвердить в Telegram» на сайте или в приложении.');
+  await say('Это бот магазина UiGo: он подтверждает номер и присылает статусы заказов. Чтобы включить уведомления, нажмите «Получать в Telegram» в магазине, в разделе «Мои заказы».');
   return new Response('ok');
 }
 async function waHook(req, env, url) {
@@ -290,6 +311,118 @@ async function waHook(req, env, url) {
     if (code) await vdo(env, 'confirm', { key: 'w:' + code, ph: normPh(m.from) });
   }
   return new Response('ok');
+}
+
+// ---------- уведомления о заказах ----------
+const APP_URL = 'https://emirlannnn.github.io/uyut-dom-shop/';
+const STAT = { new: 'Принят', work: 'Собирается', ship: 'В пути', done: 'Доставлен', cancel: 'Отменён' };
+const SMSG = { new: 'Мы приняли ваш заказ.', work: 'Мы собираем ваш заказ.', ship: 'Заказ передан в доставку.', done: 'Заказ доставлен. Спасибо за покупку!', cancel: 'Заказ отменён.' };
+const SICO = { new: '🧾', work: '📦', ship: '🚚', done: '✅', cancel: '❌' };
+const money = n => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+$)/g, ' ') + ' сом';
+
+// Firestore REST ключом сервисного аккаунта (правила базы на него не действуют)
+async function fs(env, path, body) {
+  const base = env.FS_EMULATOR ? 'http://' + env.FS_EMULATOR : 'https://firestore.googleapis.com';
+  const r = await fetch(base + '/v1/projects/' + env.PROJECT_ID + '/databases/(default)/documents' + path, {
+    method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + await google(env), 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  if (r.status === 404 && !body) return null;
+  if (!r.ok) throw new Error('firestore ' + r.status + ' ' + (await r.text()).slice(0, 300));
+  return r.json();
+}
+const val = v => 'mapValue' in v ? obj(v.mapValue.fields) : 'arrayValue' in v ? (v.arrayValue.values || []).map(val)
+  : 'integerValue' in v ? +v.integerValue : 'timestampValue' in v ? Date.parse(v.timestampValue) : Object.values(v)[0];
+const obj = f => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, val(v)]));
+const ownerUid = async env => { const d = await fs(env, '/meta/owner'); return d ? obj(d.fields).uid || '' : ''; };
+// заказы, у которых время в поле field позже from
+async function ordersSince(env, field, from) {
+  const j = await fs(env, ':runQuery', { structuredQuery: { from: [{ collectionId: 'orders' }], limit: 200, orderBy: [{ field: { fieldPath: field } }],
+    where: { fieldFilter: { field: { fieldPath: field }, op: 'GREATER_THAN', value: { timestampValue: new Date(from).toISOString() } } } } });
+  return j.filter(x => x.document).map(x => ({ ...obj(x.document.fields), id: x.document.name.split('/').pop() }));
+}
+function ownerText(o) {
+  const items = (o.items || []).map(i => '• ' + i.name + ((i.colors || []).length ? ' (' + i.colors.map(c => c.n + ' ' + c.q).join(', ') + ')' : '') + ': ' + i.qty + ' шт × ' + money(i.unit));
+  return ['🛒 Новый заказ №' + o.num, '', o.name || 'Покупатель', o.phone ? '+' + normPh(o.phone) : '', o.addr || '', '', ...items, '',
+    (o.shipName || 'Доставка') + ': ' + money(o.ship), o.disc ? 'Скидка' + (o.promo ? ' (' + o.promo + ')' : '') + ': ' + money(o.disc) : '',
+    'Итого: ' + money(o.total), o.payName ? 'Оплата: ' + o.payName : ''].join('\n').replace(/\n{3,}/g, '\n\n').slice(0, 4000);
+}
+// Отправить человеку в Telegram и в браузер. false — никуда не дошло из-за временного сбоя, надо повторить
+async function sendTo(env, uid, m) {
+  let done = false, again = false;
+  const chat = (await vdo(env, 'chat', { uid })).body.chat;
+  if (chat && env.TG_BOT_TOKEN) {
+    const j = await tgApi(env, 'sendMessage', { chat_id: chat, text: m.text, reply_markup: { inline_keyboard: [[{ text: 'Открыть магазин', url: APP_URL }]] } }).catch(() => ({}));
+    if (j.ok) done = true;
+    else if (j.error_code === 403) await vdo(env, 'unbind', { chat }); // бота заблокировали
+    else { console.warn('tg', j.error_code, j.description); again = again || !(j.error_code >= 400 && j.error_code < 429); }
+  }
+  const u = await fs(env, '/users/' + encodeURIComponent(uid)).catch(() => { again = true; return null; });
+  const bad = [];
+  for (const token of ((u && obj(u.fields).fcm) || []).slice(-10)) {
+    const r = await fetch((env.FCM_EMULATOR || 'https://fcm.googleapis.com') + '/v1/projects/' + env.PROJECT_ID + '/messages:send', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + await google(env), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: { token, data: { title: m.title, body: m.body, tag: m.tag, url: APP_URL }, webpush: { headers: { Urgency: 'high', TTL: '86400' } } } }),
+    }).catch(() => null);
+    if (r && r.ok) done = true;
+    else if (r && r.status === 404) bad.push(token); // браузер отписался
+    else { console.warn('fcm', r && r.status, r && (await r.text()).slice(0, 200)); again = again || !r || r.status === 429 || r.status >= 500; }
+  }
+  if (bad.length) await fs(env, ':commit', { writes: [{ transform: { document: u.name, fieldTransforms: [{ fieldPath: 'fcm', removeAllFromArray: { values: bad.map(stringValue => ({ stringValue })) } }] } }] }).catch(e => console.error(e));
+  return done || !again;
+}
+// Каждую минуту. Отметки «уже отправлено» — в Durable Object, поэтому повторный проход ничего не дублирует
+async function notifyTick(env) {
+  if (!env.FIREBASE_SA && !env.AUTH_EMULATOR) return;
+  const now = Date.now(), last = (await vdo(env, 'cur', {})).body.at;
+  if (!last) { await vdo(env, 'cur', { at: now }); return; } // первый запуск: о старых заказах не пишем
+  const from = last - 120e3; // запас на расхождение часов
+  const [fresh, moved] = await Promise.all([ordersSince(env, 'at', from), ordersSince(env, 'stAt', from)]);
+  let ok = true;
+  const once = async (k, uid, m) => {
+    if (!uid || !(await vdo(env, 'claim', { k })).body.mine) return;
+    let sent = false;
+    try { sent = await sendTo(env, uid, m); } catch (e) { console.error(e && e.stack || e); }
+    if (!sent) { ok = false; await vdo(env, 'unclaim', { k }); }
+  };
+  if (fresh.length) {
+    const own = await ownerUid(env);
+    for (const o of fresh) await once('o:' + o.id, own, { text: ownerText(o), title: 'Новый заказ №' + o.num, body: (o.name || 'Покупатель') + ' · ' + money(o.total), tag: 'order-' + o.num });
+  }
+  for (const o of moved) {
+    const s = STAT[o.status] || o.status, t = SMSG[o.status] || '';
+    await once('c:' + o.id + ':' + o.stAt, o.uid, { text: (SICO[o.status] || '📦') + ' Заказ №' + o.num + ': ' + s + '\n' + t, title: 'Заказ №' + o.num + ': ' + s, body: t, tag: 'order-' + o.num });
+  }
+  // при сбое повторяем через минуту, но не дольше часа
+  await vdo(env, 'cur', { at: ok ? now : Math.max(last, now - 3600e3) });
+}
+
+// Вход покупателя: проверяем подпись токена Firebase по открытым ключам Google
+let jwks = null;
+const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function tokenUid(env, t) {
+  try {
+    const [h, p, sig] = String(t || '').split('.'), dec = x => JSON.parse(new TextDecoder().decode(unb64(x))), head = dec(h), c = dec(p), now = Date.now() / 1000;
+    if (c.aud !== env.PROJECT_ID || c.iss !== 'https://securetoken.google.com/' + env.PROJECT_ID || !(c.exp > now) || !c.sub) return '';
+    if (env.AUTH_EMULATOR) return c.sub; // эмулятор токены не подписывает
+    if (head.alg !== 'RS256') return '';
+    if (!jwks || jwks.exp < Date.now() || !jwks.keys.some(k => k.kid === head.kid)) {
+      const r = await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com');
+      jwks = { keys: (await r.json()).keys || [], exp: Date.now() + 3600e3 };
+    }
+    const jwk = jwks.keys.find(k => k.kid === head.kid);
+    if (!jwk) return '';
+    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    return await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, unb64(sig), enc.encode(h + '.' + p)) ? c.sub : '';
+  } catch { return ''; }
+}
+async function notifyApi(env, b) {
+  const uid = await tokenUid(env, b.idToken);
+  if (!uid) return fail('auth', 401);
+  if (b.op === 'off') { await vdo(env, 'unbind', { uid }); return { body: { ok: true, on: false } }; }
+  const on = !!(await vdo(env, 'chat', { uid })).body.chat;
+  if (b.op !== 'link') return { body: { ok: true, on } };
+  const bot = await tgLink(env);
+  if (!bot) return fail('no_messenger');
+  return { body: { ok: true, on, link: bot + '?start=' + (await vdo(env, 'link', { uid })).body.t } };
 }
 
 export class Verify {
@@ -325,7 +458,7 @@ export class Verify {
       const l = await get(b.key), v = l && await get('s:' + l.sid);
       if (!v) return err('code_expired');
       if (v.ph !== b.ph) { await s.put('s:' + l.sid, { ...v, err: 'other_number' }); return err('other_number'); }
-      await s.put('s:' + l.sid, { ...v, ok: true, err: '' });
+      await s.put('s:' + l.sid, { ...v, ok: true, err: '', chat: b.chat });
       return res({ ok: true });
     }
     if (op === 'status') {
@@ -338,8 +471,46 @@ export class Verify {
       if (!v || v.ph !== b.ph || v.p !== b.p) return err('code_expired');
       if (!v.ok) return err('not_verified');
       await s.delete(['s:' + b.sid, 'w:' + v.code]);
+      return res({ ok: true, chat: v.chat });
+    }
+    // ----- уведомления о заказах: u:<uid> — чат покупателя, b:<chat> — его аккаунты, l:<код> — ссылка для подключения
+    const YEARS = now + 3650 * 864e5;
+    const drop = async (uid, chat) => {
+      const l = await s.get('b:' + chat), left = ((l && l.uids) || []).filter(x => x !== uid);
+      if (left.length) await s.put('b:' + chat, { uids: left, exp: YEARS }); else await s.delete('b:' + chat);
+    };
+    const bind = async (uid, chat) => {
+      const old = await s.get('u:' + uid);
+      if (old && old.chat !== chat) await drop(uid, old.chat);
+      const l = await s.get('b:' + chat), uids = [...new Set([...((l && l.uids) || []), uid])];
+      await s.put({ ['u:' + uid]: { chat, exp: YEARS }, ['b:' + chat]: { uids, exp: YEARS } });
+    };
+    if (op === 'bind') { await bind(b.uid, b.chat); return res({ ok: true }); }
+    if (op === 'chat') { const v = await get('u:' + b.uid); return res({ ok: true, chat: v ? v.chat : null }); }
+    if (op === 'unbind') { // по аккаунту (выключил в магазине) или по чату (/stop, бот заблокирован)
+      if (b.uid) { const v = await s.get('u:' + b.uid); if (v) { await drop(b.uid, v.chat); await s.delete('u:' + b.uid); } }
+      else { const l = await s.get('b:' + b.chat); await s.delete([...((l && l.uids) || []).map(x => 'u:' + x), 'b:' + b.chat]); }
       return res({ ok: true });
     }
+    if (op === 'link') {
+      const old = await get('lu:' + b.uid);
+      if (old && !old.used && old.exp > now + 300e3) return res({ ok: true, t: old.t });
+      const t = 'n_' + b64u(crypto.getRandomValues(new Uint8Array(18))), exp = now + V_TTL * 1000;
+      await s.put({ ['l:' + t]: { uid: b.uid, exp }, ['lu:' + b.uid]: { t, exp } });
+      return res({ ok: true, t });
+    }
+    if (op === 'linkuse') { // ссылка одноразовая, но второе нажатие «Старт» в том же чате не ошибка
+      const v = await get('l:' + b.t);
+      if (!v || (v.chat && v.chat !== b.chat)) return err('code_expired');
+      if (!v.chat) {
+        await bind(v.uid, b.chat);
+        await s.put('l:' + b.t, { ...v, chat: b.chat }); await s.delete('lu:' + v.uid);
+      }
+      return res({ ok: true, uid: v.uid });
+    }
+    if (op === 'cur') { const v = await get('n:cur'); if (b.at) await s.put('n:cur', { at: b.at, exp: YEARS }); return res({ ok: true, at: v ? v.at : 0 }); }
+    if (op === 'claim') { if (await get('n:' + b.k)) return res({ ok: true, mine: false }); await s.put('n:' + b.k, { exp: now + 864e5 }); return res({ ok: true, mine: true }); }
+    if (op === 'unclaim') { await s.delete('n:' + b.k); return res({ ok: true }); }
     return err('not_found', 404);
   }
   async alarm() { // раз в час удаляем просроченные записи

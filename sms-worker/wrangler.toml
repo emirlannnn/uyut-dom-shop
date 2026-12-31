@@ -1,4 +1,4 @@
-# Сервис подтверждения номера UiGo (Telegram, WhatsApp, SMS). Как развернуть — в README.md рядом.
+# Сервис UiGo: подтверждение номера (Telegram, WhatsApp, SMS) и уведомления о заказах. Как развернуть — в README.md рядом.
 name = "uigo-sms"
 main = "worker.js"
 compatibility_date = "2026-12-01"
@@ -14,6 +14,10 @@ SMS_PROVIDER = "nikita"
 ALLOWED_ORIGINS = "https://emirlannnn.github.io"
 # не больше стольких кодов в сутки на весь магазин (защита денег на счёте)
 DAILY_LIMIT = "200"
+
+# раз в минуту: новые заказы — владельцу, смена статуса — покупателю
+[triggers]
+crons = ["* * * * *"]
 
 # Сеансы подтверждения и SMS-коды (бесплатно на тарифе Workers Free)
 [[durable_objects.bindings]]

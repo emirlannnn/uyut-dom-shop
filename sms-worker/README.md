@@ -46,6 +46,16 @@
 
 Обновить сервис позже: снова шаг 3 (скачать свежий архив) и `npx wrangler deploy`. Секреты сохраняются.
 
+### Уведомления о заказах (бесплатно, через того же бота)
+
+Раз в минуту сервис смотрит в Firestore новые заказы и смены статуса (Cron Trigger `* * * * *` из `wrangler.toml`):
+- **владельцу** приходит новый заказ: имя, телефон, адрес, товары, сумма;
+- **покупателю** — каждая смена статуса (Собирается, В пути, Доставлен, Отменён). Если статус поменяли дважды за минуту, придёт последний.
+
+Подключение: владелец в Панели, покупатель в «Моих заказах» нажимает «Получать в Telegram» и «Старт» в боте. Кто подтверждает номер через бота при регистрации, подключается сразу. Выключить: `/stop` в боте или «Выключить» в магазине.
+Тем, кто разрешил уведомления в браузере, они приходят и при закрытом сайте (Firebase Cloud Messaging, бесплатно). На iPhone для этого сайт нужно добавить на экран «Домой».
+Новых секретов не нужно: используются `TG_BOT_TOKEN`, `CODE_SECRET` и `FIREBASE_SA`. После обновления достаточно `npx wrangler deploy`. Ошибки видны в Cloudflare → Workers → uigo-sms → Logs.
+
 ### WhatsApp (бесплатно, ~30 минут, нужен отдельный номер)
 
 Номер, подключённый к WhatsApp Cloud API, нельзя одновременно использовать в обычном приложении WhatsApp. Поэтому нужна **отдельная SIM-карта**, на которой ещё нет WhatsApp; номер поддержки остаётся как есть.
@@ -72,7 +82,7 @@
 
 ## Ответы сервиса
 
-`GET /config` → `{sms, tg, wa}` — какие способы включены. `POST /start {phone, purpose:'reg'|'reset'}` → `{sid, tg, wa, code}` — ссылки на бота и в WhatsApp. `POST /status {phone, sid}` → `{verified}`.
+`GET /config` → `{sms, tg, wa, notify}` — какие способы включены. `POST /notify {idToken, op:'status'|'link'|'off'}` → `{on, link}` — уведомления в Telegram. `POST /start {phone, purpose:'reg'|'reset'}` → `{sid, tg, wa, code}` — ссылки на бота и в WhatsApp. `POST /status {phone, sid}` → `{verified}`.
 `POST /send {phone, purpose}`, `POST /check {phone, code}` — SMS. `POST /register {phone, sid | code, password}`, `POST /reset {phone, sid | code, password}`.
 Успех — `{ok:true}`, ошибка — `{ok:false, error}`: `exists`, `no_account`, `not_verified`, `other_number`, `bad_code`, `code_expired`, `too_many_tries`, `wait`, `too_many`, `daily_limit`, `no_messenger`, `nikita_<статус>`, `telegram_<ошибка>`.
 
