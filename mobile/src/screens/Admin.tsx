@@ -24,6 +24,7 @@ export function Admin({ navigation, route }: any) {
   const [edit, setEdit] = useState<Product | 'new' | null>(null);
   const [aq, setAq] = useState('');
   const [of, setOf] = useState<string>('all');
+  const [sad, setSad] = useState(false);
   useEffect(() => { if (route?.params?.tab) setTab(route.params.tab); }, [route?.params?.tab]);
   if (!s.owner) return <Screen><Bar noBack title="Панель владельца" /><Empty icon="chart" title="Только для владельца" /></Screen>;
 
@@ -102,8 +103,12 @@ export function Admin({ navigation, route }: any) {
     </>;
   }
   return (
-    <Screen>
+    <Screen foot={tab === 'sum' ? <>
+      <View><T mute size={13}>За эту неделю</T><T xb size={20}>{s.money(s.sadaka(0).sum)}</T></View>
+      <Btn icon="heart" title="Садака 10%" style={{ flex: 1 }} onPress={() => setSad(true)} />
+    </> : undefined}>
       {seg}{body}
+      <SadakaSheet visible={sad} onClose={() => setSad(false)} />
       <EditSheet p={edit} onClose={() => setEdit(null)} />
     </Screen>
   );
@@ -138,6 +143,45 @@ function CalcBox({ title, rows, total, after, style }: { title?: string; rows: [
       {line('Прибыль', s.money(total), true)}
       {after && line(after[0], after[1])}
     </View>
+  );
+}
+// Мини-панель садака: 10% от прибыли за выбранную неделю
+function SadakaSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const s = useShop();
+  const t = useTheme();
+  const [n, setN] = useState(0);
+  useEffect(() => { if (visible) setN(0); }, [visible]);
+  const x = s.sadaka(n), end = new Date(x.b); end.setDate(end.getDate() - 1);
+  const day = (d: Date) => d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  const old = s.orders.some(o => o.date < +x.a);
+  const arrow = (to: number, on: boolean, label: string, flip?: boolean) => (
+    <Pressable disabled={!on} onPress={() => setN(to)} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !on }}
+      style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: on ? 1 : 0.25, transform: [{ scaleX: flip ? -1 : 1 }] }}><Icon n="back" /></Pressable>
+  );
+  const line = (l: string, v: string, color?: string, big?: boolean) => (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 8 }}>
+      <T mute size={14}>{l}</T><T b={!big} xb={big} size={big ? 20 : 15} color={color}>{v}</T>
+    </View>
+  );
+  return (
+    <Sheet visible={visible} onClose={onClose} title="Садака">
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        {arrow(n + 1, old, 'Предыдущая неделя')}
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <T b>{n === 0 ? 'Эта неделя' : n === 1 ? 'Прошлая неделя' : `${n} ${plural(n, 'неделю', 'недели', 'недель')} назад`}</T>
+          <T mute size={14}>{day(x.a)} – {day(end)}</T>
+        </View>
+        {arrow(n - 1, n > 0, 'Следующая неделя', true)}
+      </View>
+      <View style={[card(t), { padding: 16, gap: 7 }]}>
+        {line('Продано товаров на', s.money(x.rev))}
+        {line('Себестоимость', s.money(x.cost))}
+        {line('Прибыль', s.money(x.profit), sign(x.profit))}
+        {line('Садака 10%', s.money(x.sum), undefined, true)}
+      </View>
+      <T mute size={13}>{n ? '' : 'Неделя ещё идёт, сумма обновляется с каждым заказом. '}{x.profit < 0 ? 'За неделю убыток, поэтому садака 0. ' : ''}Без доставки и отменённых заказов.{x.no ? ` Не посчитано: ${s.money(x.miss)} — у ${x.no} ${plural(x.no, 'товара', 'товаров', 'товаров')} не указана себестоимость.` : ''}</T>
+      <Btn kind="ghost" title="Закрыть" onPress={onClose} />
+    </Sheet>
   );
 }
 function ProfitCard() {

@@ -625,13 +625,21 @@ function useShopState() {
   }
   const wholeOf = (p: Product) => (p.whole > 0 ? Math.min(p.whole, retail(p)) : 0);
   // Выручка за товары без доставки, себестоимость и прибыль. Товары без себестоимости в прибыль не входят.
-  function profitSum() {
+  // from и to — границы по дате заказа, без них считается всё время.
+  function profitSum(from = 0, to = Infinity) {
     let rev = 0, cost = 0, miss = 0; const no = new Set<string>();
-    orders.filter(o => o.status !== 'cancel').forEach(o => {
+    orders.filter(o => o.status !== 'cancel' && o.date >= from && o.date < to).forEach(o => {
       const k = o.goods > 0 ? 1 - (o.disc || 0) / o.goods : 1;
       (o.items || []).forEach(i => { const c = costAt(i.pid, o.date), v = i.unit * i.qty * k; if (c) { rev += v; cost += c * i.qty; } else { miss += v; no.add(i.pid); } });
     });
     return { rev, cost, profit: rev - cost, miss, no: no.size };
+  }
+  // Садака: 10% от прибыли за неделю, с понедельника по воскресенье. ago — сколько недель назад. При убытке садака 0.
+  function sadaka(ago: number) {
+    const a = new Date(); a.setHours(0, 0, 0, 0); a.setDate(a.getDate() - (a.getDay() + 6) % 7 - ago * 7);
+    const b = new Date(a); b.setDate(b.getDate() + 7);
+    const x = profitSum(+a, +b);
+    return { ...x, a, b, sum: Math.round(Math.max(0, x.profit) * 0.1) };
   }
 
   // ---- поставщики (видит только владелец; в товарах поставщик не хранится)
@@ -727,7 +735,7 @@ function useShopState() {
   }, [owner, loaded, products, reelsRaw]);
 
   return {
-    products, loaded, loadErr, settings, reels, sups, supOf, costOf, wholeOf, profitSum,
+    products, loaded, loadErr, settings, reels, sups, supOf, costOf, wholeOf, profitSum, sadaka,
     saveSupplier, deleteSupplier, waNum, waUrl, updateReel, deleteReel, uploadReel, reelParts, orders, session, profile, owner, authReady, cart, favs, addrs, recent, cartCount, nNew,
     f, setF, ck, setCk, fCount, toastMsg, toast,
     P, money, retail, unitFor, isNew, sold, promos, filtered, calc,
