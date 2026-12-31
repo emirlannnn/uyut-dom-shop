@@ -1,7 +1,7 @@
 // Настройки Firebase. Эти ключи публичные: доступ к данным ограничивают правила Firestore.
-// ownerHash — SHA-256 от старого служебного email владельца. Нужен один раз, чтобы записать его uid в meta/owner.
+// Владелец задаётся только UID в meta/owner. Деморежим включается явно через window.SHOP_DEMO=true.
 window.SHOP_FIREBASE={
-  ownerHash:'c4ed8fb95cb9da4f28b89aac096e515eeec89115d6c30bb12cef1428484045c7',
+  // appCheckSiteKey: 'Публичный ключ reCAPTCHA Enterprise после регистрации веб-приложения',
   config:{
     apiKey:"AIzaSyBVwI4wiCmFSGw2dWy__wkESeuwMA33Ypk",
     authDomain:"uigo-b6535.firebaseapp.com",

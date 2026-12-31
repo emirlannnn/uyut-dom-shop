@@ -1,3 +1,11 @@
 {
-  "functions": [{ "source": "functions", "codebase": "default" }]
+  "functions": [{ "source": "functions", "codebase": "default" }],
+  "firestore": { "rules": "firestore.rules.example" },
+  "storage": { "rules": "storage.rules.example" },
+  "emulators": {
+    "auth": { "port": 9099 },
+    "firestore": { "port": 8080 },
+    "storage": { "port": 9199 },
+    "ui": { "enabled": false }
+  }
 }
