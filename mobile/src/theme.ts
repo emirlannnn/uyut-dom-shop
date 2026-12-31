@@ -8,8 +8,9 @@ export const INK = '#111111';
 export const LOGO_INK = '#2A1D18', LOGO_BG = '#FFE7A6';
 export const OK = '#17803F';
 export const WARN = '#8F5B00';
-// подложка под фото товаров, такая же на сайте (PHBG в index.html)
-export const PHBG = '#EADCCB';
+// подложка под фото товаров, такая же на сайте (PHBG в index.html). Белая с 31.12.2026; старые фото с бежевым фоном
+// перекрашивает сайт, когда его открывает владелец (whitenAll)
+export const PHBG = '#FFFFFF';
 
 const light = {
   dark: false, bg: '#ffffff', tile: '#F5F5F5', line: '#DFDFDF', edge: '#8A8A8A', rim: '#111111', ink: INK, mute: '#5C5C5C',

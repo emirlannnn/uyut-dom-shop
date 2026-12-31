@@ -41,7 +41,7 @@ const fadeXml = (id: string) => `<svg viewBox="0 0 10 10" preserveAspectRatio="n
 
 export function DealCard({ d, width }: { d: Deal; width: number }) {
   const s = useShop(), nav = useNavigation<any>(), tight = width < 300;
-  const box = { width, minHeight: 208, overflow: 'hidden' as const, backgroundColor: d.k === 'promo' ? ACC : PHBG };
+  const box = { width, minHeight: 208, overflow: 'hidden' as const, backgroundColor: d.k === 'promo' ? ACC : PHBG, borderWidth: d.k === 'promo' ? 0 : 1, borderColor: '#DFDFDF' };
   const text = { width: '56%' as const, minHeight: 208, paddingVertical: 20, paddingLeft: 20, alignItems: 'flex-start' as const };
   const press = ({ pressed }: { pressed: boolean }) => [box, { opacity: pressed ? 0.8 : 1 }];
   if (d.k === 'promo') {
@@ -62,10 +62,12 @@ export function DealCard({ d, width }: { d: Deal; width: number }) {
     );
   }
   const { p } = d, src = imgSource(p), sale = d.k === 'sale';
+  // товар без фона показываем целиком: на белом тёмный край фото закрывал бы текст
+  const cut = !!src && src.uri.slice(0, 40).includes('cut=1');
   return (
     <Pressable accessibilityRole="button" onPress={() => nav.navigate('Product', { id: p.id })} style={press}>
-      <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '56%', alignItems: 'center', justifyContent: 'center' }}>
-        {src ? <><Photo cover uri={src.uri} /><Fade /></> : <Glyph cat={p.cat} size={112} />}
+      <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: cut ? '46%' : '56%', alignItems: 'center', justifyContent: 'center' }}>
+        {src ? <><Photo cover={!cut} uri={src.uri} />{!cut && <Fade />}</> : <Glyph cat={p.cat} size={112} />}
       </View>
       <View style={text}>
         <T m size={14}>{sale ? 'Скидка' : 'Оптовая цена'}</T>
