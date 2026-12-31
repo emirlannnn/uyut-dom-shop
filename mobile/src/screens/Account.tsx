@@ -1,6 +1,6 @@
 // Профиль, вход и регистрация покупателя, скрытый вход владельца, мои заказы
-import React, { useEffect, useState } from 'react';
-import { Linking, Pressable, useWindowDimensions, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { AppState, Linking, Pressable, useWindowDimensions, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { ACC, INK, useTheme } from '../theme';
 import { colTx, plural, STAT, type Order } from '../data';
@@ -132,7 +132,47 @@ const SAFEMSG = {
   busy: 'На ваш номер зарегистрирован второй аккаунт. В Firebase → Authentication удалите тот, чей адрес заканчивается на ' + SAFE + ', затем выйдите и войдите снова.',
 };
 
+// Подключить бота: сообщения о заказах приходят, даже когда приложение закрыто
+function TgCard({ owner }: { owner?: boolean }) {
+  const t = useTheme();
+  const s = useShop();
+  const [x, setX] = useState<{ on: boolean; link?: string } | null>(null);
+  const wait = useRef(0), was = useRef<boolean | null>(null);
+  const load = async (op: 'link' | 'off' = 'link') => {
+    const j = await s.tgNotify(op);
+    if (!j) return;
+    if (j.on && was.current === false) { wait.current = 0; s.toast('Уведомления придут в Telegram'); }
+    was.current = j.on; setX(j);
+  };
+  const run = useRef(load); run.current = load;
+  useEffect(() => {
+    if (!s.smsOn) return;
+    run.current();
+    let at = Date.now();
+    // ссылка живёт 15 минут, поэтому обновляем; после перехода в бота ждём подключения
+    const i = setInterval(() => {
+      const now = Date.now();
+      if (AppState.currentState === 'active' && (now - at > 240e3 || (now < wait.current && now - at > 2500))) { at = now; run.current(); }
+    }, 1000);
+    const sub = AppState.addEventListener('change', st => { if (st === 'active') { at = Date.now(); run.current(); } });
+    return () => { clearInterval(i); sub.remove(); };
+  }, [s.smsOn]);
+  if (!x || (!x.on && !x.link)) return null;
+  return (
+    <View style={{ backgroundColor: t.card, borderWidth: 1, borderColor: t.line, borderRadius: 14, padding: 16, marginTop: 14, gap: 9 }}>
+      <T b>{x.on ? 'Telegram подключён' : owner ? 'Новые заказы в Telegram' : 'Статус заказа в Telegram'}</T>
+      <T mute size={13}>{!x.on ? 'Сообщения приходят, даже когда приложение закрыто. Откроется бот UiGo: нажмите «Старт».'
+        : owner ? 'Каждый новый заказ придёт сообщением от бота UiGo.' : 'Статус каждого заказа придёт сообщением от бота UiGo.'}</T>
+      {x.on ? <Btn kind="ghost" title="Выключить" onPress={async () => { was.current = null; await load('off'); s.toast('Уведомления в Telegram выключены'); await load(); }} />
+        : <Btn icon="tg" title="Получать в Telegram" onPress={() => { wait.current = Date.now() + 180e3; Linking.openURL(x.link!).catch(() => s.toast('Не получилось открыть Telegram')); }} />}
+    </View>
+  );
+}
+
 export function NotifCard({ owner }: { owner?: boolean }) {
+  return <><TgCard owner={owner} /><PhoneNotifCard owner={owner} /></>;
+}
+function PhoneNotifCard({ owner }: { owner?: boolean }) {
   const t = useTheme();
   const [p, setP] = useState<Perm>('default');
   useEffect(() => { permission().then(setP); }, []);
