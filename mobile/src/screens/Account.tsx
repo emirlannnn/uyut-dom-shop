@@ -33,7 +33,7 @@ export function Login() {
   // на «Забыли пароль?» с неизвестным номером сервис отвечает no_account — предлагаем регистрацию
   const onSmsError = (e: any) => { if (e && e.code === 'sms/no_account') { setSms(null); later(() => setFg('none')); return true; } return false; };
   const waForgot = () => Linking.openURL(s.waUrl('Здравствуйте! Не помню пароль от аккаунта на этот номер. Помогите восстановить вход'));
-  const head = <View style={{ alignItems: 'center', paddingTop: 14, paddingBottom: 10 }}><HomeLogo h={92} /></View>;
+  const head = <View style={{ alignItems: 'center', paddingTop: 14, paddingBottom: 10 }}><HomeLogo h={184} /></View>;
   const go = (m: 'in' | 'reg' | 'own') => { setMode(m); setPh(''); setPw(''); setPw2(''); };
 
   if (mode === 'own') return (

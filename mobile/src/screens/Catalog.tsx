@@ -51,8 +51,8 @@ export function Home({ navigation }: any) {
       <ScrollView stickyHeaderIndices={[0]} contentContainerStyle={{ paddingBottom: 32 }}>
         {/* шапка: белая, с тонкой линией, прилипает сверху */}
         <View style={{ backgroundColor: t.bg, borderBottomWidth: 1, borderColor: t.line }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: ins.top + 6, paddingBottom: 6, paddingHorizontal: 20, minHeight: 58 + ins.top }}>
-            <HomeLogo />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: ins.top, paddingHorizontal: 20, minHeight: 92 + ins.top }}>
+            <HomeLogo edge />
             {u && !!u.name && <View style={{ flex: 1, alignItems: 'flex-end' }}><T size={13}>{hi()}</T><T xb size={17} numberOfLines={1}>{u.name}</T></View>}
           </View>
         </View>
