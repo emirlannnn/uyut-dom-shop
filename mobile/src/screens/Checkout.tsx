@@ -15,7 +15,7 @@ export function Cart({ navigation }: any) {
   const t = useTheme();
   const head = <Bar noBack title="Корзина" right={<IconBtn n="search" label="Поиск" onPress={() => navigation.navigate('Search')} />} />;
   if (!s.lines.length) return (
-    <Screen>{head}<Empty icon="cart" title="Корзина пуста" text="Нажмите «+» на товаре, и он окажется здесь.">
+    <Screen>{head}<Empty icon="cart" title="Корзина пуста" text="Нажмите «В корзину» на товаре, и он окажется здесь.">
       <Btn title="За покупками" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => navigation.navigate('Home')} />
     </Empty></Screen>
   );
@@ -24,7 +24,7 @@ export function Cart({ navigation }: any) {
     const id = p.id;
     if (q <= 0) return (
       <View key={k} style={{ flexDirection: 'row', gap: 14, paddingVertical: 16, borderBottomWidth: 1, borderColor: t.line }}>
-        <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 92 }}><ProductImage p={p} color={pick ? '' : col} radius={4} /></Pressable>
+        <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 92 }}><ProductImage p={p} color={pick ? '' : col} radius={14} /></Pressable>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
             <T b size={16} onPress={() => navigation.navigate('Product', { id })} style={{ flex: 1, lineHeight: 21 }}>{p.name}</T>
@@ -44,7 +44,7 @@ export function Cart({ navigation }: any) {
     tot += u * q;
     return (
       <View key={k} style={{ flexDirection: 'row', gap: 14, paddingVertical: 16, borderBottomWidth: 1, borderColor: t.line }}>
-        <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 92 }}><ProductImage p={p} color={pick ? '' : col} radius={4} /></Pressable>
+        <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 92 }}><ProductImage p={p} color={pick ? '' : col} radius={14} /></Pressable>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
             <T b size={16} onPress={() => navigation.navigate('Product', { id })} style={{ flex: 1, lineHeight: 21 }}>{p.name}</T>
@@ -110,7 +110,7 @@ export function CheckoutScreen({ navigation }: any) {
         <OptCard>
           {k.items.map(i => (
             <View key={i.pid} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderColor: t.line }}>
-              <View style={{ width: 56 }}><ProductImage p={s.P(i.pid)!} color={i.colors?.[0]?.n} radius={4} /></View>
+              <View style={{ width: 56 }}><ProductImage p={s.P(i.pid)!} color={i.colors?.[0]?.n} radius={14} /></View>
               <View style={{ flex: 1 }}><T>{i.name}</T><T mute size={14}>{i.qty} шт × {s.money(i.unit)}{i.opt ? ', опт' : ''}</T>{!!colTx(i) && <T mute size={14}>{colTx(i)}</T>}</View>
               <T b>{s.money(i.qty * i.unit)}</T>
             </View>

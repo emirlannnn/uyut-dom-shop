@@ -37,7 +37,7 @@ export function Login() {
   const go = (m: 'in' | 'reg' | 'own') => { setMode(m); setPh(''); setPw(''); setPw2(''); };
 
   if (mode === 'own') return (
-    <Screen>
+    <Screen plain>
       {head}
       <View style={{ gap: 14 }}>
         <T h size={26}>Вход для владельца</T>
@@ -51,7 +51,7 @@ export function Login() {
   );
 
   return (
-    <Screen>
+    <Screen plain>
       {head}
       <Seg items={[['in', 'Вход'], ['reg', 'Регистрация']]} value={mode} onChange={k => go(k as any)} />
       {mode === 'reg' ? (
@@ -144,7 +144,7 @@ export function NotifCard({ owner }: { owner?: boolean }) {
     : p === 'denied' ? 'Запрещены. Разрешите уведомления для UiGo в настройках телефона.'
       : p === 'none' ? 'Здесь уведомления недоступны.' : 'Включите, чтобы узнавать, когда заказ собирают, отправляют и доставляют.';
   return (
-    <View style={{ backgroundColor: t.card, borderWidth: 1, borderColor: t.line, borderRadius: 4, padding: 16, marginVertical: 14, gap: 9 }}>
+    <View style={{ backgroundColor: t.card, borderWidth: 1, borderColor: t.line, borderRadius: 14, padding: 16, marginVertical: 14, gap: 9 }}>
       <T b>{owner ? 'Уведомления о новых заказах' : 'Уведомления о заказе'}</T>
       <T mute size={13}>{text}</T>
       {p === 'default' && <Btn title="Включить уведомления" icon="bell" onPress={() => askPermission().then(setP)} />}
@@ -182,7 +182,7 @@ export function OrderCard({ o, children, admin, warn, onRate }: { o: Order; chil
           const p = s.P(i.pid), rate = !!onRate && o.status === 'done' && !!p, rv = rate ? s.myRev(i.pid) : null, open = () => nav.navigate('Product', { id: i.pid });
           return (
             <View key={n} style={{ flexDirection: 'row', gap: 12, paddingVertical: 12, borderTopWidth: n ? 1 : 0, borderColor: t.line }}>
-              {p ? <Pressable onPress={open} accessibilityLabel={i.name} style={{ width: 56 }}><ProductImage p={p} color={i.colors?.[0]?.n} radius={4} /></Pressable> : <View style={{ width: 56, height: 56, borderRadius: 4, backgroundColor: t.tile }} />}
+              {p ? <Pressable onPress={open} accessibilityLabel={i.name} style={{ width: 56 }}><ProductImage p={p} color={i.colors?.[0]?.n} radius={14} /></Pressable> : <View style={{ width: 56, height: 56, borderRadius: 4, backgroundColor: t.tile }} />}
               <View style={{ flex: 1 }}>
                 <T onPress={p ? open : undefined} style={{ lineHeight: 20 }}>{(admin && p?.name) || i.name}</T>
                 <T mute size={14}>{i.qty} шт × {s.money(i.unit)}{i.opt ? ', опт' : ''}</T>

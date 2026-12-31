@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   ActivityIndicator, Animated, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text,
   TextInput, useWindowDimensions, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
@@ -31,6 +31,7 @@ const I: Record<string, string> = {
   box: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>', bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   // полка с вещами: кнопка «Каталог»
   shelf: '<rect x="5" y="4" width="6" height="7"/><path d="M3 11h18M3 20h18M15 11V6h4v5M6 20v-4h5v4M14.500 20a2.500 3 0 0 1 5 0"/>',
+  grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>',
   play: '<path d="M8 5v14l11-7z"/>', vol: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
   mute: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>', film: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/>',
   phone: '<path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
@@ -47,7 +48,7 @@ export function Icon({ n, size = 22, color, fill = 'none', sw = 1.6, hl }: { n: 
   const xml = n === 'wa'
     ? `<svg viewBox="0 0 24 24"><path fill="${color || WA_GREEN}" d="${WA_PATH}"/></svg>`
     : n === 'tg' ? `<svg viewBox="0 0 24 24"><path fill="${color || '#2AABEE'}" d="M12 0a12 12 0 1 0 0 24 12 12 0 0 0 0-24zm5.56 8.16-1.97 9.28c-.15.66-.54.82-1.09.51l-3-2.21-1.45 1.39c-.16.16-.3.3-.61.3l.21-3.05 5.56-5.02c.24-.21-.05-.33-.37-.12l-6.87 4.33-2.96-.92c-.64-.2-.66-.64.14-.95l11.57-4.46c.54-.2 1.01.13.84.95z"/></svg>`
-    : `<svg viewBox="0 0 24 24" fill="${fill}" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${hl ? I[n].replace(/^<(\w+)/, `<$1 fill="${hl}"`) : I[n]}</svg>`;
+    : `<svg viewBox="0 0 24 24" fill="${fill}" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${hl ? I[n].replace(n === 'grid' ? /<(rect)/g : /^<(\w+)/, `<$1 fill="${hl}"`) : I[n]}</svg>`;
   return <SvgXml xml={xml} width={size} height={size} />;
 }
 
@@ -63,6 +64,30 @@ const G: Record<string, string> = {
   bath: '<path d="M12.500 25V13a4.500 4.500 0 0 1 9 0M18.500 13h6M16 37l-1.500 3M32 37l1.500 3"/><path fill="#FFD55E" d="M8.500 25h31v3a9.500 9.500 0 0 1-9.500 9.500H18A9.500 9.500 0 0 1 8.500 28z"/><circle cx="31" cy="18.500" r="2.500"/><circle cx="36" cy="13.500" r="1.500"/>'};
 export function Glyph({ cat, size }: { cat: string; size: number }) {
   return <SvgXml xml={`<svg viewBox="0 0 48 48" fill="none" stroke="${INK}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">${G[cat] || G.decor}</svg>`} width={size} height={size} />;
+}
+
+// Плавный переход цвета на весь родительский блок. angle: 'v' сверху вниз, 'd' наискосок
+export function Grad({ c, angle = 'd' }: { c: string[]; angle?: 'v' | 'd' }) {
+  const id = 'g' + useId().replace(/\W/g, '');
+  const xml = `<svg viewBox="0 0 10 10" preserveAspectRatio="none"><defs><linearGradient id="${id}" x1="0" y1="0" x2="${angle === 'v' ? 0 : 1}" y2="${angle === 'v' ? 1 : 0.6}">${c.map((x, i) => `<stop offset="${i / (c.length - 1)}" stop-color="${x}"/>`).join('')}</linearGradient></defs><path d="M0 0h10v10H0z" fill="url(#${id})"/></svg>`;
+  return <View pointerEvents="none" style={StyleSheet.absoluteFill}><SvgXml xml={xml} width="100%" height="100%" /></View>;
+}
+// Жёлтые уголки под шапкой: из-за них белый лист под ней выглядит скруглённым
+export function Corners() {
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: '100%', marginTop: -1, flexDirection: 'row', justifyContent: 'space-between' }}>
+      <SvgXml xml={`<svg viewBox="0 0 24 24"><path d="M0 0h24A24 24 0 0 0 0 24z" fill="${ACC}"/></svg>`} width={24} height={24} />
+      <SvgXml xml={`<svg viewBox="0 0 24 24"><path d="M24 0H0a24 24 0 0 1 24 24z" fill="${ACC}"/></svg>`} width={24} height={24} />
+    </View>
+  );
+}
+// Фото разделов, такие же на сайте (папка cat/)
+const CAT_PIC: Record<string, any> = {
+  kitchen: require('../../assets/cat/kitchen.webp'), textile: require('../../assets/cat/textile.webp'), storage: require('../../assets/cat/storage.webp'), clean: require('../../assets/cat/clean.webp'),
+  decor: require('../../assets/cat/decor.webp'), light: require('../../assets/cat/light.webp'), bath: require('../../assets/cat/bath.webp'), beauty: require('../../assets/cat/beauty.webp'), sale: require('../../assets/cat/sale.webp'),
+};
+export function CatPic({ id, size }: { id: string; size: number }) {
+  return CAT_PIC[id] ? <Image source={CAT_PIC[id]} style={{ width: size, height: size }} resizeMode="contain" accessible={false} /> : <Glyph cat={id} size={size} />;
 }
 
 export const imgSource = (p: Product) => (p.img ? { uri: p.img } : null);
@@ -97,14 +122,13 @@ export function T({ style, h, b, xb, m, mute, size, color, ...r }: React.Compone
   return <Text {...r} style={[s, style]} />;
 }
 
-// крупная цена: число большое, валюта маленькая сверху
+// крупная цена: число большое, валюта маленькая
 export function Price({ v, size, color }: { v: number; size: number; color?: string }) {
-  const s = useShop(), sm = Math.round(size * 0.5);
+  const s = useShop();
   return (
-    <View accessible accessibilityLabel={s.money(v)} style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-      <T xb size={size} color={color} style={{ lineHeight: Math.round(size * 1.2), letterSpacing: -size * 0.02 }}>{Math.round(v).toLocaleString('ru-RU')}</T>
-      <T b size={sm} color={color} style={{ marginLeft: 4, marginTop: Math.round(size * 0.1), lineHeight: Math.round(sm * 1.25) }}>{s.settings.cur}</T>
-    </View>
+    <T xb size={size} color={color} accessibilityLabel={s.money(v)} style={{ lineHeight: Math.round(size * 1.25), letterSpacing: -size * 0.02 }}>
+      {Math.round(v).toLocaleString('ru-RU')}<T b size={Math.round(size * 0.62)} color={color}>{' ' + s.settings.cur}</T>
+    </T>
   );
 }
 
@@ -119,7 +143,7 @@ export function Btn({ title, onPress, icon, kind = 'main', disabled, style, load
   return (
     <Pressable onPress={onPress} disabled={disabled || loading} accessibilityRole="button"
       style={({ pressed }) => [{
-        backgroundColor: bg, borderRadius: 27, minHeight: 54, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+        backgroundColor: bg, borderRadius: 16, minHeight: 54, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
         opacity: disabled ? 0.4 : 1, transform: [{ scale: pressed ? 0.98 : 1 }],
         ...(kind !== 'main' ? { borderWidth: 1, borderColor: kind === 'red' ? RED : t.rim } : {}),
       }, style]}>
@@ -129,7 +153,7 @@ export function Btn({ title, onPress, icon, kind = 'main', disabled, style, load
 }
 export function IconBtn({ n, onPress, label, bg, color, size = 44, badge }: { n: string; onPress?: () => void; label: string; bg?: string; color?: string; size?: number; badge?: number }) {
   return (
-    <Pressable onPress={onPress} accessibilityLabel={label} hitSlop={6} style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: bg }}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6} style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: bg }}>
       <Icon n={n} color={color} />
       {!!badge && <Badge n={badge} />}
     </Pressable>
@@ -156,14 +180,16 @@ export function Chips({ children, wrap, style, innerRef }: { children: React.Rea
 }
 
 // ---- экран, шапка, нижняя панель
-export function Screen({ children, scroll = true, foot, pad = true, refresh }: { children: React.ReactNode; scroll?: boolean; foot?: React.ReactNode; pad?: boolean; refresh?: React.ReactElement<any> }) {
+// plain — без жёлтой полосы под часами: для экранов без шапки
+export function Screen({ children, scroll = true, foot, pad = true, refresh, plain }: { plain?: boolean; children: React.ReactNode; scroll?: boolean; foot?: React.ReactNode; pad?: boolean; refresh?: React.ReactElement<any> }) {
   const t = useTheme();
   const ins = useSafeAreaInsets();
   const body = scroll
     ? <ScrollView keyboardShouldPersistTaps="handled" refreshControl={refresh} contentContainerStyle={{ paddingHorizontal: pad ? 20 : 0, paddingBottom: foot ? 120 : 32 }}>{children}</ScrollView>
     : <View style={{ flex: 1, paddingHorizontal: pad ? 20 : 0 }}>{children}</View>;
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: t.bg, paddingTop: ins.top }}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: t.bg }}>
+      <View style={{ height: ins.top, backgroundColor: plain ? t.bg : ACC, zIndex: 1 }} />
       {body}
       {foot && <Foot>{foot}</Foot>}
     </KeyboardAvoidingView>
@@ -178,10 +204,13 @@ export function Foot({ children }: { children: React.ReactNode }) {
     </View>
   );
 }
+// жёлтое над шапкой, когда экран оттягивают вниз
+export const Overscroll = () => <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: -600, height: 601, backgroundColor: ACC }} />;
 export function Bar({ title, right, noBack }: { title?: string; right?: React.ReactNode; noBack?: boolean }) {
   const nav = useNavigation<any>();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64 }}>
+    <View style={{ marginHorizontal: -20, paddingHorizontal: 20, marginBottom: 20, backgroundColor: ACC, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, zIndex: 1 }}>
+      <Overscroll /><Corners />
       {!noBack && <View style={{ marginLeft: -10, marginRight: -8 }}><IconBtn n="back" label="Назад" onPress={() => nav.goBack()} /></View>}
       <T h size={23} numberOfLines={1} style={{ flex: 1 }}>{title}</T>
       {right}
@@ -203,7 +232,7 @@ export function Lbl({ children, style }: { children: React.ReactNode; style?: St
 export function Hr() { const t = useTheme(); return <View style={{ height: 1, backgroundColor: t.line, marginVertical: 16 }} />; }
 export function Pill({ children, bg, color }: { children: React.ReactNode; bg?: string; color?: string }) {
   const t = useTheme();
-  return <View style={{ backgroundColor: bg || t.tile, paddingHorizontal: 11, paddingVertical: 4 }}><T m size={13} color={color}>{children}</T></View>;
+  return <View style={{ backgroundColor: bg || t.tile, borderRadius: 9, paddingHorizontal: 11, paddingVertical: 4 }}><T m size={13} color={color}>{children}</T></View>;
 }
 
 export function Empty({ icon, title, text, children }: { icon?: string; title: string; text?: string; children?: React.ReactNode }) {
@@ -225,7 +254,7 @@ export function Field({ label, style, ...p }: TextInputProps & { label?: string;
     <View style={[{ gap: 6 }, style]}>
       {label && <T m size={14}>{label}</T>}
       <TextInput placeholderTextColor={t.mute} {...p}
-        style={{ minHeight: p.multiline ? 110 : 54, borderRadius: 4, backgroundColor: t.card, borderWidth: 1, borderColor: t.edge, paddingHorizontal: 16, paddingVertical: p.multiline ? 14 : 0, fontSize: 16, color: t.ink, fontFamily: F.r, textAlignVertical: p.multiline ? 'top' : 'center' }} />
+        style={{ minHeight: p.multiline ? 110 : 54, borderRadius: 14, backgroundColor: t.card, borderWidth: 1, borderColor: t.edge, paddingHorizontal: 16, paddingVertical: p.multiline ? 14 : 0, fontSize: 16, color: t.ink, fontFamily: F.r, textAlignVertical: p.multiline ? 'top' : 'center' }} />
     </View>
   );
 }
@@ -238,7 +267,7 @@ export function PwField({ label = 'Пароль', ...p }: TextInputProps & { lab
       <T m size={14}>{label}</T>
       <View style={{ justifyContent: 'center' }}>
         <TextInput placeholderTextColor={t.mute} autoCapitalize="none" autoCorrect={false} {...p} secureTextEntry={!show}
-          style={{ minHeight: 54, borderRadius: 4, backgroundColor: t.card, borderWidth: 1, borderColor: t.edge, paddingLeft: 16, paddingRight: 128, fontSize: 16, color: t.ink, fontFamily: show ? F.mono : F.r, letterSpacing: show ? 1 : 0 }} />
+          style={{ minHeight: 54, borderRadius: 14, backgroundColor: t.card, borderWidth: 1, borderColor: t.edge, paddingLeft: 16, paddingRight: 128, fontSize: 16, color: t.ink, fontFamily: show ? F.mono : F.r, letterSpacing: show ? 1 : 0 }} />
         <Pressable onPress={() => setShow(v => !v)} accessibilityRole="button" accessibilityLabel={show ? 'Скрыть пароль' : 'Показать пароль'}
           style={{ position: 'absolute', right: 5, height: 44, paddingHorizontal: 13, borderRadius: 4, backgroundColor: t.tile, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Icon n="eye" size={18} /><T m size={14}>{show ? 'Скрыть' : 'Показать'}</T>
@@ -257,7 +286,7 @@ export function Check({ label, value, onChange }: { label: string; value: boolea
   return (
     <Pressable onPress={() => onChange(!value)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }} accessibilityRole="checkbox" accessibilityState={{ checked: value }}>
       <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: value ? t.ink : t.edge, backgroundColor: value ? t.ink : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-        {value && <Icon n="ok" size={16} sw={3} color={t.btnInk} />}
+        {value && <Icon n="ok" size={16} sw={3} color="#fff" />}
       </View>
       <T m style={{ flex: 1 }}>{label}</T>
     </Pressable>
@@ -294,7 +323,7 @@ export function Radio({ on }: { on: boolean }) {
   const t = useTheme();
   return <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: on ? 7.5 : 2, borderColor: on ? t.ink : t.edge }} />;
 }
-export const card = (t: ReturnType<typeof useTheme>): ViewStyle => ({ backgroundColor: t.card, borderRadius: 4, borderWidth: 1, borderColor: t.line });
+export const card = (t: ReturnType<typeof useTheme>): ViewStyle => ({ backgroundColor: t.card, borderRadius: 20, borderWidth: 1, borderColor: t.line });
 
 // Строки в одной карточке: способ доставки, оплата, адрес
 export function OptCard({ children }: { children: React.ReactNode }) {
@@ -338,7 +367,7 @@ export function Sheet({ visible, onClose, title, children, lock }: { visible: bo
     <Modal visible={visible} transparent animationType="slide" onRequestClose={() => { if (!lock) onClose(); }} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,.5)' }]} onPress={() => !lock && onClose()} />
-        <View style={{ backgroundColor: t.bg, borderTopLeftRadius: 8, borderTopRightRadius: 8, maxHeight: '90%' }}>
+        <View style={{ backgroundColor: t.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '90%' }}>
           <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: t.line, alignSelf: 'center', marginTop: 12 }} />
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingTop: 14, paddingBottom: 24 + ins.bottom, gap: 14 }}>
             {title && <T h size={24}>{title}</T>}
@@ -366,7 +395,7 @@ export function Toast() {
   }, [toastMsg]);
   return (
     <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 20, right: 20, top: 12 + ins.top, alignItems: 'center', opacity: op }}>
-      {!!msg && <View pointerEvents={msg.undo ? 'auto' : 'none'} accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: t.ink, borderRadius: 4, paddingHorizontal: 18, paddingVertical: 13 }}>
+      {!!msg && <View pointerEvents={msg.undo ? 'auto' : 'none'} accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: t.ink, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 13 }}>
         <T m size={15} color="#fff" style={{ flexShrink: 1 }}>{msg.t}</T>
         {msg.undo && <Pressable hitSlop={12} accessibilityRole="button" onPress={() => { msg.undo!(); hide(); }}><T b color={ACC}>Вернуть</T></Pressable>}
       </View>}

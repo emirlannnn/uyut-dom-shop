@@ -13,7 +13,7 @@ import { ShopProvider, useShop } from './src/store';
 import { ACC, F, INK, RED, useTheme } from './src/theme';
 import { Icon, Toast } from './src/components/ui';
 import { Splash } from './src/components/Splash';
-import { Home, List, Search, ProductScreen, Favs } from './src/screens/Catalog';
+import { Home, Cats, List, Search, ProductScreen, Favs } from './src/screens/Catalog';
 import { Cart, CheckoutScreen, AddrScreen, PromoScreen } from './src/screens/Checkout';
 import { Orders, Profile } from './src/screens/Account';
 import { Admin } from './src/screens/Admin';
@@ -48,7 +48,7 @@ function Tabs({ navigation }: any) {
     <Tab.Navigator key={s.owner ? 'owner' : 'buyer'} screenOptions={{
       headerShown: false,
       tabBarActiveTintColor: t.ink, tabBarInactiveTintColor: t.mute,
-      tabBarStyle: { backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: t.line, elevation: 0, shadowOpacity: 0, minHeight: 62 },
+      tabBarStyle: { backgroundColor: '#fff', borderTopWidth: 0, borderTopLeftRadius: 24, borderTopRightRadius: 24, elevation: 12, shadowColor: INK, shadowOpacity: 0.1, shadowRadius: 12, shadowOffset: { width: 0, height: -3 }, minHeight: 62 },
       tabBarLabelStyle: { fontFamily: F.m, fontSize: width < 350 ? 10 : 12, marginHorizontal: -6 },
       tabBarItemStyle: { paddingHorizontal: 0 },
       tabBarBadgeStyle: badge,
@@ -61,8 +61,8 @@ function Tabs({ navigation }: any) {
         <Tab.Screen name="Me" component={Profile} options={{ title: 'Профиль', tabBarIcon: icon('user') }} />
       </> : <>
         <Tab.Screen name="Home" component={Home} options={{ title: 'Главная', tabBarIcon: icon('home') }} />
+        <Tab.Screen name="Cats" component={Cats} options={{ title: 'Каталог', tabBarIcon: icon('grid') }} />
         <Tab.Screen name="Reels" component={Reels} options={{ title: 'Рилсы', tabBarIcon: icon('film') }} />
-        <Tab.Screen name="Favs" component={Favs} options={{ title: 'Избранное', tabBarIcon: icon('heart') }} />
         <Tab.Screen name="Cart" component={Cart} options={{ title: 'Корзина', tabBarIcon: icon('cart'), tabBarBadge: s.cartCount || undefined }} />
         <Tab.Screen name="Me" component={Profile} options={{ title: 'Профиль', tabBarIcon: icon('user') }} />
       </>}
@@ -80,6 +80,7 @@ function Root() {
         <Stack.Screen name="Product" component={ProductScreen} />
         <Stack.Screen name="List" component={List} />
         <Stack.Screen name="Search" component={Search} options={{ animation: 'fade' }} />
+        <Stack.Screen name="Favs" component={Favs} />
         <Stack.Screen name="Checkout" component={CheckoutScreen} />
         <Stack.Screen name="Addr" component={AddrScreen} />
         <Stack.Screen name="MyOrders" component={Orders} />
