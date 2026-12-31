@@ -5,7 +5,7 @@ export const ACC = '#FFC72C';
 export const RED = '#D93326';
 export const INK = '#22150D';
 // цвета логотипа и заставки: логотип от дизайна страниц не зависит
-export const LOGO_INK = '#2A1D18', LOGO_BG = '#FFE7A6';
+export const SPLASH_BG = '#0D0805'; // фон видео заставки
 export const BTN = '#FFD02E';
 export const OK = '#17803F';
 export const WARN = '#8F5B00';

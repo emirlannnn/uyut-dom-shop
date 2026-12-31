@@ -106,7 +106,7 @@ export default function App() {
     <SafeAreaProvider>
       <ShopProvider>
         <View style={{ flex: 1, backgroundColor: t.bg }}>
-          <StatusBar style="dark" />
+          <StatusBar style={intro ? 'light' : 'dark'} />
           {main && <Root />}
           <Toast />
           {intro && <Splash onStart={() => setTimeout(() => setMain(true), 700)} onDone={() => { setMain(true); setIntro(false); }} />}
