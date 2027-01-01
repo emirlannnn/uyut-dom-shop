@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { INK, OK, RED, WARN, useTheme } from '../theme';
 import { cardKey, colorsOf, type Product } from '../data';
-import { useShop } from '../store';
+import { EMPTY_F, useShop } from '../store';
 import { Icon, Price, ProductImage, Sec, SupLine, T } from './ui';
 import { ColorSheet } from './Colors';
 import { RatingLine } from '../screens/Reviews';
@@ -53,7 +53,7 @@ export function ProductCard({ p, push, whole }: { p: Product; push?: boolean; wh
       </View>}
       {many && <ColorSheet p={pick ? p : null} onClose={() => setPick(false)} />}
       <Pressable onPress={() => s.toggleFav(p.id)} accessibilityRole="button" accessibilityLabel={fav ? 'Удалить из избранного' : 'В избранное'} accessibilityState={{ selected: fav }} hitSlop={6}
-        style={{ position: 'absolute', top: 6, right: 6, width: 36, height: 36, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+        style={{ position: 'absolute', top: 6, right: 6, width: 36, height: 36, borderRadius: 18, backgroundColor: '#fff', boxShadow: '0 1px 5px rgba(33,23,4,.08)', alignItems: 'center', justifyContent: 'center' }}>
         <Icon n="heart" size={20} color={fav ? RED : INK} fill={fav ? RED : 'none'} />
       </Pressable>
     </View>
@@ -66,8 +66,8 @@ function Tag({ text, bg }: { text: string; bg: string }) {
 
 // Популярные товары под пустой корзиной и пустым избранным
 export function Offer({ skip = [] }: { skip?: Product[] }) {
-  const a = useShop().popular().filter(p => p.stock > 0 && !skip.includes(p)).slice(0, 4);
-  return a.length ? <><Sec title="Популярное" /><Grid items={a} /></> : null;
+  const s = useShop(), nav = useNavigation<any>(), a = s.popular().filter(p => p.stock > 0 && !skip.includes(p)).slice(0, 4);
+  return a.length ? <><Sec title="Популярное" more="Все" onMore={() => { s.setF(EMPTY_F); nav.navigate('List'); }} /><Grid items={a} /></> : null;
 }
 
 // Сетка в два столбца

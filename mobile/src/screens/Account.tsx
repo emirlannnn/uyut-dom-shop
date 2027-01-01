@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Pressable, useWindowDimensions, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { ACC, GUT, HEAD, INK, SUN, useTheme } from '../theme';
+import { ACC, GUT, HEAD, INK, RED, SUN, useTheme } from '../theme';
 import { colTx, plural, STAT, type Order } from '../data';
 import { type Proof, useShop } from '../store';
 import { authMsg, fmtPh, normPh } from '../util';
@@ -43,7 +43,7 @@ export function Login() {
     <Screen>
       {head}
       <View style={{ gap: 14 }}>
-        <T h size={26}>Вход для владельца</T>
+        <T h size={24}>Вход для владельца</T>
         <Field label="Телефон владельца" value={ph} onChangeText={setPh} keyboardType="phone-pad" autoComplete="tel" />
         <PwField value={pw} onChangeText={setPw} autoComplete="current-password" />
         <Btn title="Войти" loading={busy} onPress={() => run(() => s.login(ph, pw.trim(), true))} />
@@ -59,7 +59,7 @@ export function Login() {
       <Seg items={[['in', 'Вход'], ['reg', 'Регистрация']]} value={mode} pill onChange={k => go(k as any)} />
       {mode === 'reg' ? (
         <View style={{ gap: 14 }}>
-          <T h size={26}>Создать аккаунт</T>
+          <T h size={24}>Создать аккаунт</T>
           <Field label="Имя" value={nm} onChangeText={setNm} autoComplete="name" />
           <Field label="Телефон" value={ph} onChangeText={setPh} keyboardType="phone-pad" autoComplete="tel" placeholder="0555 123 456" />
           <PwField value={pw} onChangeText={setPw} autoComplete="new-password" />
@@ -75,7 +75,7 @@ export function Login() {
         </View>
       ) : (
         <View style={{ gap: 14 }}>
-          <T h size={26}>Вход в аккаунт</T>
+          <T h size={24}>Вход в аккаунт</T>
           <Field label="Телефон" value={ph} onChangeText={setPh} keyboardType="phone-pad" autoComplete="tel" placeholder="0555 123 456" />
           <PwField value={pw} onChangeText={setPw} autoComplete="current-password" />
           <Btn title="Войти" loading={busy} onPress={() => run(() => s.login(ph, pw.trim()))} />
@@ -260,7 +260,7 @@ export function Orders({ navigation }: any) {
   const [rate, setRate] = useState<string | null>(null);
   if (!s.session || s.owner) return (
     <Screen><Bar title="Мои заказы" /><Empty icon="orders" title="Войдите, чтобы видеть заказы">
-      <Btn title="Войти" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => navigation.popTo('Tabs', { screen: 'Me' })} />
+      <Btn title="Войти" style={{ alignSelf: 'stretch' }} onPress={() => navigation.popTo('Tabs', { screen: 'Me' })} />
     </Empty></Screen>
   );
   const my = [...s.orders].sort((a, b) => b.date - a.date);
@@ -286,7 +286,7 @@ function MenuRow({ icon, title, note, num, onPress, chev = true, last }: { icon:
   const t = useTheme();
   return (
     <Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 58, borderBottomWidth: chev && !last ? 1 : 0, borderColor: t.line }}>
-      <View style={{ width: 40, height: 40, borderRadius: 13, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}><Grad c={SUN} angle="v" /><View><Icon n={icon} /></View></View><T m size={16} style={{ flex: 1 }}>{title}</T>{!!note && <View style={{ backgroundColor: ACC, borderRadius: 11, paddingHorizontal: 11, paddingVertical: 2 }}><T b size={14}>{note}</T></View>}{!!num && <T mute>{num}</T>}{chev && <Icon n="chev" color={t.mute} />}
+      <View style={{ width: 40, height: 40, borderRadius: 13, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}><Grad c={SUN} angle="v" /><View><Icon n={icon} color={icon === 'logout' ? RED : undefined} /></View></View><T m size={16} color={icon === 'logout' ? RED : undefined} style={{ flex: 1 }}>{title}</T>{!!note && <View style={{ backgroundColor: ACC, borderRadius: 11, paddingHorizontal: 11, paddingVertical: 2 }}><T b size={14}>{note}</T></View>}{!!num && <T mute>{num}</T>}{chev && <Icon n="chev" color={t.mute} />}
     </Pressable>
   );
 }

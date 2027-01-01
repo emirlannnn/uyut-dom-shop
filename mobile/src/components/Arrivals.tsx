@@ -67,7 +67,7 @@ export function Arrivals({ items, onAll }: { items: Product[]; onAll: () => void
               <Grad c={[HOT, TEAL, GOLD][k % 3]} />
               <View style={{ width: '53%', flexGrow: 1, alignItems: 'flex-start' }}>
                 <T m size={14} color={fg}>Новинка</T>
-                <T h size={size} color={fg} numberOfLines={3} style={{ lineHeight: Math.round(size * 1.12), marginTop: 4, marginBottom: 6 }}>{p.name}</T>
+                <T h max size={size} color={fg} numberOfLines={3} style={{ lineHeight: Math.round(size * 1.12), marginTop: 4, marginBottom: 6 }}>{p.name}</T>
                 <T xb size={17} color={fg} style={{ marginBottom: 12 }}>{s.money(s.retail(p))}</T>
                 <View style={{ marginTop: 'auto', backgroundColor: '#fff', borderRadius: 13, paddingHorizontal: 18, paddingVertical: 10 }}><T xb color={INK}>Смотреть</T></View>
               </View>
@@ -81,7 +81,7 @@ export function Arrivals({ items, onAll }: { items: Product[]; onAll: () => void
         })}
       </ScrollView>}
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: GUT }}>
-        <Pressable onPress={onAll} accessibilityRole="button" style={{ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2 }}><T m size={14} color="#555148">Все новинки</T><Icon n="chev" size={18} color={t.mute} /></Pressable>
+        <Pressable onPress={onAll} accessibilityRole="button" style={{ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2 }}><T m size={14}>Все новинки</T></Pressable>
         {many && <>
           {/* программа чтения экрана листает новинки жестом вверх и вниз */}
           <View accessible accessibilityRole="adjustable" accessibilityLabel="Новинка" accessibilityValue={{ text: `${i + 1} из ${n}` }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={e => go(e.nativeEvent.actionName === 'increment' ? 1 : -1)}

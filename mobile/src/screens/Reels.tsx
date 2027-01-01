@@ -2,6 +2,7 @@
 // Те же данные, что на сайте: коллекция reels {title, pid, poster, url | parts}.
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
@@ -12,7 +13,7 @@ import { File, Paths } from 'expo-file-system';
 import { ACC, BTN, INK, PHBG, GUT, useTheme } from '../theme';
 import { abs, type Product, type Reel } from '../data';
 import { useShop } from '../store';
-import { Btn, Empty, Field, Glyph, Icon, imgSource, Photo, Radio, Sec, T, Sheet } from '../components/ui';
+import { Btn, Field, Glyph, Icon, imgSource, Photo, Radio, Sec, T, Sheet } from '../components/ui';
 
 // ---- источник видео: ссылка или файл, собранный из частей в Firestore
 const srcCache: Record<string, Promise<string>> = {};
@@ -138,7 +139,8 @@ export function Reels({ route, navigation }: any) {
 
   const top = (
     <View style={{ position: 'absolute', left: 0, right: 0, top: 0, paddingTop: ins.top + 6, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }} pointerEvents="box-none">
-      <T h size={24} color={a.length ? '#fff' : t.ink} style={a.length ? { textShadowColor: 'rgba(0,0,0,.5)', textShadowRadius: 6 } : undefined}>Рилсы</T>
+      {focused && <StatusBar style="light" />}
+      <T h size={24} color="#fff" style={a.length ? { textShadowColor: 'rgba(0,0,0,.5)', textShadowRadius: 6 } : undefined}>Рилсы</T>
       {s.owner && <Pressable onPress={() => setForm('new')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: ACC, borderRadius: 22, paddingHorizontal: 14, minHeight: 44 }}>
         <Icon n="plus" size={18} color={INK} /><T b size={14} color={INK}>Загрузить</T>
       </Pressable>}
@@ -146,13 +148,13 @@ export function Reels({ route, navigation }: any) {
   );
 
   if (!a.length) return (
-    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: ins.top + 50, paddingHorizontal: GUT }}>
-      <Empty icon="film" title={s.owner ? 'Пока нет ни одного рилса' : 'Скоро здесь появятся видео'}
-        text={s.owner ? 'Загрузите короткое вертикальное видео о товаре. Покупатели увидят его здесь и на главной.' : 'Здесь будут короткие видео о наших товарах.'}>
+    <View style={{ flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 30 }}>
+      <Icon n="film" color="#fff" />
+      <T h size={24} color="#fff" style={{ textAlign: 'center' }}>{s.owner ? 'Пока нет ни одного рилса' : 'Скоро здесь появятся видео'}</T>
+      <T size={16} color="rgba(255,255,255,.85)" style={{ textAlign: 'center', lineHeight: 23, maxWidth: 300 }}>{s.owner ? 'Загрузите короткое вертикальное видео о товаре. Покупатели увидят его здесь и на главной.' : 'Здесь будут короткие видео о наших товарах.'}</T>
         {s.owner && <View style={{ alignSelf: 'stretch', gap: 12, marginTop: 8 }}>
           <Btn icon="plus" title="Загрузить рилс" onPress={() => setForm('new')} />
         </View>}
-      </Empty>
       {top}
       <ReelForm r={form} onClose={() => setForm(null)} onDone={id => { const i = s.reels.findIndex(x => x.id === id); if (i >= 0) navigation.setParams({ id }); }} />
     </View>

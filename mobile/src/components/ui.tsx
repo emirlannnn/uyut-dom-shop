@@ -121,10 +121,12 @@ export function ProductImage({ p, color, style, radius = 0, plain }: { plain?: b
 }
 
 // ---- текст: h — заголовок, b — полужирный, xb — жирный для цен и чисел
-export function T({ style, h, b, xb, m, mute, size, color, ...r }: React.ComponentProps<typeof Text> & { h?: boolean; b?: boolean; xb?: boolean; m?: boolean; mute?: boolean; size?: number; color?: string }) {
+// max — самый жирный: заголовки блоков и цена, как на сайте
+export function T({ style, h, b, xb, max, m, mute, size, color, ...r }: React.ComponentProps<typeof Text> & { max?: boolean; h?: boolean; b?: boolean; xb?: boolean; m?: boolean; mute?: boolean; size?: number; color?: string }) {
   const t = useTheme();
   const fs = size || 15;
-  const s: TextStyle = { color: color || (mute ? t.mute : t.ink), fontFamily: h || xb ? F.head : b ? F.b : m ? F.m : F.r, fontSize: fs, ...(h ? { lineHeight: Math.round(fs * 1.25), letterSpacing: -fs * 0.015 } : null) };
+  // includeFontPadding: без него Android добавляет отступ над буквами, и текст стоит не так, как на iPhone
+  const s: TextStyle = { includeFontPadding: false, color: color || (mute ? t.mute : t.ink), fontFamily: max ? F.max : h || xb ? F.head : b ? F.b : m ? F.m : F.r, fontSize: fs, ...(h ? { lineHeight: Math.round(fs * 1.25), letterSpacing: -fs * 0.015 } : null) };
   return <Text {...r} style={[s, style]} />;
 }
 
@@ -132,7 +134,7 @@ export function T({ style, h, b, xb, m, mute, size, color, ...r }: React.Compone
 export function Price({ v, size, color }: { v: number; size: number; color?: string }) {
   const s = useShop();
   return (
-    <T xb size={size} color={color} accessibilityLabel={s.money(v)} style={{ lineHeight: Math.round(size * 1.25), letterSpacing: -size * 0.02 }}>
+    <T max size={size} color={color} accessibilityLabel={s.money(v)} style={{ lineHeight: Math.round(size * 1.25), letterSpacing: -size * 0.02 }}>
       {Math.round(v).toLocaleString('ru-RU')}<T b size={Math.round(size * 0.62)} color={color}>{' ' + s.settings.cur}</T>
     </T>
   );
@@ -230,11 +232,11 @@ export function Bar({ title, right, noBack }: { title?: string; right?: React.Re
 }
 // icon — значок перед надписью справа, тогда стрелки нет
 export function Sec({ title, more, onMore, icon }: { icon?: string; title: string; more?: string; onMore?: () => void }) {
-  const { width } = useWindowDimensions(), t = useTheme();
+  const { width } = useWindowDimensions();
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: more ? 14 : 28, marginBottom: more ? 8 : 12 }}>
-      <T h size={width < 350 ? 20 : 23} style={{ flexShrink: 1 }}>{title}</T>
-      {more && <Pressable onPress={onMore} accessibilityRole="button" hitSlop={8} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: icon ? 6 : 2 }}>{!!icon && <Icon n={icon} size={19} sw={1.9} color="#555148" />}<T m size={14} color="#555148">{more}</T>{more !== 'Очистить' && !icon && <Icon n="chev" size={18} color={t.mute} />}</Pressable>}
+      <T h max size={width < 350 ? 20 : 23} style={{ flexShrink: 1 }}>{title}</T>
+      {more && <Pressable onPress={onMore} accessibilityRole="button" hitSlop={8} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: icon ? 6 : 2 }}>{!!icon && <Icon n={icon} size={19} sw={1.9} />}<T m>{more}</T>{more !== 'Очистить' && !icon && <Icon n="chev" size={18} />}</Pressable>}
     </View>
   );
 }
@@ -253,8 +255,8 @@ export function Empty({ icon, title, text, children }: { icon?: string; title: s
     <View style={{ alignItems: 'center', paddingVertical: 40, paddingHorizontal: 16, gap: 10 }}>
       {icon && <View style={{ width: 104, height: 104, borderRadius: 52, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}><Grad c={SUN} angle="v" /><View><Icon n={icon} size={48} sw={1.3} /></View></View>}
       <T h size={24} style={{ textAlign: 'center' }}>{title}</T>
-      {text && <T mute style={{ textAlign: 'center' }}>{text}</T>}
-      {children}
+      {text && <T mute size={16} style={{ textAlign: 'center', lineHeight: 23, maxWidth: 320 }}>{text}</T>}
+      {children && <View style={{ alignSelf: 'stretch', marginTop: 8 }}>{children}</View>}
     </View>
   );
 }
