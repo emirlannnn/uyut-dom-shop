@@ -123,7 +123,7 @@ function app({ cloud = true, denied = false, cached = null } = {}) {
   assert.ok(end > 0);
   const expose = `
   globalThis.api={ S, st, calc, save, setCart, cart, placeOrder, validPassword, costAt, saveCost,
-    cloudInit, deals, safePlace, pushCard, pushReg, shopSections, filtered, card, seen,
+    cloudInit, deals, safePlace, pushCard, pushReg, shopSections, storeHighlights, filtered, card, seen,
     useDB(){FB={db,auth}},
     waitFor(p){safePlace=()=>p}
   };
@@ -762,4 +762,35 @@ test('Офлайн-кэш содержит те же версии скрипта
   assert.equal(assets.length, 2);
   assert.equal(assets[0].split('?')[1], assets[1].split('?')[1]);
   for (const path of assets) assert.ok(sw.includes("'" + path + "'"));
+});
+
+test('На баннере только новинки в наличии, начиная с последней, без рекламы и промокодов', () => {
+  const a = app();
+  a.st.ready = true;
+  a.S.settings.newDays = 3;
+  const now = Date.now();
+  a.S.products = [
+    { ...item('A'), created: now - 864e5 },
+    { ...item('old', 45), disc: 30, whole: 20, created: now - 4 * 864e5 },
+    { ...item('sold', 0), created: now },
+    { ...item('B'), name: 'Крем <лето>', disc: 15, created: now - 5000 },
+  ];
+  const block = a.storeHighlights();
+  assert.deepEqual([...block.matchAll(/data-open="([^"]+)"/g)].map(m => m[1]), ['B', 'A']);
+  assert.match(block, /Крем &lt;лето&gt;/);
+  assert.match(block, /85\sсом/);
+  assert.match(block, /data-rotate/);
+  assert.doesNotMatch(block, /data-akpromo|Оптовые цены|data-list="sale"/);
+});
+test('Одна новинка без кнопок перелистывания, после окончания срока остаются категории', () => {
+  const a = app();
+  a.st.ready = true;
+  a.S.products = [{ ...item(), created: Date.now() - 2 * 864e5 }];
+  a.S.settings.newDays = 3;
+  const single = a.storeHighlights();
+  assert.match(single, /data-open="A"/);
+  assert.doesNotMatch(single, /data-slide|data-rotate/);
+  a.S.settings.newDays = 1;
+  assert.doesNotMatch(a.storeHighlights(), /class="arrivals"/);
+  assert.match(a.storeHighlights(), /data-list="cat:kitchen"/);
 });
