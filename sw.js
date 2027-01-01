@@ -1,5 +1,5 @@
 // UiGo: работа как приложение. Сначала сеть, без сети — сохранённая копия.
-const C = 'uigo-v19';
+const C = 'uigo-v20';
 self.addEventListener('install', (e) => {
   self.skipWaiting();
   e.waitUntil(
@@ -9,8 +9,8 @@ self.addEventListener('install', (e) => {
         c.addAll([
           './',
           'index.html',
-          'shop.css',
-          'shop.js',
+          'shop.css?v=20',
+          'shop.js?v=20',
           'firebase-config.js',
           'manifest.webmanifest',
           'icons/icon-192.png',
@@ -55,7 +55,7 @@ self.addEventListener('fetch', (e) => {
     /\.(mp4|mov|webm)$/i.test(new URL(r.url).pathname)
   )
     return;
-  const fresh = r.mode === 'navigate' || /\/(index\.html)?$|\.js$/.test(new URL(r.url).pathname);
+  const fresh = r.mode === 'navigate' || /\/(index\.html)?$|\.(js|css)$/.test(new URL(r.url).pathname);
   e.respondWith(
     (fresh ? fetch(r, { cache: 'no-cache' }) : fetch(r))
       .then((res) => {

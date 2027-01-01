@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>UiGo. Товары для дома и косметика</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0B0905">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=10">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=10">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,15 +17,20 @@
 <meta property="og:description" content="Доставка по Бишкеку за 1–2 дня или самовывоз, оптовые цены от 10 штук.">
 <meta property="og:image" content="https://emirlannnn.github.io/uyut-dom-shop/icons/icon-512.png">
 <link rel="preload" href="fonts/golos-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="shop.css">
+<link rel="stylesheet" href="shop.css?v=20">
 </head>
 <body>
 <div id="splash" aria-hidden="true"></div>
 <script>(function(){var d=document.getElementById('splash'),tc=document.querySelector('meta[name=theme-color]'),done=false,t0=0,snd=null;
-function bar(){tc.content='#FFC72C'}
+function bar(){tc.content='#ffffff'}
 var EV=['pointerup','touchend','keydown'];
-function end(){if(done)return;done=true;bar();EV.forEach(function(e){removeEventListener(e,sound,true)});d.classList.add('out');setTimeout(function(){d.remove()},650)}
-if(window.__nosplash){bar();d.remove();return}
+function end(){if(done)return;done=true;if(snd)snd.pause();bar();EV.forEach(function(e){removeEventListener(e,sound,true)});d.classList.add('out');setTimeout(function(){d.remove()},650)}
+var skip=window.__nosplash||matchMedia('(prefers-reduced-motion: reduce)').matches;
+try{skip=skip||sessionStorage.getItem('uigo_seen')==='1';sessionStorage.setItem('uigo_seen','1')}catch(_){}
+if(skip){bar();d.remove();return}
+var pass=document.createElement('button');pass.textContent='Пропустить';pass.type='button';pass.onclick=end;
+d.removeAttribute('aria-hidden');d.appendChild(pass);
+
 function show(src,ms){if(t0||done)return;var m=new Image();m.alt='';m.onload=function(){if(t0||done)return;t0=performance.now();d.appendChild(m);sound();setTimeout(end,ms)};m.onerror=function(){if(!t0)still()};m.src=src}
 function still(){if(still.on)return;still.on=true;show('logo/opening.webp',2200)}
 // Звук: если браузер не разрешает его без касания, включится с нужного места от первого касания заставки
@@ -36,10 +41,10 @@ EV.forEach(function(e){addEventListener(e,sound,true)});
 fetch('logo/opening-anim.webp').then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(b){show(URL.createObjectURL(b),4050)}).catch(still);
 setTimeout(function(){if(!t0)still()},4000);setTimeout(end,9000)})();</script>
 
-<div class="app" id="app"></div>
-<nav class="tabs" id="tabs"></nav>
+<div class="app" id="app" role="main"></div>
+<nav class="tabs" id="tabs" aria-label="Разделы магазина"></nav>
 <div id="layer"></div>
 <script src="firebase-config.js"></script>
-<script src="shop.js" onerror="document.getElementById('app').textContent='Не удалось загрузить магазин. Проверьте соединение и обновите страницу.'"></script>
+<script src="shop.js?v=20" onerror="document.getElementById('app').textContent='Не удалось загрузить магазин. Проверьте соединение и обновите страницу.'"></script>
 </body>
 </html>
