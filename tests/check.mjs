@@ -12,7 +12,7 @@ const html = read('index.html');
 const scripts = (s) =>
   Array.from(s.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi), (m) => m[1]).filter(Boolean);
 const main = read('shop.js');
-assert.ok(html.includes('src="shop.js"'));
+assert.match(html, /src="shop\.js(?:\?v=\d+)?"/);
 assert.ok(main?.includes('function cloudInit('), 'В shop.js отсутствует функция инициализации');
 const noop = () => {};
 const shopper = { role: 'user', phone: '996000000000', uid: 'test' };
@@ -447,7 +447,7 @@ test('Все локальные ресурсы, заявленные в уста
   const worker = sw();
   await worker.event('install');
   assert.ok(worker.urls.length);
-  for (const url of worker.urls) assert.ok(read(url === './' ? 'index.html' : url).length > 0, url);
+  for (const url of worker.urls) assert.ok(read(url === './' ? 'index.html' : url.split('?')[0]).length > 0, url);
 });
 test('Сбой заполнения основного кэша прерывает установку новой версии', async () => {
   await assert.rejects(sw(true).event('install'), /offline/);
