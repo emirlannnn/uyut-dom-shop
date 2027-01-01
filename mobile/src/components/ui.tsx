@@ -82,13 +82,15 @@ export function Corners() {
     </View>
   );
 }
-// Фото разделов, такие же на сайте (папка cat/)
+// Фото разделов, по несколько предметов на каждом, такие же на сайте (папка cat/)
 const CAT_PIC: Record<string, any> = {
   kitchen: require('../../assets/cat/kitchen.webp'), textile: require('../../assets/cat/textile.webp'), storage: require('../../assets/cat/storage.webp'), clean: require('../../assets/cat/clean.webp'),
   decor: require('../../assets/cat/decor.webp'), light: require('../../assets/cat/light.webp'), bath: require('../../assets/cat/bath.webp'), beauty: require('../../assets/cat/beauty.webp'), sale: require('../../assets/cat/sale.webp'),
 };
+// size — ширина, картинки шириной 330 и высотой 240
+const RATIO = 240 / 330;
 export function CatPic({ id, size }: { id: string; size: number }) {
-  return CAT_PIC[id] ? <Image source={CAT_PIC[id]} style={{ width: size, height: size }} resizeMode="contain" accessible={false} /> : <Glyph cat={id} size={size} />;
+  return CAT_PIC[id] ? <Image source={CAT_PIC[id]} style={{ width: size, height: size * RATIO }} resizeMode="contain" accessible={false} /> : <Glyph cat={id} size={size * RATIO} />;
 }
 
 export const imgSource = (p: Product) => (p.img ? { uri: p.img } : null);
@@ -105,14 +107,15 @@ export function Photo({ uri, style, cover }: { uri: string; style?: StyleProp<Vi
 // серый оттенок поверх фото: белый фон снимка сливается с плиткой
 export const Shade = () => <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(40,60,100,.05)' }]} />;
 // color — показать фото этого цвета, если оно есть
-export function ProductImage({ p, color, style, radius = 0 }: { p: Product; color?: string; style?: StyleProp<ViewStyle>; radius?: number }) {
+// plain — на белом, без серой плитки (карточка товара)
+export function ProductImage({ p, color, style, radius = 0, plain }: { plain?: boolean; p: Product; color?: string; style?: StyleProp<ViewStyle>; radius?: number }) {
   const t = useTheme(), s = useShop();
   usePics(p, !!color && p.imgColor !== color);
   const src = imgSource({ ...p, img: s.photoFor(p, color) });
   const [w, setW] = useState(0);
   return (
     <View onLayout={e => setW(e.nativeEvent.layout.width)} style={[{ backgroundColor: t.tile, borderRadius: radius, aspectRatio: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, style]}>
-      {src ? <><Photo uri={src.uri} /><Shade /></> : w > 0 && <Glyph cat={p.cat} size={w * 0.56} />}
+      {src ? <><Photo uri={src.uri} style={plain && { padding: 10 }} />{!plain && <Shade />}</> : w > 0 && <Glyph cat={p.cat} size={w * 0.56} />}
     </View>
   );
 }
