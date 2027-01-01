@@ -6,9 +6,10 @@ import {
 import { SvgXml } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { ACC, F, INK, OK, PHBG, RED, useTheme } from '../theme';
+import { ACC, F, INK, OK, PHBG, RED, GUT, useTheme } from '../theme';
 import { type Product } from '../data';
 import { usePics, useShop } from '../store';
+import { PW_HINT, validPassword } from '../util';
 
 // ---- иконки (те же контуры, что в веб-версии)
 const I: Record<string, string> = {
@@ -71,15 +72,6 @@ export function Grad({ c, angle = 'd' }: { c: string[]; angle?: 'v' | 'd' }) {
   const id = 'g' + useId().replace(/\W/g, '');
   const xml = `<svg viewBox="0 0 10 10" preserveAspectRatio="none"><defs><linearGradient id="${id}" x1="0" y1="0" x2="${angle === 'v' ? 0 : 1}" y2="${angle === 'v' ? 1 : 0.6}">${c.map((x, i) => `<stop offset="${i / (c.length - 1)}" stop-color="${x}"/>`).join('')}</linearGradient></defs><path d="M0 0h10v10H0z" fill="url(#${id})"/></svg>`;
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}><SvgXml xml={xml} width="100%" height="100%" /></View>;
-}
-// Жёлтые уголки под шапкой: из-за них белый лист под ней выглядит скруглённым
-export function Corners() {
-  return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: '100%', marginTop: -1, flexDirection: 'row', justifyContent: 'space-between' }}>
-      <SvgXml xml={`<svg viewBox="0 0 24 24"><path d="M0 0h24A24 24 0 0 0 0 24z" fill="${ACC}"/></svg>`} width={24} height={24} />
-      <SvgXml xml={`<svg viewBox="0 0 24 24"><path d="M24 0H0a24 24 0 0 1 24 24z" fill="${ACC}"/></svg>`} width={24} height={24} />
-    </View>
-  );
 }
 // Фото разделов, такие же на сайте (папка cat/)
 const CAT_PIC: Record<string, any> = {
@@ -176,20 +168,19 @@ export function Chip({ title, on, onPress }: { title: string; on?: boolean; onPr
 export type ScrollRef = React.ComponentRef<typeof ScrollView>;
 export function Chips({ children, wrap, style, innerRef }: { children: React.ReactNode; wrap?: boolean; style?: StyleProp<ViewStyle>; innerRef?: React.Ref<ScrollRef> }) {
   if (wrap) return <View style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, style]}>{children}</View>;
-  return <ScrollView ref={innerRef} horizontal showsHorizontalScrollIndicator={false} style={[{ marginHorizontal: -20, flexGrow: 0 }, style]} contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingVertical: 2 }}>{children}</ScrollView>;
+  return <ScrollView ref={innerRef} horizontal showsHorizontalScrollIndicator={false} style={[{ marginHorizontal: -GUT, flexGrow: 0 }, style]} contentContainerStyle={{ gap: 8, paddingHorizontal: GUT, paddingVertical: 2 }}>{children}</ScrollView>;
 }
 
 // ---- экран, шапка, нижняя панель
-// plain — без жёлтой полосы под часами: для экранов без шапки
-export function Screen({ children, scroll = true, foot, pad = true, refresh, plain }: { plain?: boolean; children: React.ReactNode; scroll?: boolean; foot?: React.ReactNode; pad?: boolean; refresh?: React.ReactElement<any> }) {
+export function Screen({ children, scroll = true, foot, pad = true, refresh }: { children: React.ReactNode; scroll?: boolean; foot?: React.ReactNode; pad?: boolean; refresh?: React.ReactElement<any> }) {
   const t = useTheme();
   const ins = useSafeAreaInsets();
   const body = scroll
-    ? <ScrollView keyboardShouldPersistTaps="handled" refreshControl={refresh} contentContainerStyle={{ paddingHorizontal: pad ? 20 : 0, paddingBottom: foot ? 120 : 32 }}>{children}</ScrollView>
-    : <View style={{ flex: 1, paddingHorizontal: pad ? 20 : 0 }}>{children}</View>;
+    ? <ScrollView keyboardShouldPersistTaps="handled" refreshControl={refresh} contentContainerStyle={{ paddingHorizontal: pad ? GUT : 0, paddingBottom: foot ? 120 : 32 }}>{children}</ScrollView>
+    : <View style={{ flex: 1, paddingHorizontal: pad ? GUT : 0 }}>{children}</View>;
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: t.bg }}>
-      <View style={{ height: ins.top, backgroundColor: plain ? t.bg : ACC, zIndex: 1 }} />
+      <View style={{ height: ins.top, backgroundColor: t.bg, zIndex: 1 }} />
       {body}
       {foot && <Foot>{foot}</Foot>}
     </KeyboardAvoidingView>
@@ -199,30 +190,28 @@ export function Foot({ children }: { children: React.ReactNode }) {
   const t = useTheme();
   const ins = useSafeAreaInsets();
   return (
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.card, borderTopWidth: 1, borderColor: t.line, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 + ins.bottom, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.card, borderTopWidth: 1, borderColor: t.line, paddingHorizontal: GUT, paddingTop: 12, paddingBottom: 12 + ins.bottom, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
       {children}
     </View>
   );
 }
-// жёлтое над шапкой, когда экран оттягивают вниз
-export const Overscroll = () => <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: -600, height: 601, backgroundColor: ACC }} />;
 export function Bar({ title, right, noBack }: { title?: string; right?: React.ReactNode; noBack?: boolean }) {
   const nav = useNavigation<any>();
   return (
-    <View style={{ marginHorizontal: -20, paddingHorizontal: 20, marginBottom: 20, backgroundColor: ACC, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, zIndex: 1 }}>
-      <Overscroll /><Corners />
+    <View style={{ marginHorizontal: -GUT, paddingHorizontal: GUT, marginBottom: 14, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 }}>
       {!noBack && <View style={{ marginLeft: -10, marginRight: -8 }}><IconBtn n="back" label="Назад" onPress={() => nav.goBack()} /></View>}
-      <T h size={23} numberOfLines={1} style={{ flex: 1 }}>{title}</T>
+      <T h size={22} numberOfLines={1} style={{ flex: 1 }}>{title}</T>
       {right}
     </View>
   );
 }
-export function Sec({ title, more, onMore }: { title: string; more?: string; onMore?: () => void }) {
+// icon — значок перед надписью справа, тогда стрелки нет
+export function Sec({ title, more, onMore, icon }: { icon?: string; title: string; more?: string; onMore?: () => void }) {
   const { width } = useWindowDimensions(), t = useTheme();
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 30, marginBottom: 12 }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: more ? 14 : 28, marginBottom: more ? 8 : 12 }}>
       <T h size={width < 350 ? 20 : 24} style={{ flexShrink: 1 }}>{title}</T>
-      {more && <Pressable onPress={onMore} accessibilityRole="button" hitSlop={8} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2 }}><T m mute>{more}</T>{more !== 'Очистить' && <Icon n="chev" size={18} color={t.mute} />}</Pressable>}
+      {more && <Pressable onPress={onMore} accessibilityRole="button" hitSlop={8} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: icon ? 6 : 2 }}>{!!icon && <Icon n={icon} size={19} sw={1.9} color="#555148" />}<T m size={14} color="#555148">{more}</T>{more !== 'Очистить' && !icon && <Icon n="chev" size={18} color={t.mute} />}</Pressable>}
     </View>
   );
 }
@@ -276,10 +265,13 @@ export function PwField({ label = 'Пароль', ...p }: TextInputProps & { lab
     </View>
   );
 }
-// Подсказка под вторым паролем: совпадают или нет
+// Подсказка под новым паролем: каким он должен быть и совпадают ли оба
 export function PwMatch({ a, b }: { a: string; b: string }) {
-  if (!b) return null;
-  return <T b size={13} color={a === b ? OK : RED} style={{ marginTop: -6 }}>{a === b ? 'Пароли совпадают' : 'Пароли не совпадают'}</T>;
+  const bad = !!a && !validPassword(a);
+  return <View style={{ gap: 4, marginTop: -6 }}>
+    <T size={13} mute={!bad} color={bad ? RED : undefined} style={{ lineHeight: 18 }}>{PW_HINT}</T>
+    {!!b && <T b size={13} color={a === b ? OK : RED}>{a === b ? 'Пароли совпадают' : 'Пароли не совпадают'}</T>}
+  </View>;
 }
 export function Check({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   const t = useTheme();
@@ -293,7 +285,8 @@ export function Check({ label, value, onChange }: { label: string; value: boolea
   );
 }
 // третье значение вкладки — счётчик на жёлтом кружке
-export function Seg({ items, value, onChange, scroll }: { items: [string, string, number?][]; value: string; onChange: (k: string) => void; scroll?: boolean }) {
+// pill — вкладки плашкой, для входа и регистрации
+export function Seg({ items, value, onChange, scroll, pill }: { pill?: boolean; items: [string, string, number?][]; value: string; onChange: (k: string) => void; scroll?: boolean }) {
   const t = useTheme();
   const btns = items.map(([k, l, n]) => (
     <Pressable key={k} onPress={() => onChange(k)} accessibilityRole="tab" accessibilityState={{ selected: value === k }} style={{ flexGrow: 1, flexShrink: scroll ? 0 : 1, flexBasis: scroll ? 'auto' : 0, paddingHorizontal: scroll ? 10 : 0, minHeight: 48, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderColor: value === k ? t.ink : 'transparent' }}>
@@ -301,8 +294,13 @@ export function Seg({ items, value, onChange, scroll }: { items: [string, string
       {!!n && <Count n={n} />}
     </Pressable>
   ));
+  if (pill) return (
+    <View style={{ flexDirection: 'row', gap: 4, padding: 4, backgroundColor: t.tile, borderRadius: 14, marginBottom: 24 }}>
+      {items.map(([k, l]) => <Pressable key={k} onPress={() => onChange(k)} accessibilityRole="tab" accessibilityState={{ selected: value === k }} style={{ flex: 1, minHeight: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: value === k ? '#fff' : 'transparent', elevation: value === k ? 1 : 0 }}><T b={value === k} m color={value === k ? t.ink : t.mute}>{l}</T></Pressable>)}
+    </View>
+  );
   if (scroll) return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: -20, marginBottom: 16, borderBottomWidth: 1, borderColor: t.line }} contentContainerStyle={{ paddingHorizontal: 12, flexGrow: 1 }}>{btns}</ScrollView>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: -GUT, marginBottom: 16, borderBottomWidth: 1, borderColor: t.line }} contentContainerStyle={{ paddingHorizontal: 12, flexGrow: 1 }}>{btns}</ScrollView>
   );
   return <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderColor: t.line, marginBottom: 16 }}>{btns}</View>;
 }
@@ -323,7 +321,7 @@ export function Radio({ on }: { on: boolean }) {
   const t = useTheme();
   return <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: on ? 7.5 : 2, borderColor: on ? t.ink : t.edge }} />;
 }
-export const card = (t: ReturnType<typeof useTheme>): ViewStyle => ({ backgroundColor: t.card, borderRadius: 20, borderWidth: 1, borderColor: t.line });
+export const card = (t: ReturnType<typeof useTheme>): ViewStyle => ({ backgroundColor: t.card, borderRadius: 18, borderWidth: 1, borderColor: t.line });
 
 // Строки в одной карточке: способ доставки, оплата, адрес
 export function OptCard({ children }: { children: React.ReactNode }) {
@@ -360,7 +358,7 @@ export function Qty({ value, onChange, small }: { value: number; onChange: (n: n
 }
 
 // ---- нижняя шторка
-export function Sheet({ visible, onClose, title, children, lock }: { visible: boolean; onClose: () => void; title?: string; children: React.ReactNode; lock?: boolean }) {
+export function Sheet({ visible, onClose, title, children, lock, close }: { close?: boolean; visible: boolean; onClose: () => void; title?: string; children: React.ReactNode; lock?: boolean }) {
   const t = useTheme();
   const ins = useSafeAreaInsets();
   return (
@@ -369,12 +367,14 @@ export function Sheet({ visible, onClose, title, children, lock }: { visible: bo
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,.5)' }]} onPress={() => !lock && onClose()} />
         <View style={{ backgroundColor: t.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '90%' }}>
           <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: t.line, alignSelf: 'center', marginTop: 12 }} />
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingTop: 14, paddingBottom: 24 + ins.bottom, gap: 14 }}>
-            {title && <T h size={24}>{title}</T>}
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: GUT, paddingTop: 14, paddingBottom: 24 + ins.bottom, gap: 14 }}>
+            {title && (close ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><T h size={24}>{title}</T><View style={{ marginRight: -8 }}><IconBtn n="x" label="Закрыть" onPress={onClose} /></View></View> : <T h size={24}>{title}</T>)}
             {children}
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
+      {/* сообщение поверх шторки: общее остаётся под ней и едва видно */}
+      <Toast />
     </Modal>
   );
 }
@@ -388,7 +388,8 @@ export function Toast() {
   const [msg, setMsg] = useState<typeof toastMsg>(null);
   const hide = () => { op.stopAnimation(); op.setValue(0); setMsg(null); };
   useEffect(() => {
-    if (!toastMsg) return;
+    // шторка, открытая позже, не повторяет старое сообщение
+    if (!toastMsg || Date.now() - toastMsg.k > 1000) return;
     setMsg(toastMsg);
     op.setValue(0);
     Animated.sequence([Animated.timing(op, { toValue: 1, duration: 150, useNativeDriver: true }), Animated.delay(toastMsg.undo ? 4800 : 2000), Animated.timing(op, { toValue: 0, duration: 250, useNativeDriver: true })]).start(({ finished }) => { if (finished) setMsg(null); });
@@ -397,7 +398,7 @@ export function Toast() {
     <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 20, right: 20, top: 12 + ins.top, alignItems: 'center', opacity: op }}>
       {!!msg && <View pointerEvents={msg.undo ? 'auto' : 'none'} accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: t.ink, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 13 }}>
         <T m size={15} color="#fff" style={{ flexShrink: 1 }}>{msg.t}</T>
-        {msg.undo && <Pressable hitSlop={12} accessibilityRole="button" onPress={() => { msg.undo!(); hide(); }}><T b color={ACC}>Вернуть</T></Pressable>}
+        {msg.undo && <Pressable hitSlop={12} accessibilityRole="button" onPress={() => { msg.undo!(); hide(); }}><T b color={ACC}>{msg.label || 'Вернуть'}</T></Pressable>}
       </View>}
     </Animated.View>
   );

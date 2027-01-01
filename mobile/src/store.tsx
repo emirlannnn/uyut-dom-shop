@@ -3,27 +3,26 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  createUserWithEmailAndPassword, fetchSignInMethodsForEmail, onAuthStateChanged, signInWithEmailAndPassword, signOut, updateEmail, type User,
+  createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User,
 } from 'firebase/auth';
 import {
-  collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocFromServer, getDocs, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch,
+  collection, deleteDoc, doc, getDoc, getDocFromServer, getDocs, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, ref as sref, uploadBytesResumable } from 'firebase/storage';
 import { auth, db, storage } from './firebase';
 import { deletePart, readPart, writePart } from './reelbytes';
-import { OWNER_HASH } from './config';
-import { catOf, cardKey, colOf, colorsOf, keyOf, pidOf,
-  DEFAULT_SETTINGS, PAY, shipOf, shipBook, termOf, STAT, SMSG, WA_DEF, isDemo,
+import { CATS, catOf, cardKey, colOf, colorsOf, keyOf, pidOf,
+  DEFAULT_SETTINGS, PAY, shipOf, shipBook, termOf, STAT, SMSG, WA_DEF,
   type Addr, type Order, type Review, type OrderItem, type Product, type Reel, type Settings, type Status, type Supplier, okPics, type Pic, type TermKey,
 } from './data';
-import { OLD, SAFE, authMsg, cleanOrd, firstOnly, MAX_LINES, MAX_QTY, mailOf, mailPh, normPh, okQty, once, sortJ, sha, uid as mkId } from './util';
+import { OLD, PW_HINT, authMsg, cleanOrd, costVersion, firstOnly, inventoryError, MAX_LINES, MAX_QTY, mailOf, mailPh, nextStock, normPh, once, orderQuantities, sortJ, uid as mkId, validPassword } from './util';
 
 // подтверждение номера: сеанс мессенджера (sid) или код из SMS (code)
 export type Proof = { sid?: string; code?: string };
 import { buzz, notify, scheduleRemind, cancelRemind, setBadge } from './notify';
 
 export type Session = { role: 'user' | 'owner'; phone: string; uid: string } | null;
-export type Filters = { cats: string[]; min: string; max: string; sort: 'pop' | 'new' | 'cheap' | 'exp' | 'disc'; sale: boolean; neu: boolean; stock: boolean };
+export type Filters = { cats: string[]; min: string; max: string; sort: 'pop' | 'new' | 'cheap' | 'exp' | 'disc'; sale: boolean; whole: boolean; neu: boolean; stock: boolean };
 export type Checkout = { addr: string | null; ship: string; promo: string; pay: string };
 type Local = {
   carts: Record<string, Record<string, number>>;
@@ -37,13 +36,28 @@ const LKEY = 'uigo_mobile_v1';
 const nrm = (x: string) => String(x || '').toLowerCase().replace(/ё/g, 'е');
 const words = (q: string) => nrm(q).split(/[\s,.]+/).filter(Boolean).map(w => (w.length > 4 ? w.slice(0, -1) : w));
 export const hit = (p: Product, q: string) => { const t = nrm(p.name + ' ' + p.desc + ' ' + catOf(p.cat).n + ' ' + colorsOf(p).join(' ')); return words(q).every(w => t.includes(w)); };
-export const countF = (f: Filters) => (f.cats.length > 1 ? f.cats.length : 0) + [f.sale, f.neu, f.stock, f.min !== '', f.max !== ''].filter(Boolean).length;
-export const EMPTY_F: Filters = { cats: [], min: '', max: '', sort: 'pop', sale: false, neu: false, stock: false };
+export const countF = (f: Filters) => (f.cats.length > 1 ? f.cats.length : 0) + [f.sale, f.whole, f.neu, f.stock, f.min !== '', f.max !== ''].filter(Boolean).length;
+export const EMPTY_F: Filters = { cats: [], min: '', max: '', sort: 'pop', sale: false, whole: false, neu: false, stock: false };
 // Себестоимость видит только владелец: служебный документ в закрытой коллекции suppliers (как на сайте, см. index.html).
 // costs[id товара] = {время: цена}: новая закупочная цена не меняет прибыль старых заказов.
-const COSTS = 'costs-book', DAY = 864e5;
+const COSTS = 'costs-book';
 type Costs = Record<string, Record<string, number>>;
 const clean = (p: Partial<Product>) => { const o: any = { ...p }; delete o.id; return JSON.parse(JSON.stringify(o)); };
+const CK0: Checkout = { addr: null, ship: 'std', promo: '', pay: 'cash' };
+const SYNC = ['favs', 'addrs', 'recent'] as const;
+// Цены товара не зависят от состояния, только от настроек
+const retail = (p: Product) => Math.round(p.price * (1 - (p.disc || 0) / 100));
+const wholeOf = (p: Product) => (p.whole > 0 ? Math.min(p.whole, retail(p)) : 0);
+const parsePromos = (text?: string) => String(text || '').split('\n').map(l => l.trim().match(/^(\S+)\s+(\d+)\s*(.*)$/)).filter(Boolean)
+  .map(m => ({ code: m![1].toUpperCase(), pct: Math.min(90, +m![2]), d: m![3] || '' }));
+// То, что лежит в meta/prices: по нему правила базы сверяют сумму заказа
+function priceBook(products: Product[], settings: Settings) {
+  const r: Record<string, number> = {}, w: Record<string, number> = {}, promo: Record<string, any> = {};
+  products.forEach(p => { if (p.price > 0) { r[p.id] = retail(p); if (p.whole > 0) w[p.id] = Math.min(Math.round(p.whole), retail(p)); } });
+  parsePromos(settings.promos).forEach(x => { if (!x.code.includes('/') && !promo[x.code]) promo[x.code] = { pct: x.pct, once: once(x), first: firstOnly(x) }; });
+  const th = Math.min(MAX_QTY, +settings.th || 10), qn = Array.from({ length: MAX_QTY }, (_, i) => i + 1);
+  return { r, w, th, qn, big: qn.slice(th - 1), promo, ship: shipBook(settings) };
+}
 
 function useShopState() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -60,9 +74,12 @@ function useShopState() {
   const [profile, setProfile] = useState<{ name: string; phone: string }>({ name: '', phone: '' });
   const [local, setLocal] = useState<Local>({ carts: {}, favs: {}, addrs: {}, recent: {} });
   const [f, setF] = useState<Filters>(EMPTY_F);
-  const [ck, setCk] = useState<Checkout>({ addr: null, ship: 'std', promo: '', pay: 'cash' });
-  const [toastMsg, setToastMsg] = useState<{ t: string; k: number; undo?: () => void } | null>(null);
+  const [ck, setCk] = useState<Checkout>(CK0);
+  const [toastMsg, setToastMsg] = useState<{ t: string; k: number; undo?: () => void; label?: string } | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  // профиль не загрузился: ничего не перезаписываем, предлагаем повторить
+  const [profErr, setProfErr] = useState(false);
+  const [ordLoading, setOrdLoading] = useState(false), [usedFirst, setUsedFirst] = useState('');
   const pendReg = useRef<{ ph: string; nm: string } | null>(null);
   const localRef = useRef(local); localRef.current = local;
   const sessRef = useRef(session); sessRef.current = session;
@@ -71,8 +88,8 @@ function useShopState() {
   const ordersRef = useRef(orders); ordersRef.current = orders;
   const localLoaded = useRef(false);
 
-  // undo — кнопка «Вернуть» в сообщении
-  const toast = useCallback((t: string, undo?: () => void) => setToastMsg({ t, k: Date.now(), undo }), []);
+  // undo — кнопка в сообщении, по умолчанию «Вернуть»
+  const toast = useCallback((t: string, undo?: () => void, label?: string) => setToastMsg({ t, k: Date.now(), undo, label }), []);
   // гость нажал «Оформить»: после входа вернуть его в корзину, а не на главную
   const toCart = useRef(false);
 
@@ -83,19 +100,27 @@ function useShopState() {
       localLoaded.current = true;
     });
   }, []);
-  const profT = useRef<any>(null);
-  useEffect(() => {
-    if (!localLoaded.current) return;
-    AsyncStorage.setItem(LKEY, JSON.stringify(local)).catch(() => {});
-    const s = sessRef.current;
-    if (s && s.uid && s.role === 'user') {
-      clearTimeout(profT.current);
-      profT.current = setTimeout(() => {
-        const k = s.phone;
-        setDoc(doc(db, 'users', s.uid), { favs: local.favs[k] || [], addrs: local.addrs[k] || [], recent: local.recent[k] || [] }, { merge: true }).catch(() => {});
-      }, 600);
+  // Что уже лежит в профиле на сервере. Пишем только изменившиеся списки и только после удачной загрузки профиля
+  const synced = useRef<{ uid: string; v: Partial<Record<(typeof SYNC)[number], string>> } | null>(null);
+  const syncProfile = useCallback(() => {
+    const s = sessRef.current, st = synced.current;
+    if (!st || !s || s.role !== 'user' || st.uid !== s.uid || auth.currentUser?.uid !== s.uid) return;
+    const patch: Record<string, any> = {};
+    for (const k of SYNC) {
+      const e = JSON.stringify(localRef.current[k][s.phone] || []);
+      if (e !== st.v[k]) { patch[k] = JSON.parse(e); st.v[k] = e; }
     }
-  }, [local]);
+    if (!Object.keys(patch).length) return;
+    setDoc(doc(db, 'users', s.uid), patch, { merge: true }).catch(() => {
+      if (synced.current !== st) return;
+      for (const k of SYNC) if (k in patch && st.v[k] === JSON.stringify(patch[k])) delete st.v[k];
+      toast('Профиль не сохранён. Повторите попытку', () => syncProfile(), 'Повторить');
+    });
+  }, [toast]);
+  useEffect(() => {
+    if (localLoaded.current) AsyncStorage.setItem(LKEY, JSON.stringify(local)).catch(() => {});
+    syncProfile();
+  }, [local, session, syncProfile]);
 
   const key = session && session.role === 'user' ? session.phone : 'guest';
   const cart = local.carts[key] || {};
@@ -107,7 +132,6 @@ function useShopState() {
   // ---- расчёты цен (как в веб-версии)
   const P = useCallback((id: string) => products.find(p => p.id === id), [products]);
   const money = useCallback((n: number) => Math.round(n).toLocaleString('ru-RU').replace(/\u202f|\u00a0/g, ' ') + ' ' + settings.cur, [settings.cur]);
-  const retail = (p: Product) => Math.round(p.price * (1 - (p.disc || 0) / 100));
   const unitFor = (p: Product, q: number) => (q >= settings.th && p.whole > 0 ? Math.min(Math.round(p.whole), retail(p)) : retail(p));
   const isNew = (p: Product) => Date.now() - p.created < settings.newDays * 864e5;
   const soldMap = useMemo(() => {
@@ -116,8 +140,15 @@ function useShopState() {
     return m;
   }, [orders]);
   const sold = (id: string) => soldMap[id] || 0;
-  const promos = useMemo(() => String(settings.promos || '').split('\n').map(l => l.trim().match(/^(\S+)\s+(\d+)\s*(.*)$/)).filter(Boolean)
-    .map(m => ({ code: m![1].toUpperCase(), pct: Math.min(90, +m![2]), d: m![3] || '' })), [settings.promos]);
+  // Опт показываем, только если товара хватает на оптовую партию и цена действительно ниже
+  const availableWholesale = (p: Product) => p.stock >= settings.th && wholeOf(p) > 0 && wholeOf(p) < retail(p);
+  const popular = () => [...products].sort((a, b) => +(b.stock > 0) - +(a.stock > 0) || sold(b.id) - sold(a.id));
+  // Разделы, в которых есть товары
+  const sections = () => { const has = new Set(products.map(p => p.cat)); return CATS.filter(c => has.has(c.id)); };
+  const promos = useMemo(() => parsePromos(settings.promos), [settings.promos]);
+  // Отмена не удаляет orderLocks, поэтому первым считается даже отменённый заказ
+  const firstPromoAvailable = !session || owner || (!ordLoading && !orders.length && usedFirst !== session.uid);
+  const availablePromos = promos.filter(x => !firstOnly(x) || firstPromoAvailable);
   // Строки корзины. q — сколько войдёт в заказ с учётом общего остатка; pick — цвет не выбран или его больше нет
   const left0: Record<string, number> = {};
   const lines = Object.keys(cart).filter(k => P(pidOf(k))).map(k => {
@@ -134,14 +165,15 @@ function useShopState() {
   const needColor = () => { const l = lines.find(x => x.pick && x.p.stock > 0); if (l) toast('Выберите цвет: ' + l.p.name); return !!l; };
 
   function filtered(q: string, fl: Filters = f) {
-    const a = products.filter(p => (!fl.cats.length || fl.cats.includes(p.cat)) && (!fl.sale || p.disc > 0) && (!fl.neu || isNew(p)) && (!fl.stock || p.stock > 0)
-      && (fl.min === '' || retail(p) >= +fl.min) && (fl.max === '' || retail(p) <= +fl.max)
+    const price = fl.whole ? wholeOf : retail;
+    const a = products.filter(p => (!fl.cats.length || fl.cats.includes(p.cat)) && (!fl.whole || availableWholesale(p)) && (!fl.sale || p.disc > 0) && (!fl.neu || isNew(p)) && (!fl.stock || p.stock > 0)
+      && (fl.min === '' || price(p) >= +fl.min) && (fl.max === '' || price(p) <= +fl.max)
       && hit(p, q));
     const s = {
       pop: (x: Product, y: Product) => sold(y.id) - sold(x.id) || +(y.stock > 0) - +(x.stock > 0),
       new: (x: Product, y: Product) => y.created - x.created,
-      cheap: (x: Product, y: Product) => retail(x) - retail(y),
-      exp: (x: Product, y: Product) => retail(y) - retail(x),
+      cheap: (x: Product, y: Product) => price(x) - price(y),
+      exp: (x: Product, y: Product) => price(y) - price(x),
       disc: (x: Product, y: Product) => (y.disc || 0) - (x.disc || 0),
     }[fl.sort];
     return a.sort(s);
@@ -157,7 +189,7 @@ function useShopState() {
       i.qty += q; if (col) (i.colors || (i.colors = [])).push({ n: col, q });
     });
     items.forEach(i => { const p = P(i.pid)!; i.unit = unitFor(p, i.qty); i.opt = i.qty >= settings.th && p.whole > 0 && i.unit < retail(p); goods += i.unit * i.qty; });
-    const sh = shipOf(settings, ck.ship), pr = promos.find(x => x.code === ck.promo);
+    const sh = shipOf(settings, ck.ship), pr = availablePromos.find(x => x.code === ck.promo);
     goods = Math.round(goods); const disc = pr ? Math.round(goods * pr.pct / 100) : 0;
     const ship = sh.id === 'pick' ? 0 : sh.p;
     return { items, goods, ship, sh, pr, disc, total: goods - disc + ship };
@@ -197,11 +229,20 @@ function useShopState() {
     const have = (o.items || []).filter(i => { const p = P(i.pid); return p && p.stock > 0; });
     if (!have.length) { toast('Этих товаров сейчас нет в наличии'); return false; }
     oidRef.current = '';
-    upd(l => { const c = l.carts[key] || (l.carts[key] = {}); have.forEach(i => {
+    const c = { ...cart }; let miss = have.length < o.items.length;
+    have.forEach(i => {
       const p = P(i.pid)!;
-      (i.colors?.length && colorsOf(p).length ? i.colors : [{ n: '', q: i.qty }]).forEach(x => { const k = x.n ? keyOf(p.id, x.n) : cardKey(p); c[k] = Math.min(Math.floor(p.stock), (c[k] || 0) + x.q); });
-    }); });
-    toast(have.length < o.items.length ? 'Добавили в корзину, кроме закончившихся' : 'Товары из заказа в корзине');
+      (i.colors?.length && colorsOf(p).length ? i.colors : [{ n: '', q: i.qty }]).forEach(x => {
+        const k = x.n ? keyOf(p.id, x.n) : cardKey(p), had = c[k] || 0;
+        // остаток общий на все цвета
+        const oth = Object.keys(c).reduce((a, y) => (y !== k && pidOf(y) === p.id ? a + c[y] : a), 0);
+        const q = Math.max(0, Math.min(Math.floor(p.stock) - oth, had + x.q));
+        if (q < had + x.q) miss = true;
+        if (q) c[k] = q; else delete c[k];
+      });
+    });
+    upd(l => { l.carts[key] = c; });
+    toast(miss ? 'Добавили только доступное количество' : 'Товары из заказа в корзине');
     return true;
   };
   const addRecent = (q: string) => {
@@ -274,46 +315,52 @@ function useShopState() {
   // ---- вход и выход
   // Пока идёт регистрация, смену пользователя обрабатываем сами, а потом release()
   const hold = useRef(false);
-  // Только что вошли по паролю: можно сменить служебный адрес. safe — что мешает владельцу уйти с чужого домена
-  const justIn = useRef(false);
-  const [safe, setSafe] = useState<'' | 'ok' | 'rules' | 'toggle' | 'busy'>('');
-  // Владелец — аккаунт, чей uid записан в meta/owner. Адрес на phone.uyut.app для этого не годится: домен чужой.
-  // Пока документа нет, узнаём по старому адресу (OWNER_HASH) и сразу создаём его.
+  // Владелец — аккаунт, чей uid записан в meta/owner. Документ только читаем, и только с сервера
   async function isOwn(user: User) {
-    const ref = doc(db, 'meta', 'owner');
-    let d: any = null;
-    try { d = await getDoc(ref); } catch (e) { console.error('owner', e); }
-    if (d && d.exists()) return d.data().uid === user.uid;
-    const ok = (await sha(user.email || '')) === OWNER_HASH;
-    if (ok && d) await setDoc(ref, { uid: user.uid }).catch(e => console.error('owner', e));
-    return ok;
+    const d = await getDocFromServer(doc(db, 'meta', 'owner'));
+    return d.exists() && d.data().uid === user.uid;
   }
+  const authVer = useRef(0);
   const onUserRef = useRef<(u: User | null) => void>(() => {});
   const release = () => { hold.current = false; onUserRef.current(auth.currentUser); };
 
   useEffect(() => {
     let unsubO: null | (() => void) = null, unsubS: null | (() => void) = null;
     const handler = async (user: User | null) => {
+      // пока грузится один профиль, мог войти другой: ответы старого входа не применяем
+      const version = ++authVer.current, alive = () => version === authVer.current;
       if (unsubO) { unsubO(); unsubO = null; }
       if (unsubS) { unsubS(); unsubS = null; }
+      synced.current = null; oidRef.current = '';
+      setProfErr(false); setOrdLoading(false); setCk(CK0);
+      const old = sessRef.current;
+      // данные прошлого покупателя не оставляем на устройстве, корзина остаётся
+      if (old && old.role === 'user') upd(l => { for (const k of SYNC) delete l[k][old.phone]; });
+      setSession(null); setProfile({ name: '', phone: '' });
       setOrders([]); setSups([]); setCosts({});
-      if (!user) { setSession(null); setProfile({ name: '', phone: '' }); setAuthReady(true); setBadge(0); cancelRemind(); return; }
+      if (!user) { setAuthReady(true); setBadge(0); cancelRemind(); return; }
       const em = user.email || '';
-      const isO = await isOwn(user);
-      let x: any = {};
-      let bad = false;
-      try { const d = await getDoc(doc(db, 'users', user.uid)); if (d.exists()) x = d.data(); } catch (e) { console.error(e); bad = true; }
-      if (!isO && !x.phone && !pendReg.current && !mailPh(em)) {
-        signOut(auth); toast(bad ? 'Не удалось загрузить профиль. Проверьте интернет и войдите снова' : 'Войдите или зарегистрируйтесь по номеру телефона'); return;
+      let x: any = {}, isO = false;
+      try {
+        isO = await isOwn(user);
+        const d = await getDocFromServer(doc(db, 'users', user.uid)); if (d.exists()) x = d.data();
+      } catch (e) {
+        if (!alive()) return;
+        console.warn('profile', e); setProfErr(true); setAuthReady(true); return;
       }
-      const phone: string = x.phone || (pendReg.current && pendReg.current.ph) || mailPh(em);
+      if (!alive()) return;
+      if (!isO && !x.phone && !pendReg.current && !mailPh(em)) { signOut(auth); toast('Войдите по номеру телефона'); return; }
+      const phone: string = mailPh(em) || x.phone || (pendReg.current && pendReg.current.ph) || '';
       if (!x.name && pendReg.current) x.name = pendReg.current.nm;
       pendReg.current = null;
       setProfile({ name: x.name || '', phone });
-      upd(l => {
-        l.favs[phone] = [...new Set([...(x.favs || []), ...(l.favs.guest || [])])];
-        l.addrs[phone] = x.addrs || [];
-        l.recent[phone] = x.recent || [];
+      const arr = (k: (typeof SYNC)[number]) => (Array.isArray(x[k]) ? x[k] : []);
+      setOrdLoading(true);
+      if (!isO) synced.current = { uid: user.uid, v: Object.fromEntries(SYNC.map(k => [k, JSON.stringify(arr(k))])) };
+      if (!isO) upd(l => {
+        l.favs[phone] = [...new Set([...arr('favs'), ...(l.favs.guest || [])])];
+        l.addrs[phone] = arr('addrs');
+        l.recent[phone] = arr('recent');
         const g = l.carts.guest || {}, c = l.carts[phone] || (l.carts[phone] = {});
         for (const k in g) c[k] = (c[k] || 0) + g[k];
         delete l.carts.guest; delete l.favs.guest;
@@ -321,6 +368,7 @@ function useShopState() {
       setSession({ role: isO ? 'owner' : 'user', phone, uid: user.uid });
       setAuthReady(true);
       if (isO) unsubS = onSnapshot(collection(db, 'suppliers'), q => {
+        if (!alive()) return;
         const a = q.docs.map(d => ({ ...(d.data() as any), id: d.id }));
         setSups(a.filter(x => x.id !== COSTS)); setCosts(a.find(x => x.id === COSTS)?.costs || {});
       }, e => console.warn('suppliers', e));
@@ -328,15 +376,16 @@ function useShopState() {
       let first = true;
       const sk = 'uigo_st_' + user.uid;
       unsubO = onSnapshot(oq, async q => {
+        if (!alive()) return;
         const list = q.docs.map(d => cleanOrd({ ...(d.data() as any), id: d.id })) as Order[];
-        setOrders(list);
+        setOrders(list); setOrdLoading(false);
         if (isO) {
           if (!first) q.docChanges().forEach(c => {
             const o = c.doc.data() as Order;
             if (c.type === 'added' && o.status === 'new') {
               buzz();
               toast('Новый заказ №' + o.num + ' на ' + Math.round(o.total).toLocaleString('ru-RU') + ' ' + settingsRef.current.cur);
-              notify('Новый заказ №' + o.num, (o.name || 'Покупатель') + ' · ' + Math.round(o.total).toLocaleString('ru-RU') + ' ' + settingsRef.current.cur + ' · ' + (o.items || []).length + ' поз.');
+              notify('Новый заказ №' + o.num, 'Откройте панель магазина, чтобы посмотреть заказ.');
             }
           });
           else {
@@ -346,6 +395,7 @@ function useShopState() {
         } else {
           let was: Record<string, string> = {};
           try { was = JSON.parse((await AsyncStorage.getItem(sk)) || '{}'); } catch {}
+          if (!alive()) return;
           const ch = list.filter(o => was[o.id] && was[o.id] !== o.status);
           const say = (o: Order) => { buzz(); toast('Заказ №' + o.num + ': ' + STAT[o.status]); notify('Заказ №' + o.num + ': ' + STAT[o.status], SMSG[o.status] || ''); };
           if (first) { if (ch.length) setTimeout(() => (ch.length === 1 ? say(ch[0]) : toast('Статус изменился у заказов: ' + ch.length)), 1200); }
@@ -356,7 +406,6 @@ function useShopState() {
         first = false;
       }, e => console.error(e));
       toast(isO ? 'Вы вошли как владелец' : 'Здравствуйте' + (x.name ? ', ' + x.name : '') + '!');
-      if (em.endsWith(SAFE)) setSafe('ok'); else toSafe(user, isO, phone);
     };
     onUserRef.current = handler;
     const off = onAuthStateChanged(auth, u => { if (!hold.current) handler(u); });
@@ -369,34 +418,18 @@ function useShopState() {
     const id = phIn.trim(), a = id.includes('@') ? [id] : [mailOf(id), mailOf(id, OLD)];
     if (own) a.reverse();
     for (let i = 0; i < a.length; i++) {
-      try { justIn.current = true; await signInWithEmailAndPassword(auth, a[i], pw); return true; }
+      try { await signInWithEmailAndPassword(auth, a[i], pw); return true; }
       catch (e: any) {
-        justIn.current = false;
         if (i === a.length - 1 || !/invalid-(login-)?cred|wrong-password|user-not-found/.test(e && e.code)) { toast(authMsg(e)); return false; }
       }
     }
     return false;
   }
-  // Сразу после входа переводим аккаунт с чужого домена (или с настоящего email) на адрес номера. Пароль и заказы остаются
-  async function toSafe(user: User, isO: boolean, phone: string) {
-    if (!justIn.current || !/^996\d{9}$/.test(phone)) return;
-    justIn.current = false; setSafe('');
-    // У владельца адрес меняем, только когда правила базы уже узнают его по uid: иначе он потеряет панель
-    if (isO) try { await getDocFromServer(doc(db, 'ownerCheck', 'x')); } catch (e: any) { if (/permission/i.test(e && e.code)) setSafe('rules'); return; }
-    const was = mailPh(user.email || '');
-    try { await updateEmail(user, mailOf(phone)); setSafe('ok'); if (!was) toast('Теперь вы входите по номеру телефона'); }
-    catch (e: any) { console.warn('адрес', e && e.code); setSafe(/operation-not-allowed/.test(e && e.code) ? 'toggle' : /already/.test(e && e.code) ? 'busy' : ''); }
-  }
-  async function register(nmIn: string, phIn: string, pwIn: string, pw2: string) {
-    const nm = nmIn.trim(), ph = normPh(phIn), pw = pwIn.trim();
-    if (!nm) { toast('Введите имя'); return; }
-    if (!/^996\d{9}$/.test(ph)) { toast('Введите номер полностью'); return; }
-    if (pw.length < 6) { toast('Пароль — минимум 6 символов'); return; }
-    if (pw !== pw2.trim()) { toast('Пароли не совпадают'); return; }
+  async function register(nmIn: string, phIn: string, pw: string, pw2: string) {
+    const nm = nmIn.trim(), ph = regCheck(nmIn, phIn, pw, pw2);
+    if (!ph) return;
     hold.current = true;
     try {
-      // номер мог быть занят ещё на старом адресе (Firebase отвечает, только если выключена защита от перебора)
-      if ((await fetchSignInMethodsForEmail(auth, mailOf(ph, OLD)).catch(() => [])).length) throw { code: 'auth/email-already-in-use' };
       const { user } = await createUserWithEmailAndPassword(auth, mailOf(ph), pw);
       pendReg.current = { ph, nm };
       await setDoc(doc(db, 'users', user.uid), { name: nm, phone: ph, favs: localRef.current.favs.guest || [], addrs: [], recent: [] }, { merge: true }).catch(e => console.warn('profile', e));
@@ -434,17 +467,20 @@ function useShopState() {
     try { return await smsCall('/notify', { idToken: await u.getIdToken(), op }); } catch { return null; }
   }
   // Проверка формы регистрации. Вернёт номер (996...), если можно отправлять SMS
-  function regCheck(nmIn: string, phIn: string, pwIn: string, pw2: string): string | null {
-    const ph = normPh(phIn), pw = pwIn.trim();
+  function pwCheck(pw: string, pw2: string) {
+    if (!validPassword(pw)) { toast(PW_HINT); return false; }
+    if (pw !== pw2) { toast('Пароли не совпадают'); return false; }
+    return true;
+  }
+  function regCheck(nmIn: string, phIn: string, pw: string, pw2: string): string | null {
+    const ph = normPh(phIn);
     if (!nmIn.trim()) { toast('Введите имя'); return null; }
     if (!/^996\d{9}$/.test(ph)) { toast('Введите номер полностью'); return null; }
-    if (pw.length < 6) { toast('Пароль — минимум 6 символов'); return null; }
-    if (pw !== pw2.trim()) { toast('Пароли не совпадают'); return null; }
-    return ph;
+    return pwCheck(pw, pw2) ? ph : null;
   }
   // Номер подтверждён (proof: {sid} мессенджера или {code} из SMS): сервис создаёт аккаунт, дальше обычный вход по паролю
-  async function registerSms(nmIn: string, ph: string, pwIn: string, proof: Proof) {
-    const nm = nmIn.trim(), pw = pwIn.trim();
+  async function registerSms(nmIn: string, ph: string, pw: string, proof: Proof) {
+    const nm = nmIn.trim();
     await smsCall('/register', { phone: ph, password: pw, ...proof });
     hold.current = true;
     try {
@@ -457,9 +493,9 @@ function useShopState() {
   }
   // Номер подтверждён: сервис меняет пароль (и старым аккаунтам тоже), потом входим
   async function resetSms(ph: string, proof: Proof, pw: string) {
-    await smsCall('/reset', { phone: ph, password: pw.trim(), ...proof });
+    await smsCall('/reset', { phone: ph, password: pw, ...proof });
     toast('Пароль изменён');
-    await login(ph, pw.trim());
+    await login(ph, pw);
   }
 
   async function logout() { await cancelRemind(); await setBadge(0); await signOut(auth); toast('Вы вышли'); }
@@ -468,29 +504,27 @@ function useShopState() {
 
   // ---- заказ
   const placing = useRef(false), oidRef = useRef('');
+  const sameUser = (id: string) => sessRef.current?.uid === id && auth.currentUser?.uid === id;
   async function placeOrder(): Promise<string | null> {
+    if (!session || owner || !sameUser(session.uid)) { toast('Войдите как покупатель'); return null; }
+    if (ck.promo && !availablePromos.some(x => x.code === ck.promo)) { setCk(c => ({ ...c, promo: '' })); toast('Промокод недоступен. Проверьте сумму заказа'); return null; }
     const a = ck.ship === 'pick' ? { id: '', name: 'Самовывоз', text: 'покупатель заберёт сам' } : addrs.find(x => x.id === ck.addr) || addrs[0];
     if (!a) { toast('Добавьте адрес доставки'); return null; }
     if (needColor()) return null;
     const k = calc(); if (!k.items.length) { toast('Товаров нет в наличии'); return null; }
-    if (!session) return null;
     if (placing.current) return null;
     if (k.items.length > MAX_LINES) { toast('В одном заказе может быть до ' + MAX_LINES + ' разных товаров. Остальные оформите вторым заказом'); return null; }
     if (k.items.some(i => i.qty > MAX_QTY)) { toast('Не больше ' + MAX_QTY + ' шт одного товара в заказе. Для большей партии напишите нам'); return null; }
     placing.current = true;
+    const who = session.uid, ver = authVer.current, ckey = key, reserved = lines.filter(x => x.q > 0);
     // Номер попытки: повторная отправка того же заказа не создаст второй
     const oid = oidRef.current || (oidRef.current = doc(collection(db, 'orders')).id);
     try {
-      let num: string;
-      try {
-        num = await safePlace(k, a, oid);
-      } catch (e: any) {
-        if (!/permission/i.test((e && e.code) + ' ' + (e && e.message))) throw e;
-        // В базе ещё старые правила: оформляем по-старому. Новые правила этот путь закрывают.
-        num = await directPlace(k, a, oid);
-      }
-      oidRef.current = '';
-      upd(l => { l.carts[key] = {}; });
+      const num = await safePlace(k, a, oid);
+      // убираем только заказанное: пока заказ оформлялся, в корзину могли добавить ещё
+      upd(l => { const c = l.carts[ckey] || {}; for (const { k: id, q } of reserved) { if (c[id] > q) c[id] -= q; else delete c[id]; } });
+      if (!sameUser(who) || ver !== authVer.current) return null;
+      oidRef.current = ''; setUsedFirst(who);
       setCk(c => ({ ...c, promo: '' }));
       return num;
     } catch (e: any) {
@@ -507,8 +541,9 @@ function useShopState() {
     const ref = doc(db, 'orders', oid), lock = doc(db, 'orderLocks', me.uid), use = once(k.pr) ? doc(db, 'promoUses', me.uid + '_' + code) : null;
     const tel = (auth.currentUser?.phoneNumber || '').replace(/\D/g, '');
     const firstMsg = 'say:Промокод ' + code + ' действует только на первый заказ. Уберите его и оформите снова';
-    if (first && orders.some(o => o.status !== 'cancel')) throw new Error(firstMsg);
+    if (first && !firstPromoAvailable) throw new Error(firstMsg);
     await runTransaction(db, async tr => {
+      if (!sameUser(me.uid)) throw new Error('say:Войдите снова');
       const refs = k.items.map(i => doc(db, 'products', i.pid));
       const lk = await tr.get(lock), us = use ? await tr.get(use) : null, snaps = await Promise.all(refs.map(r => tr.get(r)));
       if (us && us.exists()) throw new Error('say:Вы уже использовали промокод ' + code + '. Уберите его и оформите снова');
@@ -535,43 +570,54 @@ function useShopState() {
     if (!owner || !fresh.p || !fresh.s) return;
     const t = setTimeout(async () => {
       try {
-        const r: Record<string, number> = {}, w: Record<string, number> = {}, promo: Record<string, any> = {};
-        products.forEach(p => { if (p.price > 0) { r[p.id] = retail(p); if (p.whole > 0) w[p.id] = Math.min(Math.round(p.whole), retail(p)); } });
-        promos.forEach(x => { if (!x.code.includes('/') && !promo[x.code]) promo[x.code] = { pct: x.pct, once: once(x), first: firstOnly(x) }; });
-        const th = Math.min(MAX_QTY, +settings.th || 10), qn = Array.from({ length: MAX_QTY }, (_, i) => i + 1);
-        const b = { r, w, th, qn, big: qn.slice(th - 1), promo, ship: shipBook(settings) }, ref = doc(db, 'meta', 'prices'), d = await getDocFromServer(ref);
+        const b = priceBook(products, settings), ref = doc(db, 'meta', 'prices'), d = await getDocFromServer(ref);
         if (!d.exists() || sortJ(d.data()) !== sortJ(b)) await setDoc(ref, b);
       } catch (e) { console.warn('prices', e); }
     }, 500);
     return () => clearTimeout(t);
   }, [owner, products, settings, fresh]);
-  async function directPlace(k: ReturnType<typeof calc>, a: Addr, oid: string): Promise<string> {
-    const ref = doc(db, 'orders', oid), num = String(Date.now()).slice(-6), session0 = session!;
-    await runTransaction(db, async tr => {
-      const refs = k.items.map(i => doc(db, 'products', i.pid)), snaps = [];
-      for (const r of refs) snaps.push(await tr.get(r));
-      snaps.forEach((s, j) => { const have = s.exists() ? (s.data() as any).stock : 0; if (have < k.items[j].qty) throw new Error('stock:' + k.items[j].name); });
-      snaps.forEach((s, j) => tr.update(refs[j], { stock: (s.data() as any).stock - k.items[j].qty }));
-      tr.set(ref, {
-        num, uid: session0.uid, phone: session0.phone, name: profile.name || '', contact: session0.phone, addr: a.name + ': ' + a.text,
-        items: k.items, goods: k.goods, ship: k.ship, shipName: k.sh.n, promo: k.pr ? k.pr.code : '', disc: k.disc,
-        payName: (PAY.find(x => x.id === ck.pay) || PAY[0]).n, total: k.total, status: 'new', date: Date.now(),
-      });
-    });
-    return num;
-  }
 
   // ---- владелец
-  async function setStatus(o: Order, st: Status) {
-    const was = o.status; if (was === st) return;
-    const b = writeBatch(db);
-    b.update(doc(db, 'orders', o.id), { status: st, stAt: serverTimestamp() });
-    if ((o as any).at && o.promo && st === 'cancel') b.delete(doc(db, 'promoUses', (o as any).uid + '_' + o.promo));
-    if ((st === 'cancel') !== (was === 'cancel')) o.items.forEach(i => {
-      const p = productsRef.current.find(x => x.id === i.pid); if (!p || !okQty(i.qty)) return;
-      b.update(doc(db, 'products', p.id), { stock: st === 'cancel' ? p.stock + i.qty : Math.max(0, p.stock - i.qty) });
+  const statusPending = useRef(new Set<string>()).current;
+  async function cloudStatus(id: string, was: Status, status: Status) {
+    const ref = doc(db, 'orders', id);
+    return runTransaction(db, async tr => {
+      const d = await tr.get(ref);
+      if (!d.exists()) return inventoryError('Заказ удалён');
+      const o: any = d.data();
+      if (o.status === status) return false;
+      if (o.status !== was) inventoryError('Статус уже изменён. Проверьте заказ');
+      const patch: any = { status, stAt: serverTimestamp() };
+      if ((status === 'cancel') !== (was === 'cancel')) {
+        const cancel = status === 'cancel';
+        let free = null;
+        if (o.at && o.promo) {
+          // Владелец может вернуть одноразовый код, но снова занять его может только покупатель
+          if (!cancel && o.promoReleased !== false) inventoryError('Для повторного применения промокода нужен новый заказ');
+          if (cancel) {
+            const prices = await tr.get(doc(db, 'meta', 'prices'));
+            const one = prices.exists() ? prices.data().promo?.[o.promo]?.once : undefined;
+            patch.promoReleased = typeof one === 'boolean' ? one : null;
+            if (one === true) free = doc(db, 'promoUses', o.uid + '_' + o.promo);
+          }
+        }
+        const changes = await Promise.all([...orderQuantities(o)].map(async ([pid, n]) => {
+          const product = doc(db, 'products', pid), p = await tr.get(product);
+          return { product, stock: nextStock(p.exists() && p.data(), cancel ? n : -n) };
+        }));
+        for (const { product, stock } of changes) tr.update(product, { stock });
+        if (free) tr.delete(free);
+      }
+      tr.update(ref, patch);
+      return true;
     });
-    try { await b.commit(); toast('Статус: ' + STAT[st]); } catch (e) { cErr(e); }
+  }
+  async function setStatus(o: Order, st: Status) {
+    if (!owner || o.status === st || statusPending.has(o.id)) return;
+    statusPending.add(o.id);
+    try { toast(await cloudStatus(o.id, o.status, st) ? 'Статус: ' + STAT[st] : 'Этот статус уже установлен'); }
+    catch (e: any) { if (e && e.inventory) toast(e.message); else cErr(e); }
+    finally { statusPending.delete(o.id); }
   }
   // ---- дополнительные фото товара: грузим, только когда их нужно показать
   const picC = useRef<Record<string, { at?: number; list: Pic[]; pr: Promise<Pic[]> }>>({}).current;
@@ -590,24 +636,34 @@ function useShopState() {
   const photosOf = (p: Product): Pic[] => [...(p.img ? [{ img: p.img, c: p.imgColor || '' }] : []), ...picsOf(p)];
   // Фото выбранного цвета, а если его нет — главное
   const photoFor = (p: Product, c?: string) => (c && p.imgColor !== c && picsOf(p).find(x => x.c === c)?.img) || p.img || '';
-  // pics — остальные фото; undefined — не трогаем то, что в базе
-  async function saveProduct(id: string | null, data: Omit<Product, 'id' | 'created'> & { created?: number }, supId?: string, cost?: number, pics?: Pic[]) {
-    const ref = id ? doc(db, 'products', id) : doc(collection(db, 'products'));
-    const prev = id ? P(id) : null;
-    const p = { ...(prev || {}), created: prev ? prev.created : Date.now(), ...data } as Product;
-    const b = writeBatch(db), ch = !!pics && (pics.length > 0 || !!(prev && prev.pics));
-    if (pics && ch) {
-      p.pics = pics.length; p.picsAt = Date.now();
-      if (pics.length) b.set(picRef(ref.id), { pics }); else b.delete(picRef(ref.id));
-    }
-    b.set(ref, clean(p));
+  // base — карточка, какой её открыли: пишем только изменённые поля и только если в базе они не поменялись.
+  // pics — остальные фото; sup, cost, pics не заданы — не трогаем то, что в базе
+  async function saveProduct(base: Product | null, data: Omit<Product, 'id' | 'created'> & { created?: number }, x: { sup?: string; cost?: number; cost0?: number; pics?: Pic[] }) {
+    const ref = base ? doc(db, 'products', base.id) : doc(collection(db, 'products')), costRef = doc(db, 'suppliers', COSTS);
+    const p = { ...(base || { created: Date.now() }), ...data } as Product;
+    const { pics } = x, ch = !!pics && (pics.length > 0 || !!(base && base.pics));
+    if (pics && ch) { p.pics = pics.length; p.picsAt = Date.now(); }
+    const patch = clean(p), was: any = base || {}, eq = (a: any, b: any) => sortJ(a) === sortJ(b);
+    if (base) for (const k of Object.keys(patch)) if (eq(patch[k], was[k])) delete patch[k];
     try {
-      await b.commit();
-      if (pics && ch) picC[ref.id] = { at: p.picsAt, list: pics, pr: Promise.resolve(pics) };
-      if (supId !== undefined) await linkSup(ref.id, supId);
-      if (cost !== undefined) await saveCost(ref.id, cost);
-      toast(id ? 'Товар сохранён' : 'Товар добавлен'); return true;
-    } catch (e) { cErr(e); return false; }
+      await runTransaction(db, async tr => {
+        const now = await tr.get(ref);
+        if (!!base !== now.exists()) inventoryError('Карточка изменилась. Откройте её заново');
+        if (base) for (const k of Object.keys(patch)) if (!eq(now.data()![k], was[k])) inventoryError('Данные изменились. Откройте карточку заново');
+        if (x.cost !== undefined) {
+          const d = await tr.get(costRef), prev = costVersion(d.exists() ? d.data().costs?.[ref.id] : null);
+          if (prev.value !== (x.cost0 || 0)) inventoryError('Себестоимость изменилась. Откройте карточку заново');
+          // прошлые заказы не пересчитываем: каждая новая цена — новая запись
+          if (prev.value !== x.cost) tr.set(costRef, { name: 'Себестоимость (служебное)', pids: [], costs: { [ref.id]: { [Math.max(Date.now(), prev.at + 1)]: x.cost } } }, { merge: true });
+        }
+        if (!base) tr.set(ref, patch); else if (Object.keys(patch).length) tr.update(ref, patch);
+        if (pics && ch) { if (pics.length) tr.set(picRef(ref.id), { pics }); else tr.delete(picRef(ref.id)); }
+      });
+    } catch (e: any) { if (e && e.inventory) toast(e.message); else cErr(e); return false; }
+    if (pics && ch) picC[ref.id] = { at: p.picsAt, list: pics, pr: Promise.resolve(pics) };
+    try { if (x.sup !== undefined) await linkSup(ref.id, x.sup); toast(base ? 'Товар сохранён' : 'Товар добавлен'); }
+    catch (e) { console.warn('sup', e); toast('Товар сохранён, но поставщика привязать не удалось'); }
+    return true;
   }
   async function deleteProduct(id: string) {
     try {
@@ -616,21 +672,8 @@ function useShopState() {
   }
 
   // ---- себестоимость и прибыль (видит только владелец)
-  const costOf = (pid: string) => { const h = costs[pid], k = h ? Object.keys(h).map(Number) : []; return k.length ? h[Math.max(...k)] : 0; };
-  const costAt = (pid: string, t: number) => {
-    const h = costs[pid]; if (!h) return 0;
-    let c = 0;
-    for (const x of Object.keys(h).map(Number).sort((a, b) => a - b)) if (!c || x <= t) c = h[x];
-    return c;
-  };
-  async function saveCost(pid: string, c: number) {
-    if (c === costOf(pid)) return;
-    const h = { ...(costs[pid] || {}) }, now = Date.now(), last = Math.max(0, ...Object.keys(h).map(Number));
-    // исправление в течение суток заменяет прошлую запись, а не создаёт новую
-    if (c) h[last && now - last < DAY ? last : now] = c;
-    await setDoc(doc(db, 'suppliers', COSTS), { name: 'Себестоимость (служебное)', pids: [], costs: { [pid]: c ? h : deleteField() } }, { mergeFields: ['name', 'pids', new FieldPath('costs', pid)] });
-  }
-  const wholeOf = (p: Product) => (p.whole > 0 ? Math.min(p.whole, retail(p)) : 0);
+  const costAt = (pid: string, t: number) => costVersion(costs[pid], t).value;
+  const costOf = (pid: string) => costAt(pid, Infinity);
   // Выручка за товары без доставки, себестоимость и прибыль. Товары без себестоимости в прибыль не входят.
   // from и to — границы по дате заказа, без них считается всё время.
   function profitSum(from = 0, to = Infinity) {
@@ -723,7 +766,12 @@ function useShopState() {
     return out;
   }
   async function saveSettings(s: Settings) {
-    try { await setDoc(doc(db, 'meta', 'settings'), { ...s }); toast('Настройки сохранены'); } catch (e) { cErr(e); }
+    if (s.smsApi && !/^https:\/\//i.test(s.smsApi)) { toast('Адрес сервиса должен начинаться с https://'); return; }
+    const v: any = { ...s }; delete v.sms;
+    // цены и промокоды для правил базы меняем вместе с настройками, чтобы заказы не отклонялись
+    const b = writeBatch(db); b.set(doc(db, 'meta', 'settings'), v);
+    if (fresh.p && fresh.s) b.set(doc(db, 'meta', 'prices'), priceBook(products, v));
+    try { await b.commit(); toast('Настройки сохранены'); } catch (e) { cErr(e); }
   }
   // ---- WhatsApp поддержки
   // ---- доставка и оплата: тексты и цены из настроек
@@ -740,27 +788,15 @@ function useShopState() {
   }, [owner]);
   const waNum = () => { const d = normPh(settings.wa ?? WA_DEF); return d.length >= 10 ? d : ''; };
   const waUrl = (text: string) => 'https://wa.me/' + waNum() + (text ? '?text=' + encodeURIComponent(text) : '');
-  // ---- демо-товары первой версии: удаляем из базы, когда входит владелец
-  const cleaned = useRef(false);
-  useEffect(() => {
-    if (!owner || !loaded || cleaned.current) return;
-    const a = products.filter(isDemo), r = reelsRaw.filter(x => String(x.id).startsWith('demo-'));
-    cleaned.current = true;
-    if (!a.length && !r.length) return;
-    const b = writeBatch(db);
-    a.forEach(p => b.delete(doc(db, 'products', p.id)));
-    r.forEach(x => b.delete(doc(db, 'reels', x.id)));
-    b.commit().then(() => toast('Демо-товары удалены: ' + a.length + ' шт')).catch(e => { cleaned.current = false; console.warn('clean', e); });
-  }, [owner, loaded, products, reelsRaw]);
 
   return {
     products, loaded, loadErr, settings, reels, sups, supOf, costOf, wholeOf, profitSum, sadaka,
     saveSupplier, deleteSupplier, waNum, waUrl, term, shipM, shipTx, shipOk, updateReel, deleteReel, uploadReel, reelParts, orders, session, profile, owner, authReady, cart, favs, addrs, recent, cartCount, nNew,
     f, setF, ck, setCk, fCount, toastMsg, toast,
-    P, money, retail, unitFor, isNew, sold, promos, filtered, calc,
+    P, money, retail, unitFor, isNew, sold, popular, sections, availableWholesale, promos, availablePromos, firstPromoAvailable, settingsReady: fresh.s, filtered, calc,
     lines, inCart, needColor, pickColor, toggleFav, setCart, removeFromCart, repeatOrder, toCart, addRecent, delRecent, clearRecent, addAddr, delAddr,
     reviews, revsOf, rstat, myRev, boughtIn, saveReview, deleteReview,
-    login, register, safe, logout, smsOn, smsSend, smsCheck, vConfig, vStart, vStatus, tgNotify, regCheck, registerSms, resetSms,
+    login, register, pwCheck, logout, profErr, retryProfile: () => onUserRef.current(auth.currentUser), smsOn, smsSend, smsCheck, vConfig, vStart, vStatus, tgNotify, regCheck, registerSms, resetSms,
     placeOrder, setStatus, saveProduct, deleteProduct, saveSettings, loadPics, photosOf, photoFor,
   };
 }

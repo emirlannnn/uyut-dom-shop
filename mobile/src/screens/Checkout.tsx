@@ -15,8 +15,8 @@ export function Cart({ navigation }: any) {
   const t = useTheme();
   const head = <Bar noBack title="Корзина" right={<IconBtn n="search" label="Поиск" onPress={() => navigation.navigate('Search')} />} />;
   if (!s.lines.length) return (
-    <Screen>{head}<Empty icon="cart" title="Корзина пуста" text="Нажмите «В корзину» на товаре, и он окажется здесь.">
-      <Btn title="За покупками" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => navigation.navigate('Home')} />
+    <Screen>{head}<Empty icon="cart" title="Корзина пуста" text="Выберите товары в каталоге.">
+      <Btn title="В каталог" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => navigation.navigate('Cats')} />
     </Empty></Screen>
   );
   let tot = 0;
@@ -51,8 +51,8 @@ export function Cart({ navigation }: any) {
             <View style={{ marginTop: -10, marginRight: -10 }}><IconBtn n="trash" label="Удалить" color={t.mute} onPress={() => s.removeFromCart(k)} /></View>
           </View>
           {!!col && <ColorName n={col} />}
-          <T mute size={14}>{s.money(u)} за шт{opt ? <T b size={14} color={OK}>, опт</T> : null}</T>
-          {!opt && !!p.whole && left > 0 && left <= 5 && <View style={{ borderLeftWidth: 3, borderColor: ACC, paddingLeft: 10, marginTop: 8 }}><T size={14}>Добавьте ещё {left} шт, и каждая будет по {s.money(Math.min(p.whole, s.retail(p)))}</T></View>}
+          <T mute size={14}>{s.money(u)} за шт{opt ? <T b size={14} color={OK}>  оптовая цена</T> : null}</T>
+          {!opt && s.availableWholesale(p) && left > 0 && <View style={{ borderLeftWidth: 3, borderColor: ACC, paddingLeft: 10, marginTop: 8 }}><T size={14}>Добавьте ещё {left} шт, и каждая будет по {s.money(s.wholeOf(p))}</T></View>}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, flexWrap: 'wrap', gap: 8 }}>
             <T xb size={19}>{s.money(u * q)}</T>
             <Qty small value={q} onChange={n => (n <= 0 ? s.removeFromCart(k) : s.setCart(k, n))} />
@@ -73,7 +73,7 @@ export function Cart({ navigation }: any) {
       }} />
     </>}>
       {head}{rows}
-      <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 14 }}><Icon n="truck" size={24} /><T mute size={14} style={{ flex: 1, lineHeight: 20 }}>{s.term('dT')}: {s.shipM('std')}, самовывоз бесплатно. Способ и адрес выберете на следующем шаге.</T></View>
+      <View style={{ flexDirection: 'row', gap: 12, padding: 14, marginVertical: 12, borderRadius: 14, backgroundColor: t.tile }}><Icon n="truck" size={22} /><T mute size={14} style={{ flex: 1, lineHeight: 20 }}>{s.term('dT')}: {s.shipM('std')}, самовывоз бесплатно. Способ и адрес выберете на следующем шаге.</T></View>
     </Screen>
   );
 }
@@ -192,13 +192,13 @@ export function PromoScreen({ navigation }: any) {
   const [c, setC] = useState(s.ck.promo);
   const apply = () => {
     const code = c.trim().toUpperCase();
-    if (code && !s.promos.some(x => x.code === code)) { s.toast('Такого промокода нет'); return; }
+    if (code && !s.availablePromos.some(x => x.code === code)) { s.toast('Такого промокода нет'); return; }
     s.setCk({ ...s.ck, promo: code }); navigation.goBack(); if (code) s.toast('Промокод применён');
   };
   return (
     <Screen foot={<Btn style={{ flex: 1 }} title="Применить" onPress={apply} />}>
       <Bar title="Промокод" />
-      {s.promos.length ? s.promos.map(x => <OptRow key={x.code} icon="tag" title={`${x.code} · −${x.pct}%`} sub={x.d} radio={c.toUpperCase() === x.code} onPress={() => setC(x.code)} />)
+      {s.availablePromos.length ? s.availablePromos.map(x => <OptRow key={x.code} icon="tag" title={`${x.code}, −${x.pct}%`} sub={x.d} radio={c.toUpperCase() === x.code} onPress={() => setC(x.code)} />)
         : <T mute>Сейчас промокодов нет.</T>}
       <Field label="Ввести вручную" value={c} onChangeText={setC} placeholder="Например, ДОМ10" autoCapitalize="characters" onSubmitEditing={apply} style={{ marginTop: 8 }} />
       {!!s.ck.promo && <Btn kind="ghost" title="Убрать промокод" style={{ marginTop: 12 }} onPress={() => { setC(''); s.setCk({ ...s.ck, promo: '' }); }} />}

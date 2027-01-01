@@ -11,7 +11,7 @@ import { GolosText_400Regular, GolosText_500Medium, GolosText_600SemiBold, Golos
 import { JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
 import { ShopProvider, useShop } from './src/store';
 import { ACC, F, INK, RED, useTheme } from './src/theme';
-import { Icon, Toast } from './src/components/ui';
+import { Btn, Icon, Sheet, T, Toast } from './src/components/ui';
 import { Splash } from './src/components/Splash';
 import { Home, Cats, List, Search, ProductScreen, Favs } from './src/screens/Catalog';
 import { Cart, CheckoutScreen, AddrScreen, PromoScreen } from './src/screens/Checkout';
@@ -48,7 +48,7 @@ function Tabs({ navigation }: any) {
     <Tab.Navigator key={s.owner ? 'owner' : 'buyer'} screenOptions={{
       headerShown: false,
       tabBarActiveTintColor: t.ink, tabBarInactiveTintColor: t.mute,
-      tabBarStyle: { backgroundColor: '#fff', borderTopWidth: 0, borderTopLeftRadius: 24, borderTopRightRadius: 24, elevation: 12, shadowColor: INK, shadowOpacity: 0.1, shadowRadius: 12, shadowOffset: { width: 0, height: -3 }, minHeight: 62 },
+      tabBarStyle: { backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: t.line, elevation: 0, minHeight: 62 },
       tabBarLabelStyle: { fontFamily: F.m, fontSize: width < 350 ? 10 : 12, marginHorizontal: -6 },
       tabBarItemStyle: { paddingHorizontal: 0 },
       tabBarBadgeStyle: badge,
@@ -91,6 +91,18 @@ function Root() {
   );
 }
 
+// Профиль не загрузился: ничего не меняем и предлагаем повторить
+function ProfileError() {
+  const s = useShop();
+  return (
+    <Sheet visible={s.profErr} lock onClose={() => {}} title="Не удалось загрузить профиль">
+      <T>Проверьте интернет. Данные не изменены.</T>
+      <Btn title="Повторить" onPress={s.retryProfile} />
+      <Btn kind="ghost" title="Выйти" onPress={s.logout} />
+    </Sheet>
+  );
+}
+
 export default function App() {
   const [fonts] = useFonts({ GolosText_400Regular, GolosText_500Medium, GolosText_600SemiBold, GolosText_700Bold, JetBrainsMono_700Bold });
   const [intro, setIntro] = useState(true);
@@ -108,6 +120,7 @@ export default function App() {
         <View style={{ flex: 1, backgroundColor: t.bg }}>
           <StatusBar style={intro ? 'light' : 'dark'} />
           {main && <Root />}
+          {!intro && <ProfileError />}
           <Toast />
           {intro && <Splash onStart={() => setTimeout(() => setMain(true), 700)} onDone={() => { setMain(true); setIntro(false); }} />}
         </View>
