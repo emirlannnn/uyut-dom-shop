@@ -32,14 +32,18 @@ function Tabs({ navigation }: any) {
   const t = useTheme();
   const { width } = useWindowDimensions();
   const role = s.session ? s.session.role : 'guest';
-  const prev = useRef(role);
+  const prev = useRef(role), wasReady = useRef(false);
   // как в веб-версии: после входа владельца — панель, после входа покупателя — корзина, если он оформлял заказ, иначе главная
   useEffect(() => {
+    // вход восстановился сам при запуске, а человек уже что-то открыл: не уводим его с экрана
+    const restored = !wasReady.current; wasReady.current = s.authReady;
     if (prev.current === role) return;
     prev.current = role;
     const toCart = s.toCart.current; s.toCart.current = false;
-    navigation.navigate('Tabs', { screen: role === 'owner' ? 'Adm' : role === 'user' && toCart ? 'Cart' : 'Home' });
-  }, [role]);
+    const st = navigation.getState(), tabs = st.routes[0].state, tab = tabs ? tabs.routes[tabs.index ?? 0].name : 'Home';
+    if (restored && !toCart && (st.index > 0 || !['Home', 'Me'].includes(tab))) return;
+    navigation.popTo('Tabs', { screen: role === 'owner' ? 'Adm' : role === 'user' && toCart ? 'Cart' : 'Home' });
+  }, [role, s.authReady]);
   const icon = (n: string) => ({ color, focused }: { color: string; focused: boolean }) => (
     <Icon n={n} size={24} color={focused ? INK : color} hl={focused ? ACC : undefined} sw={1.6} />
   );

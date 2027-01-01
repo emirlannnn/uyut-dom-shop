@@ -33,7 +33,7 @@ type Local = {
 
 const LKEY = 'uigo_mobile_v1';
 // Поиск: все слова запроса, «ё» = «е», последняя буква длинных слов не важна («пледы» найдёт «плед»)
-const nrm = (x: string) => String(x || '').toLowerCase().replace(/ё/g, 'е');
+export const nrm = (x: string) => String(x || '').toLowerCase().replace(/ё/g, 'е');
 const words = (q: string) => nrm(q).split(/[\s,.]+/).filter(Boolean).map(w => (w.length > 4 ? w.slice(0, -1) : w));
 export const hit = (p: Product, q: string) => { const t = nrm(p.name + ' ' + p.desc + ' ' + catOf(p.cat).n + ' ' + colorsOf(p).join(' ')); return words(q).every(w => t.includes(w)); };
 export const countF = (f: Filters) => (f.cats.length > 1 ? f.cats.length : 0) + [f.sale, f.whole, f.neu, f.stock, f.min !== '', f.max !== ''].filter(Boolean).length;
@@ -136,9 +136,11 @@ function useShopState() {
   const isNew = (p: Product) => Date.now() - p.created < settings.newDays * 864e5;
   const soldMap = useMemo(() => {
     const m: Record<string, number> = {};
+    // покупателю видны только его заказы, по ним нельзя судить, что продаётся лучше
+    if (!owner) return m;
     orders.filter(o => o.status !== 'cancel').forEach(o => (o.items || []).forEach(i => { m[i.pid] = (m[i.pid] || 0) + i.qty; }));
     return m;
-  }, [orders]);
+  }, [orders, owner]);
   const sold = (id: string) => soldMap[id] || 0;
   // Опт показываем, только если товара хватает на оптовую партию и цена действительно ниже
   const availableWholesale = (p: Product) => p.stock >= settings.th && wholeOf(p) > 0 && wholeOf(p) < retail(p);
@@ -332,8 +334,10 @@ function useShopState() {
       if (unsubO) { unsubO(); unsubO = null; }
       if (unsubS) { unsubS(); unsubS = null; }
       synced.current = null; oidRef.current = '';
-      setProfErr(false); setOrdLoading(false); setCk(CK0);
+      setProfErr(false); setOrdLoading(false);
       const old = sessRef.current;
+      // промокод и доставка, выбранные до входа, остаются в силе
+      if (old) setCk(CK0);
       // данные прошлого покупателя не оставляем на устройстве, корзина остаётся
       if (old && old.role === 'user') upd(l => { for (const k of SYNC) delete l[k][old.phone]; });
       setSession(null); setProfile({ name: '', phone: '' });
@@ -505,6 +509,10 @@ function useShopState() {
   // ---- заказ
   const placing = useRef(false), oidRef = useRef('');
   const sameUser = (id: string) => sessRef.current?.uid === id && auth.currentUser?.uid === id;
+  const placedNum = (oid: string, who: string): Promise<string> => Promise.race([
+    getDocFromServer(doc(db, 'orders', oid)).then(d => (d.exists() && d.data().uid === who ? String(d.data().num) : ''), () => ''),
+    new Promise<string>(r => setTimeout(() => r(''), 6000)),
+  ]);
   async function placeOrder(): Promise<string | null> {
     if (!session || owner || !sameUser(session.uid)) { toast('Войдите как покупатель'); return null; }
     if (ck.promo && !availablePromos.some(x => x.code === ck.promo)) { setCk(c => ({ ...c, promo: '' })); toast('Промокод недоступен. Проверьте сумму заказа'); return null; }
@@ -520,7 +528,8 @@ function useShopState() {
     // Номер попытки: повторная отправка того же заказа не создаст второй
     const oid = oidRef.current || (oidRef.current = doc(collection(db, 'orders')).id);
     try {
-      const num = await safePlace(k, a, oid);
+      // ответ мог потеряться, хотя заказ уже записан: тогда это успех, а не ошибка
+      const num = await safePlace(k, a, oid).catch(async e => { const n = await placedNum(oid, who); if (n) return n; throw e; });
       // убираем только заказанное: пока заказ оформлялся, в корзину могли добавить ещё
       upd(l => { const c = l.carts[ckey] || {}; for (const { k: id, q } of reserved) { if (c[id] > q) c[id] -= q; else delete c[id]; } });
       if (!sameUser(who) || ver !== authVer.current) return null;

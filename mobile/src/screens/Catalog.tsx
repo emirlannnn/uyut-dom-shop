@@ -268,7 +268,8 @@ export function ProductScreen({ route, navigation }: any) {
   const [col, setCol] = useState(''), color = cs.length === 1 ? cs[0] : cs.includes(col) ? col : '';
   const ready = !cs.length || !!color; // цвет выбран или не нужен
   const ck = p && ready ? keyOf(p.id, color) : null, inC = ck ? s.cart[ck] || 0 : 0, oth = p ? s.inCart(p.id, ck) : 0;
-  const [q, setQ] = useState(inC || 1);
+  // пока товар открыт, его могли раскупить: больше остатка не показываем
+  const [want, setQ] = useState(inC || 1), q = p ? Math.min(want, Math.max(1, Math.floor(p.stock) - oth)) : want;
   if (!p && !s.loaded) return <Screen><Bar /><Skeleton /></Screen>;
   if (!p) return <Screen><Bar /><Empty icon="box" title="Товара больше нет" text="Возможно, его сняли с продажи." /></Screen>;
   const r = s.retail(p), w = s.availableWholesale(p) ? s.wholeOf(p) : 0, fav = s.favs.includes(p.id), sold = s.sold(p.id);
@@ -325,7 +326,7 @@ export function ProductScreen({ route, navigation }: any) {
       <Foot>
         <View><T mute size={12}>Итого</T><T xb size={22}>{s.money(u * q)}</T></View>
         {!s.owner && <Btn kind={inC && inC === q ? 'done' : 'buy'} style={{ flex: 1 }} disabled={p.stock <= 0} title={p.stock <= 0 ? 'Нет в наличии' : !ready ? 'Выберите цвет' : !inC ? 'В корзину' : inC === q ? 'Открыть корзину' : `Изменить на ${q} шт`}
-          onPress={() => { if (!ck) { s.toast('Выберите цвет'); return; } if (inC && inC === q) { navigation.popToTop(); navigation.navigate('Tabs', { screen: 'Cart' }); } else if (s.setCart(ck, q)) s.toast(inC ? 'Количество изменено' : 'Добавлено в корзину'); }} />}
+          onPress={() => { if (!ck) { s.toast('Выберите цвет'); return; } if (inC && inC === q) { navigation.popTo('Tabs', { screen: 'Cart' }); } else if (s.setCart(ck, q)) s.toast(inC ? 'Количество изменено' : 'Добавлено в корзину'); }} />}
       </Foot>
     </View>
   );

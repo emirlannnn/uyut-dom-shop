@@ -260,7 +260,7 @@ export function Orders({ navigation }: any) {
   const [rate, setRate] = useState<string | null>(null);
   if (!s.session || s.owner) return (
     <Screen><Bar title="Мои заказы" /><Empty icon="orders" title="Войдите, чтобы видеть заказы">
-      <Btn title="Войти" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => navigation.navigate('Tabs', { screen: 'Me' })} />
+      <Btn title="Войти" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => navigation.popTo('Tabs', { screen: 'Me' })} />
     </Empty></Screen>
   );
   const my = [...s.orders].sort((a, b) => b.date - a.date);
@@ -275,7 +275,7 @@ export function Orders({ navigation }: any) {
       {a.length ? a.map(o => <OrderCard key={o.id} o={o} onRate={setRate}>
         {f === 'active'
           ? !!s.waNum() && <Btn kind="ghost" icon="wa" title="Вопрос по заказу" onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по заказу №' + o.num))} />
-          : <Btn kind="ghost" icon="redo" title="Повторить заказ" onPress={() => { if (s.repeatOrder(o)) navigation.navigate('Tabs', { screen: 'Cart' }); }} />}
+          : <Btn kind="ghost" icon="redo" title="Повторить заказ" onPress={() => { if (s.repeatOrder(o)) navigation.popTo('Tabs', { screen: 'Cart' }); }} />}
       </OrderCard>) : <Empty icon="orders" title="Заказов нет" text={f === 'active' ? 'Оформите заказ, и он появится здесь.' : 'Здесь будут доставленные и отменённые заказы.'} />}
       <ReviewSheet pid={rate} onClose={() => setRate(null)} />
     </Screen>

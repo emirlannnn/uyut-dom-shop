@@ -139,7 +139,7 @@ export function History({ navigation }: any) {
   const [buy, setBuy] = useState<Product | null>(null);
   if (!s.session || s.owner) return (
     <Screen><Bar title="История покупок" /><Empty icon="orders" title="Войдите, чтобы видеть покупки">
-      <Btn title="Войти" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => navigation.navigate('Tabs', { screen: 'Me' })} />
+      <Btn title="Войти" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => navigation.popTo('Tabs', { screen: 'Me' })} />
     </Empty></Screen>
   );
   const done = s.orders.filter(o => o.status === 'done').sort((a, b) => b.date - a.date);
@@ -154,7 +154,7 @@ export function History({ navigation }: any) {
       <Bar title="История покупок" />
       {!a.length ? (
         <Empty icon="orders" title="Покупок пока нет" text="Здесь появятся товары из доставленных заказов. Их можно будет купить снова в одно касание и оценить.">
-          <Btn title="За покупками" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => navigation.navigate('Tabs', { screen: 'Home' })} />
+          <Btn title="За покупками" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => navigation.popTo('Tabs', { screen: 'Home' })} />
         </Empty>
       ) : <>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, padding: 16, marginBottom: 12, borderRadius: 20, overflow: 'hidden' }}><Grad c={SUN} angle="v" />

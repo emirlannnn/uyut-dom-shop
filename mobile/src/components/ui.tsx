@@ -367,13 +367,16 @@ export function OptLine({ icon, radio, title, sub, right, onPress, last }: { ico
 // ---- количество
 export function Qty({ value, onChange, small }: { value: number; onChange: (n: number) => void; small?: boolean }) {
   const t = useTheme();
-  const [txt, setTxt] = useState(String(value));
-  useEffect(() => setTxt(String(value)), [value]);
+  const [txt, setTxt] = useState(String(value)), [tick, setTick] = useState(0), start = useRef(value);
+  useEffect(() => setTxt(String(value)), [value, tick]);
+  const commit = (n: number) => { onChange(n); setTick(x => x + 1); };
+  // Число применяем сразу: нажатие на «В корзину» не убирает клавиатуру, и ждать конца ввода нельзя
+  const type = (x: string) => { x = x.replace(/\D/g, ''); setTxt(x); if (+x > 0) commit(+x); };
   const s = small ? 42 : 44;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: t.edge, borderRadius: 23 }}>
       <Pressable accessibilityLabel="Меньше" onPress={() => onChange(value - 1)} style={{ width: s, height: s, borderRadius: s / 2, alignItems: 'center', justifyContent: 'center' }}><T m size={23}>−</T></Pressable>
-      <TextInput value={txt} onChangeText={x => setTxt(x.replace(/\D/g, ''))} onEndEditing={() => onChange(Math.max(0, +txt || 0))} keyboardType="number-pad" accessibilityLabel="Количество"
+      <TextInput value={txt} onChangeText={type} onFocus={() => { start.current = value; }} onBlur={() => { if (txt === '') commit(start.current); else if (!+txt) commit(0); }} keyboardType="number-pad" accessibilityLabel="Количество"
         style={{ width: small ? 36 : 44, textAlign: 'center', fontFamily: F.b, fontSize: 17, color: t.ink, padding: 0 }} />
       <Pressable accessibilityLabel="Больше" onPress={() => onChange(value + 1)} style={{ width: s, height: s, borderRadius: s / 2, alignItems: 'center', justifyContent: 'center' }}><T m size={23}>+</T></Pressable>
     </View>

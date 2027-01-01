@@ -5,7 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { ACC, F, INK, OK, RED, WARN, useTheme } from '../theme';
 import { CATS, COLORS, MAX_COL, STAT, colorsOf, initials, plural, MAX_PICB, MAX_PICS, type Order, type Pic, type Product, type Settings, type Status, type Supplier, SHIP, shipOf, TERMS, termOf, type TermKey, WA_DEF } from '../data';
-import { useShop } from '../store';
+import { nrm, useShop } from '../store';
 import { daysAgo, fmtPh, normPh, okQty } from '../util';
 import { Bar, Btn, card, Check, Chip, Chips, Empty, Field, Icon, Lbl, Photo, ProductImage, Screen, Sec, Seg, Sheet, SupLine, T } from '../components/ui';
 import { BgCutter, type Cutter } from '../components/BgCutter';
@@ -44,7 +44,7 @@ export function Admin({ navigation, route }: any) {
 
   let body: React.ReactNode;
   if (tab === 'prod') {
-    const list = s.products.filter(p => !aq || p.name.toLowerCase().includes(aq.toLowerCase())).sort((a, b) => a.stock - b.stock);
+    const list = s.products.filter(p => nrm(p.name).includes(nrm(aq).trim())).sort((a, b) => a.stock - b.stock);
     body = <>
       <Btn icon="plus" title="Добавить товар" onPress={() => setEdit('new')} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.card, borderWidth: 1, borderColor: t.line, borderRadius: 27, height: 54, paddingHorizontal: 14, marginTop: 14, marginBottom: 4 }}>
