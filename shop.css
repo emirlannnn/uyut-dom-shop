@@ -424,7 +424,7 @@ nav.tabs .in>.sbox,nav.tabs .in>.fvb{display:none}
 .arrivals{position:relative;--inset:clamp(16px,4.8vw,36px);background:#ffce3c;border-radius:var(--r3);isolation:isolate}
 .banners{display:flex;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory;border-radius:inherit}
 .banners::-webkit-scrollbar{display:none}
-.arrival{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;align-items:center;position:relative;text-align:left;min-height:194px;padding:50px 0 52px var(--inset);border-radius:inherit}
+.arrival{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;align-items:center;position:relative;text-align:left;min-height:194px;padding:50px 0 58px var(--inset);border-radius:inherit}
 .arrival:only-child{padding-bottom:24px;min-height:158px}
 .arrival:focus-visible{outline-offset:-4px}
 .arrival-copy{width:54%;display:grid;gap:7px;overflow-wrap:anywhere}
@@ -435,14 +435,21 @@ nav.tabs .in>.sbox,nav.tabs .in>.fvb{display:none}
 .arrivals-title{position:absolute;top:5px;left:var(--inset);z-index:1;min-height:44px}
 .arrivals-title span{display:flex;gap:4px;align-items:center;background:var(--ink);color:#fff;font-weight:600;font-size:13px;padding:5px 8px 5px 12px;border-radius:20px}
 .arrivals-title svg.i{width:15px;height:15px;stroke-width:2}
-.arrival-nav{display:flex;align-items:center;position:absolute;left:calc(var(--inset) - 6px);bottom:6px}
-.arrival-nav button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%}
-.arrival-nav svg.i{width:32px;height:32px;border-radius:50%;background:#fff9;padding:7px;stroke-width:2.2}
-.arrival-nav [data-rotate] svg.i{background:transparent;stroke-width:3;padding:8px}
-.arrival-count{font-size:13px;letter-spacing:-.02em;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:center}
+.arrival-nav{position:absolute;left:var(--inset);bottom:11px;display:grid;grid-template-columns:44px minmax(0,1fr) 44px 44px;align-items:center;width:min(172px,calc(56% - var(--inset)));background:#fff8df;border-radius:24px;box-shadow:0 2px 5px #80500014,inset 0 0 0 1px #fff9}
+.arrival-nav button{display:grid;place-items:center;height:44px;border-radius:50%;position:relative}
+.arrival-nav button:focus-visible{outline-offset:-2px}
+.arrival-nav [data-slide] svg.i{width:20px;height:20px;stroke-width:2.25}
+.arrival-count{display:flex;align-items:baseline;justify-content:center;gap:4px;font-size:13px;line-height:1;color:#786641;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+.arrival-count span{font-size:16px;color:var(--ink);font-weight:700}
+.arrival-nav [data-rotate]::before{content:"";position:absolute;inset:4px;background:var(--ink);border-radius:50%}
+.arrival-nav [data-rotate] svg{position:absolute;width:36px;height:36px;fill:#fff}
+.arrival-nav .countdown{fill:none;stroke:var(--acc);stroke-width:2;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;transform:rotate(-90deg);transform-origin:center}
+.arrival-nav button:active{background:#f4e6ba}
+.arrival-nav button:active svg{scale:.92}
 @media(max-width:370px){
- .arrival-nav{left:4px}
- .arrival-count{font-size:11px}
+ .arrival-nav{left:10px;width:min(168px,calc(60% - 14px))}
+ .arrival-count{font-size:12px;gap:2px}
+ .arrival-count span{font-size:14px}
  .arrival-photo{width:37%;right:3%}
  .arrival-copy{width:56%}
 }
@@ -452,8 +459,8 @@ nav.tabs .in>.sbox,nav.tabs .in>.fvb{display:none}
  .arrival-copy{gap:12px}
  .arrivals-title{top:14px}
  .arrivals-title span{font-size:15px;padding:6px 10px 6px 14px}
- .arrival-nav{bottom:14px;gap:5px}
- .arrival-nav svg.i{width:36px;height:36px;padding:8px}
+ .arrival-nav{bottom:18px;width:188px}
+ .arrival-count span{font-size:18px}
  .arrival-count{font-size:15px}
  .arrival-photo{border-radius:18px}
 }
@@ -596,7 +603,9 @@ nav.tabs .in>.sbox,nav.tabs .in>.fvb{display:none}
  .pair .aisle{font-size:18px;padding:10px;gap:8px}
 }
 @media(hover:hover){
- .aisle:hover,.ctiles button:hover,.arrival-nav button:hover{filter:brightness(.975)}
+ .aisle:hover,.ctiles button:hover{filter:brightness(.975)}
+ .arrival-nav [data-slide]:hover{background:#f6eac5}
+ .arrival-nav [data-rotate]:hover::before{background:#413a2a}
  .card:hover{border-color:#c7c3b8}
  .more:hover{text-decoration:underline;text-underline-offset:4px}
 }

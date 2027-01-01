@@ -301,11 +301,16 @@ function arrivalCarousel(items) {
  <span class="arrival-copy"><strong>${esc(p.name)}</strong><b>${esc(money(retail(p)))}</b></span>
  <span class="arrival-photo">${src(p)?`<img alt="" src="${esc(src(p))}" ${i?'loading="lazy"':'fetchpriority="high"'}>`:glyph(p.cat)}</span>
  </button>`).join('')}</div>
- ${many?`<div class="arrival-nav">
+ ${many?`<div class="arrival-nav" role="group" aria-label="Прокрутка новинок">
  <button data-slide="-1" aria-label="Предыдущая новинка">${ic('back')}</button>
  <span class="arrival-count"><span>1</span> / ${items.length}</span>
  <button data-slide="1" aria-label="Следующая новинка">${ic('chev')}</button>
- <button data-rotate aria-label="Остановить прокрутку"></button>
+ <button data-rotate aria-label="Остановить прокрутку">
+  <svg viewBox="0 0 36 36" aria-hidden="true">
+   <circle class="countdown" cx="18" cy="18" r="15" pathLength="100"/>
+   <path class="playback-icon"/>
+  </svg>
+ </button>
  </div>`:''}</section>`;
 }
 let unmountArrivals;
@@ -318,6 +323,9 @@ function mountArrivals() {
  if(n<2)return;
  const count=box.querySelector('.arrival-count span'), toggle=box.querySelector('[data-rotate]');
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+ const delay=5000;
+ const ring=toggle.querySelector('.countdown');
+ const progress=reduced.matches?null:ring.animate?.([{strokeDashoffset:'100'},{strokeDashoffset:'0'}],{duration:delay,fill:'forwards'});
  const page=cur();
  let index=0, touching=false, timer, snapTimer;
  const width=()=>rail.getBoundingClientRect().width;
@@ -331,6 +339,7 @@ function mountArrivals() {
   clearTimeout(timer);
   clearTimeout(snapTimer);
   observer?.disconnect();
+  progress?.cancel();
  };
  const paused=()=>page.stopRotation ?? reduced.matches;
  function update(i) {
@@ -350,17 +359,18 @@ function mountArrivals() {
  function schedule() {
   if(!box.isConnected)return;
   clearTimeout(timer);
-  if(paused()||touching)return;
+  if(paused()||touching){progress?.cancel();return}
+  if(progress){progress.currentTime=0;progress.play()}
   timer=setTimeout(()=>{
    const rect=box.getBoundingClientRect();
    if(document.hidden||document.querySelector('#splash,#mbg')||
       box.querySelector('.arrival:focus-visible')||rect.bottom<=0||rect.top>=innerHeight){schedule();return}
    move(1);
-  },5000);
+  },delay);
  }
  function playback() {
   toggle.setAttribute('aria-label',paused()?'Включить прокрутку':'Остановить прокрутку');
-  toggle.innerHTML=paused()?ic('play'):'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>';
+  toggle.querySelector('.playback-icon').setAttribute('d',paused()?'M14 11.5v13L25 18Z':'M13 12h3.5v12H13zM19.5 12H23v12h-3.5z');
   schedule();
  }
  const saved=slides.findIndex(s=>s.dataset.open===page.arrival);
