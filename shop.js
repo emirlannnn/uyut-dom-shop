@@ -330,7 +330,8 @@ function mountArrivals() {
  let index=0, touching=false, timer, snapTimer;
  // шаг прокрутки: слайд с промежутком, справа виден край следующего
  const width=()=>slides[1].offsetLeft-slides[0].offsetLeft;
- const at=i=>Math.min(i*width(),rail.scrollWidth-rail.clientWidth);
+ const end=()=>rail.scrollWidth-rail.clientWidth;
+ const at=i=>Math.min(i*width(),end());
  const dots=box.querySelectorAll('.dots i');
  const align=()=>{
   if(rail.isConnected&&!touching && Math.abs(rail.scrollLeft-at(index))>1)
@@ -346,16 +347,18 @@ function mountArrivals() {
  };
  const paused=()=>page.stopRotation ?? reduced.matches;
  function update(i) {
-  slides[index].inert=true;
   index=i;
-  slides[i].inert=false;
+  // на широком экране рядом с последним слайдом целиком виден и предыдущий, его тоже можно открыть
+  slides.forEach((s,j)=>{s.inert=j!==i&&(j>i||j*width()<at(i)-1)});
   page.arrival=slides[i].dataset.open;
   count.textContent=String(i+1);
   dots.forEach((d,j)=>d.classList.toggle('on',i===j));
  }
  function move(delta) {
   clearTimeout(snapTimer);
-  const next=(index+delta+n)%n;
+  let next=index;
+  // на широком экране последние слайды видны вместе: лишние остановки пропускаем
+  do next=(next+delta+n)%n; while(next!==index&&at(next)===at(index));
   const smooth=!reduced.matches && Math.abs(index-next)===1;
   rail.scrollTo({left:at(next),behavior:smooth?'smooth':'instant'});
   schedule();
@@ -381,7 +384,7 @@ function mountArrivals() {
  if(saved>0){rail.scrollLeft=at(saved);update(saved)}
  rail.addEventListener('scroll',()=>{
   if(!rail.clientWidth)return;
-  const i=Math.max(0,Math.min(n-1,Math.round(rail.scrollLeft/width())));
+  const i=rail.scrollLeft>=end()-1?n-1:Math.max(0,Math.min(n-1,Math.round(rail.scrollLeft/width())));
   if(i!==index)update(i);
   clearTimeout(snapTimer);
   snapTimer=setTimeout(align,220);
