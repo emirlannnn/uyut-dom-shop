@@ -19,10 +19,12 @@ const SAFE='@uigo-b6535.firebaseapp.com',OLD='@phone.uyut.app';
 const mailOf=(ph,dom=SAFE)=>'p'+normPh(ph)+dom;
 const mailPh=e=>{const m=/^p(\d+)(@.+)$/.exec(e||'');return m&&(m[2]===SAFE||m[2]===OLD)?m[1]:''};
 let FB=null, synced=null, authVersion=0;
+// На устройстве остаются корзины и избранное гостя: данные покупателя лежат в его профиле
+const localPart=()=>({carts:S.carts,...(S.favs?.guest?.length?{favs:{guest:S.favs.guest}}:{})});
 function save(){
  if(DEMO){putLocal(K,JSON.stringify(S));return}
  if(!CLOUD)return;
- putLocal(K,JSON.stringify({carts:S.carts}));
+ putLocal(K,JSON.stringify(localPart()));
  const user=S.session;
  if(!synced||user?.role!=='user'||synced.uid!==user.uid||FB?.auth.currentUser?.uid!==user.uid)return;
  const state=synced, patch={};
@@ -79,7 +81,8 @@ function restoreCarts(){
   if(u?.uid&&u.role==='user'&&old.carts[u.phone])carts['uid:'+u.uid]??=old.carts[u.phone];
  }
  S.carts=carts;
- if(old&&putLocal(K,JSON.stringify({carts})))try{localStorage.removeItem('uyut_shop_v1')}catch{}
+ if(Array.isArray(stored?.favs?.guest))S.favs={...S.favs,guest:stored.favs.guest.filter(x=>typeof x==='string')};
+ if(old&&putLocal(K,JSON.stringify(localPart())))try{localStorage.removeItem('uyut_shop_v1')}catch{}
 }
 if(!S.carts)S.carts={};
 if(!S.v3){S.favs=S.favs||{};S.addrs=S.addrs||{};S.recent=S.recent||{};if(S.settings.promos==null)S.settings.promos='ДОМ10 10 Скидка 10% на первый заказ\nОПТ5 5 Дополнительно 5% для оптовиков';S.v3=1}
@@ -198,7 +201,8 @@ const cleanOrd=o=>{const n=x=>typeof x==='number'&&isFinite(x)?x:0;return{...o,g
  // в новых заказах количество и цену берём из карт q и u: их проверили правила базы
  items:(Array.isArray(o.items)?o.items:[]).filter(i=>i&&typeof i==='object').map(i=>({...i,qty:n(o.at&&o.q?o.q[i.pid]:i.qty),unit:n(o.at&&o.u?o.u[i.pid]:i.unit),
   colors:(Array.isArray(i.colors)?i.colors:[]).filter(c=>c&&typeof c.n==='string'&&okQty(c.q)).slice(0,MAX_COL).map(c=>({n:c.n.slice(0,40),q:c.q}))}))}};
-const sold=id=>S.orders.filter(o=>o.status!=='cancel').reduce((a,o)=>a+o.items.filter(i=>i.pid===id&&okQty(i.qty)).reduce((x,i)=>x+i.qty,0),0);
+// Покупателю видны только его заказы, по ним нельзя судить, что продаётся лучше
+const sold=id=>CLOUD&&!owner()?0:S.orders.filter(o=>o.status!=='cancel').reduce((a,o)=>a+o.items.filter(i=>i.pid===id&&okQty(i.qty)).reduce((x,i)=>x+i.qty,0),0);
 const promos=(settings=S.settings)=>String(settings.promos||'').split('\n').map(l=>l.trim().match(/^(\S+)\s+(\d+)\s*(.*)$/)).filter(Boolean).map(m=>({code:m[1].toUpperCase(),pct:Math.min(90,+m[2]),d:m[3]||''}));
 // c — цвет: если у него есть своё фото, покажем его
 const phIn=(p,c)=>{const u=photoFor(p,c);return u?`<img src="${esc(u)}" alt="" loading="lazy">`:glyph(p.cat)};
@@ -265,7 +269,7 @@ const addBtn=id=>{const k=esc(id),p=P(id);
  // у товара несколько цветов: «+» открывает выбор, на кнопке видно, сколько уже в корзине
  if(p&&colorsOf(p).length>1){const n=inCart(id);return`<span class="adw" data-adw="${k}"><button class="addc ${n?'in':''}" data-cols="${k}" aria-label="Выбрать цвет${n?`, в корзине ${n} шт`:''}">${n?`<span class="t">В корзине</span>${n}`:addIn('Выбрать цвет')}</button></span>`}
  const n=cart()[id]||0;return`<span class="adw" data-adw="${k}">${n?`<button data-dec="${k}" aria-label="Убрать одну штуку">−</button><b aria-label="В корзине ${n} шт">${n}</b><button data-add="${k}" aria-label="Добавить ещё">+</button>`:`<button class="addc" data-add="${k}" aria-label="Добавить в корзину">${addIn('В корзину')}</button>`}</span>`};
-const syncAdd=id=>{tabs();new Set([id,pidOf(id)]).forEach(x=>document.querySelectorAll(`[data-adw="${CSS.escape(x)}"]`).forEach(b=>{b.outerHTML=addBtn(x)}))};
+const syncAdd=id=>{tabs();new Set([id,pidOf(id)]).forEach(x=>document.querySelectorAll(`[data-adw="${CSS.escape(x)}"]`).forEach(b=>{b.outerHTML=addBtn(x)}));if(cur().v==='cart')render()};
 function colSheet(p){sheet(`<div><h3>Выберите цвет</h3><p class="muted">${esc(p.name)}</p></div><div>${colorsOf(p).map(c=>`<div class="crow">${p.pics||p.imgColor?img(p,'ph',c):''}${dot(c)}<span>${esc(c)}</span>${addBtn(keyOf(p.id,c))}</div>`).join('')}</div><button class="btn" data-close>Готово</button>`)}
 const grid=a=>a.length?`<div class="grid">${a.map(card).join('')}</div>`:'';
 
@@ -635,7 +639,7 @@ function checkout(){
  <div class="ocard">${k.items.map(i=>`<div class="oline">${img(P(i.pid),'ph',i.colors&&i.colors[0]?i.colors[0].n:'')}<span class="tx">${esc(i.name)}<small>${i.qty} шт × ${money(i.unit)}${i.opt?', опт':''}</small>${colTx(i)?`<small>${esc(colTx(i))}</small>`:''}</span><b>${money(i.qty*i.unit)}</b></div>`).join('')}
  <button class="orow" data-go="promo">${ic('tag')}<span class="tx">${k.pr?`<b>Промокод ${esc(k.pr.code)}</b><small>Скидка ${k.pr.pct}%</small>`:'<b>Есть промокод?</b>'}</span>${ic('chev','i chev')}</button></div></div>
  <aside><div class="sum"><div><span>Товары</span><b>${money(k.goods)}</b></div>${k.disc?`<div><span>Скидка по промокоду</span><b>−${money(k.disc)}</b></div>`:''}<div><span>${pick?'Самовывоз':'Доставка'}</span><b>${k.ship?money(k.ship):'Бесплатно'}</b></div><div class="big"><span>Итого</span><b>${money(k.total)}</b></div></div>
- <div class="foot"><div class="in"><div class="tot"><small>К оплате</small><b>${money(k.total)}</b></div>${pick||ad?`<button class="btn buy" data-confirm ${k.items.length?'':'disabled'}>Заказать</button>`:'<button class="btn buy" data-go="addr">Указать адрес</button>'}</div></div></aside></div><div class="fgap"></div>`;
+ <div class="foot"><div class="in"><div class="tot"><small>К оплате</small><b>${money(k.total)}</b></div>${pick||ad?`<button class="btn buy" data-confirm ${k.items.length&&!placing?'':'disabled'}>${placing?'Оформляем…':'Заказать'}</button>`:'<button class="btn buy" data-go="addr">Указать адрес</button>'}</div></div></aside></div><div class="fgap"></div>`;
 }
 const inCk=()=>st.stack.some(x=>x.v==='checkout');
 function addrView(){
@@ -735,7 +739,7 @@ async function changeOrderStatus(t){
   }
   toast('Статус: '+STAT[status]);
  }catch(e){if(e.inventory)toast(e.message);else cErr(e)}
- finally{statusPending.delete(id);t.disabled=false;render()}
+ finally{statusPending.delete(id);t.disabled=false;if(cur().v==='adm')render()}
 }
 const NEXT={new:['work','Начать сборку'],work:['ship','Передать в доставку'],ship:['done','Отметить доставленным']};
 const actOrd=o=>!['done','cancel'].includes(o.status);
@@ -886,7 +890,7 @@ function supSave(s,pids){
 function linkSup(pid,sid){const cur=supOf(pid);if((cur?cur.id:'')===(sid||''))return;
  const ch=[];if(cur){cur.pids=cur.pids.filter(x=>x!==pid);ch.push(cur)}const t=(S.sups||[]).find(x=>x.id===sid);if(t){t.pids=[...(t.pids||[]),pid];ch.push(t)}
  if(CLOUD&&ch.length){const b=FB.db.batch();ch.forEach(o=>b.set(FB.db.collection('suppliers').doc(o.id),clean(o)));b.commit().catch(cErr)}}
-function admList(){const q=(st.aq||'').toLowerCase();return S.products.filter(p=>!q||p.name.toLowerCase().includes(q)).sort((a,b)=>a.stock-b.stock).map(admRow).join('')||'<p class="muted">Ничего не найдено.</p>'}
+function admList(){const q=nrm(st.aq).trim();return S.products.filter(p=>!q||nrm(p.name).includes(q)).sort((a,b)=>a.stock-b.stock).map(admRow).join('')||'<p class="muted">Ничего не найдено.</p>'}
 
 /* рилсы */
 Object.assign(I,{play:'<path d="M8 5v14l11-7z"/>',vol:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',mute:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>',film:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/>'});
@@ -1221,7 +1225,7 @@ document.addEventListener('click',e=>{
   toast('Уведомления в Telegram выключены');return tgLoad()
  }).finally(()=>{t.disabled=false})}
  if('retryprofile' in d){closeS();return onUser(FB.auth.currentUser)}
- if('logout' in d){pendReg=null;closeS();st.lm='in';if(CLOUD){FB&&pushOff().then(()=>FB.auth.signOut());return}S.session=null;save();tab('home',true);toast('Вы вышли');return}
+ if('logout' in d){pendReg=null;closeS();st.lm='in';if(CLOUD){FB&&pushWait(pushOff(),3000).catch(()=>{}).then(()=>FB.auth.signOut());return}S.session=null;save();tab('home',true);toast('Вы вышли');return}
  if('install' in d){installApp();return}
  if('waf' in d){if(waNum())window.open(waUrl('Здравствуйте! Не помню пароль от аккаунта на этот номер. Помогите восстановить вход'),'_blank','noopener');return}
  if('ccancel' in d){const c=codeP;codeP=null;clearInterval(codeT);st.lock=false;closeS();c&&c.rej({code:'cancel'});return}
@@ -1283,7 +1287,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pCol'
 document.addEventListener('change',e=>{
  const t=e.target;
  if('sort' in t.dataset){st.f.sort=t.value;render();return}
- if(t.dataset.ci){setCart(t.dataset.ci,Math.max(0,+t.value||0));render();return}
+ if(t.dataset.ci){if(t.value.trim()&&+t.value<=0){dropCart(t.dataset.ci);return}if(t.value.trim())setCart(t.dataset.ci,+t.value);render();return}
  if(t.dataset.ost)return changeOrderStatus(t);
  if(t.id==='rlF'&&t.files[0]&&st.rup){const f=t.files[0];
   if(!/^video\//.test(f.type)&&!/\.(mp4|mov|webm|m4v|3gp)$/i.test(f.name)){toast('Выберите видеофайл');t.value='';return}
@@ -1464,14 +1468,17 @@ function showPushState(state, phase) {
   if (card) card.outerHTML = pushCard(!owner());
 }
 /* Уведомления в Telegram приходят и при закрытом магазине. Их шлёт sms-worker, ссылка на бота привязана к аккаунту */
-let tgN=null,tgT=null,tgWait=0;
+let tgN=null,tgT=null,tgWait=0,tgTry=0;
 async function tgLoad(op){const u=FB&&FB.auth.currentUser;if(!u||!smsApi())return;
  const was=tgN&&tgN.uid===u.uid?tgN:null;tgN={...(was||{}),uid:u.uid,t:Date.now()};
  try{const j=await smsCall('/notify',{idToken:await u.getIdToken(),op:op||'link'});if(!FB.auth.currentUser||FB.auth.currentUser.uid!==u.uid)return;
   tgN={uid:u.uid,on:j.on,link:j.link||'',t:Date.now()};if(j.on&&was&&was.on===false){tgWait=0;toast('Уведомления придут в Telegram')}
-  if(!was||was.on!==j.on||was.link!==tgN.link)refresh();return op!=='off'||j.on===false}catch(e){return false}}
+  if(!was||was.on!==j.on||was.link!==tgN.link)refresh();return op!=='off'||j.on===false}catch(e){
+  // первый запрос не прошёл: ссылки ещё нет, пробуем снова
+  if(tgN&&!tgN.link&&!tgN.on&&tgTry<4)setTimeout(()=>{if(tgN&&tgN.uid===u.uid&&!tgN.link&&!tgN.on)tgLoad()},15e3*2**tgTry++);
+  return false}}
 function tgCard(cust){const u=FB&&FB.auth.currentUser;if(!u||!smsApi())return'';
- if(!tgN||tgN.uid!==u.uid){setTimeout(tgLoad,0);tgN={uid:u.uid,t:Date.now()};return''}
+ if(!tgN||tgN.uid!==u.uid){setTimeout(tgLoad,0);tgN={uid:u.uid,t:Date.now()};tgTry=0;return''}
  if(!tgT)tgT=setInterval(()=>{if(document.hidden||!tgN||!document.getElementById('tgN'))return;const a=Date.now()-tgN.t;if(a>240e3||(Date.now()<tgWait&&a>2500))tgLoad()},1000);
  if(tgN.on)return`<div class="ncard" id="tgN"><b>Telegram подключён</b><span class="muted">${cust?'Статус каждого заказа придёт сообщением от бота UiGo.':'Каждый новый заказ придёт сообщением от бота UiGo.'}</span><button class="link" data-tgoff>Выключить</button></div>`;
  return tgN.link?`<div class="ncard" id="tgN"><b>${cust?'Статус заказа в Telegram':'Новые заказы в Telegram'}</b><span class="muted">Сообщения приходят, даже когда магазин закрыт. Откроется бот UiGo: нажмите «Старт».</span><a class="btn" href="${esc(tgN.link)}" target="_blank" rel="noopener" data-tgon>${TGI}Получать в Telegram</a></div>`:''}
@@ -1586,7 +1593,27 @@ function cErr(e){console.error(e);toast(/permission/i.test(e&&e.message)?'Нет
 const AUTHM=[['sms/bad_code','Неверный код из SMS'],['sms/code_expired','Время на подтверждение вышло, начните заново'],['sms/too_many_tries','Слишком много неверных попыток. Запросите новый код'],['sms/wait','Новый код можно запросить через минуту'],['sms/too_many','Слишком много кодов на этот номер. Попробуйте завтра'],['sms/daily_limit','Сегодня коды закончились. Напишите нам в WhatsApp'],['sms/exists','Этот номер уже зарегистрирован. Войдите или восстановите пароль'],['sms/bad_phone','Введите номер полностью'],['sms/weak_password',PW_HINT],['sms/nikita_4','SMS не отправлено: пополните счёт SMSPRO'],['sms/nikita_5','SMS не отправлено: имя отправителя ещё не согласовано'],['sms/nikita','SMS не отправлено, попробуйте позже'],['sms/no_messenger','Подтверждение через мессенджеры не настроено'],['sms/not_verified','Номер ещё не подтверждён'],['sms/network','Нет связи с сервисом подтверждения. Проверьте интернет'],['sms/','Сервис подтверждения не ответил, попробуйте позже'],['requires-recent-login','Выйдите и войдите снова, затем повторите'],['token-expired','Войдите снова'],['unauthorized-domain','Добавьте домен сайта в Firebase → Authentication → Authorized domains'],['operation-not-allowed','Вход по паролю не включён в Firebase (Email/Password)'],['email-already','Этот номер уже зарегистрирован. Войдите или восстановите пароль'],['weak-password',PW_HINT],['password-does-not-meet-requirements',PW_HINT],['too-many','Слишком много попыток, подождите'],['network','Нет соединения с интернетом'],['invalid-email','Проверьте номер телефона'],['invalid','Неверный телефон или пароль'],['wrong-password','Неверный телефон или пароль'],['user-not-found','Неверный телефон или пароль']];
 function authMsg(e){const c=(e&&e.code)||'';for(const [k,m] of AUTHM)if(c.includes(k))return m;return 'Не получилось: '+(c||e&&e.message||'ошибка')}
 const clean=p=>{const o={...p};delete o.id;return JSON.parse(JSON.stringify(o))};
-function refresh(){const sd=document.getElementById('sad');if(sd&&owner())sd.innerHTML=sadIn();if(cur().v==='reels'&&st.rSig===rsig())return;const a=document.activeElement;if(a&&A.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.id!=='sq'){a.addEventListener('blur',()=>render(),{once:true});return}render()}
+// Пришли новые данные. Набранное в полях сохраняем: снимок может прийти в любой момент, даже от чужого заказа
+const dirty=e=>e.tagName==='SELECT'?[...e.options].some(o=>o.selected!==o.defaultSelected):/^(checkbox|radio)$/.test(e.type)?e.checked!==e.defaultChecked:e.type!=='file'&&e.value!==e.defaultValue;
+function renderKeep(){
+ const path=e=>e.id?'#'+CSS.escape(e.id):'[data-term="'+e.dataset.term+'"]';
+ const keep=[...A.querySelectorAll('input[id],textarea[id],select[id],input[data-term]')].filter(dirty).map(e=>[path(e),e.value,e.checked]);
+ render();
+ for(const [q,v,c] of keep){const e=A.querySelector(q);if(e){e.value=v;if('checked' in e)e.checked=c}}
+ if(cur().v==='product')dqSum();
+}
+let reT=null;
+function refresh(){const sd=document.getElementById('sad');if(sd&&owner())sd.innerHTML=sadIn();if(cur().v==='reels'&&st.rSig===rsig())return;
+ const a=document.activeElement;
+ if(a&&A.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){
+  // в поиске меняем только список под строкой, клавиатура остаётся
+  if(a.id==='sq'){tabs();document.getElementById('sres').innerHTML=sBody();return}
+  // после ввода ждём немного: иначе кнопка исчезнет под пальцем раньше, чем сработает нажатие
+  if(!a._re){a._re=1;a.addEventListener('blur',()=>{a._re=0;clearTimeout(reT);reT=setTimeout(refresh,300)},{once:true})}
+  return}
+ // форма отправляется: её кнопка ждёт ответа
+ if(A.querySelector('form .btn:disabled')){clearTimeout(reT);reT=setTimeout(refresh,500);return}
+ renderKeep()}
 
 // Старые фото сохранены с бежевой подложкой внутри. Когда владелец открывает магазин, меняем её на белую и сохраняем:
 // так фото белые и на сайте, и в приложении. Проверенные фото помним на этом устройстве, чтобы не разбирать их каждый раз.
@@ -1620,6 +1647,7 @@ async function whitenAll(){
 // st.oid — номер попытки: повторная отправка того же заказа не создаст второй.
 const MAX_QTY=1000,MAX_LINES=14; // больше разных товаров правила базы за один раз проверить не могут
 let placing=false;
+const placedNum=(oid,uid)=>pushWait((async()=>{const d=await FB.db.collection('orders').doc(oid).get({source:'server'});return d.exists&&d.data().uid===uid?d.data().num:''})(),6000).catch(()=>'');
 async function cloudPlace(k,a){
  if(placing)return;
  if(k.items.length>MAX_LINES){toast('В одном заказе может быть до '+MAX_LINES+' разных товаров. Остальные оформите вторым заказом');return}
@@ -1627,7 +1655,8 @@ async function cloudPlace(k,a){
  const who=me().uid,session=authVersion,ckey=cartKey(),reserved=lines().filter(x=>x.q>0);
  placing=true;const oid=st.oid||(st.oid=FB.db.collection('orders').doc().id);
  try{
-  const num=await safePlace(k,a,oid);
+  // ответ мог потеряться, хотя заказ уже записан: тогда это успех, а не ошибка
+  const num=await safePlace(k,a,oid).catch(async e=>{const n=await placedNum(oid,who);if(n)return n;throw e});
   const c=S.carts[ckey]||{};
   for(const {k:id,q} of reserved){if(c[id]>q)c[id]-=q;else delete c[id]}
   save();
@@ -1695,12 +1724,14 @@ async function cloudInit(){
  FB.auth.onAuthStateChanged(onUser=async user=>{if(holdAuth)return;
   pushState={phase:'idle'};
   const version=++authVersion,alive=()=>version===authVersion;
-  synced=null;st.oid='';st.loadingOrders=false;st.safe='';st.ck={addr:null,ship:'std',pay:'cash',promo:''};
-  if(S.session){S.addrs={};S.recent={};S.favs={};closeS();st.edit=null;st.q='';st.toCk=false}
+  synced=null;st.oid='';st.loadingOrders=false;st.safe='';
+  // промокод и доставка, выбранные до входа, остаются в силе
+  const had=!!S.session;
+  if(had){st.ck={addr:null,ship:'std',pay:'cash',promo:''};S.addrs={};S.recent={};S.favs={};closeS();st.edit=null;st.q='';st.toCk=false}
   S.session=null;S.profile=null;
   if(unsubO){unsubO();unsubO=null}if(unsubS){unsubS();unsubS=null}S.orders=[];S.sups=[];S.costs={};
-  if(st.tab==='adm'||st.tab==='orders')tab('home',true);
-  if(!user){pendReg=null;S.session=null;S.profile=null;save();badge();tab('home',true);return}
+  if(had&&(st.tab==='adm'||st.tab==='orders'))tab('home',true);
+  if(!user){pendReg=null;S.session=null;S.profile=null;save();badge();if(had)tab('home',true);else refresh();return}
 const em=user.email||'';
   let x={},isO=false;
   try{
@@ -1739,7 +1770,9 @@ const em=user.email||'';
    first=false;refresh()},e=>console.error(e));
   save();
   pushReg();
-  if(isO){st.adm='sum';tab('adm',true)}else tab(cartCount()&&st.toCk?'cart':'home',true);st.toCk=false;
+  // вход восстановился сам, а человек уже что-то открыл: не уводим его со страницы
+  const stay=!had&&!st.toCk&&st.tab!=='me'&&cur().v!=='home';
+  if(stay)refresh();else if(isO){st.adm='sum';tab('adm',true)}else tab(cartCount()&&st.toCk?'cart':'home',true);st.toCk=false;
   toast(isO?'Вы вошли как владелец':'Здравствуйте'+(S.profile.name?', '+S.profile.name:'')+'!');
  });
 }

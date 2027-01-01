@@ -794,3 +794,68 @@ test('Одна новинка без кнопок перелистывания, 
   assert.doesNotMatch(a.storeHighlights(), /class="arrivals"/);
   assert.match(a.storeHighlights(), /data-list="cat:kitchen"/);
 });
+
+test('Ответ на заказ потерян, но заказ записан: покупатель видит успех, корзина очищена', async () => {
+  for (const written of [true, false]) {
+    const a = app(),
+      collection = a.db.collection;
+    Object.assign(a.S, basket());
+    a.st.ck.ship = 'pick';
+    a.db.collection = (name) => {
+      const c = collection(name);
+      if (name !== 'orders') return c;
+      return {
+        ...c,
+        doc: (id) => ({
+          ...c.doc(id),
+          get: async () => ({ exists: written, data: () => ({ uid: shopper.uid, num: '777' }) }),
+        }),
+      };
+    };
+    a.waitFor(Promise.reject(Object.assign(Error('offline'), { code: 'unavailable' })));
+    await a.placeOrder();
+    assert.equal(a.cart().A, written ? undefined : 1);
+    assert.equal(a.notes.some((x) => /Не удалось оформить/.test(x)), !written);
+  }
+});
+test('Пустое количество в корзине не удаляет товар, ноль удаляет', async () => {
+  const a = app();
+  Object.assign(a.S, basket());
+  await a.fire('change', { value: '', dataset: { ci: 'A' } });
+  assert.equal(a.cart().A, 1);
+  await a.fire('change', { value: '0', dataset: { ci: 'A' } });
+  assert.equal(a.cart().A, undefined);
+});
+test('Избранное гостя переживает перезагрузку, чужие списки на устройстве не остаются', () => {
+  const a = app({ cached: JSON.stringify({ carts: {}, favs: { guest: ['A'], other: ['B'] } }) });
+  assert.deepEqual(JSON.parse(JSON.stringify(a.S.favs)), { guest: ['A'] });
+  a.save();
+  assert.deepEqual(JSON.parse(a.stored()).favs, { guest: ['A'] });
+});
+test('Покупателю не показывают «Хит» по его собственным заказам', () => {
+  const a = app();
+  Object.assign(a.S, basket());
+  a.S.orders = [{ id: 'o', uid: shopper.uid, status: 'done', items: [{ pid: 'A', qty: 7 }] }];
+  assert.doesNotMatch(a.card(a.S.products[0]), /Хит/);
+  a.S.session.role = 'owner';
+  assert.match(a.card(a.S.products[0]), /Хит/);
+});
+test('Промокод, выбранный гостем, остаётся после входа', async () => {
+  const a = app();
+  a.S.session = null;
+  await a.cloudInit();
+  a.st.ck.promo = 'ДОМ10';
+  const collection = a.db.collection;
+  a.db.collection = (name) => ({
+    ...collection(name),
+    doc: (id) => ({
+      ...collection(name).doc(id),
+      get: async () => ({ exists: name === 'users', data: () => ({ phone: shopper.phone }) }),
+    }),
+  });
+  await a.login({ uid: shopper.uid, email: 'p' + shopper.phone + '@uigo-b6535.firebaseapp.com' });
+  assert.equal(a.S.session.role, 'user');
+  assert.equal(a.st.ck.promo, 'ДОМ10');
+  await a.login(null);
+  assert.equal(a.st.ck.promo, '');
+});
