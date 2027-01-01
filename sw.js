@@ -1,5 +1,5 @@
 // UiGo: работа как приложение. Сначала сеть, без сети — сохранённая копия.
-const C = 'uigo-v24';
+const C = 'uigo-v25';
 self.addEventListener('install', (e) => {
   self.skipWaiting();
   e.waitUntil(
@@ -9,8 +9,8 @@ self.addEventListener('install', (e) => {
         c.addAll([
           './',
           'index.html',
-          'shop.css?v=24',
-          'shop.js?v=24',
+          'shop.css?v=25',
+          'shop.js?v=25',
           'firebase-config.js',
           'manifest.webmanifest',
           'icons/icon-192.png',
