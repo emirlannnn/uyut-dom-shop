@@ -44,8 +44,6 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const out = r => new Response(JSON.stringify(r.body), { status: r.status || 200, headers: { ...cors, 'Content-Type': 'application/json' } });
     const url = new URL(req.url), path = url.pathname.replace(/\/+$/, '');
-    // SMS-коды раньше лежали в KV CODES; без него храним их там же, где сеансы (меньше шагов при запуске)
-    if (!env.CODES && env.VERIFY) env = { ...env, CODES: doKV(env) };
     try {
       // вебхуки мессенджеров и служебные адреса: без Origin и номера в теле
       if (path === '/tg') return await tgHook(req, env);
@@ -89,38 +87,25 @@ export default {
 };
 
 // ---------- коды ----------
+// Лимиты и попытки считает Durable Object одной операцией: одновременные запросы не могут их обойти
 async function send(env, ph, purpose, ip) {
   if (purpose !== 'reg' && purpose !== 'reset') return fail('bad_request');
-  const kv = env.CODES, now = Date.now(), day = new Date().toISOString().slice(0, 10), hour = day + new Date().getUTCHours();
-  const prev = await kv.get('c:' + ph, 'json');
-  if (prev && now - prev.t < RESEND * 1000) return fail('wait');
-  const nPh = +(await kv.get('d:' + ph + ':' + day) || 0), nIp = +(await kv.get('i:' + ip + ':' + hour) || 0), nAll = +(await kv.get('all:' + day) || 0);
-  if (nPh >= PER_PHONE_DAY || nIp >= PER_IP_HOUR) return fail('too_many', 429);
-  if (nAll >= +(env.DAILY_LIMIT || 200)) return fail('daily_limit', 429);
   // не тратим SMS зря: регистрация — только свободный номер, новый пароль — только существующий
   const u = await findUser(env, ph);
   if (purpose === 'reg' && u) return fail('exists');
   if (purpose === 'reset' && !u) return fail('no_account');
-  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0');
-  const sent = await deliver(env, ph, code);
-  if (!sent.ok) return fail(sent.error || 'sms_failed', 502);
-  await kv.put('c:' + ph, JSON.stringify({ h: await sha(env.CODE_SECRET + ph + code), n: 0, t: now, p: purpose }), { expirationTtl: TTL });
-  await kv.put('d:' + ph + ':' + day, String(nPh + 1), { expirationTtl: 90000 });
-  await kv.put('i:' + ip + ':' + hour, String(nIp + 1), { expirationTtl: 3700 });
-  await kv.put('all:' + day, String(nAll + 1), { expirationTtl: 90000 });
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0'), h = await sha(env.CODE_SECRET + ph + code);
+  // место в лимитах занимаем до отправки, а если SMS не ушло — возвращаем
+  const r = await vdo(env, 'codenew', { ph, ip, h, limit: +(env.DAILY_LIMIT || 200) });
+  if (!r.body.ok) return r;
+  const sent = await deliver(env, ph, code).catch(e => { console.error(e && e.stack || e); return { ok: false, error: '' }; });
+  if (!sent.ok) { await vdo(env, 'codeundo', { ph, h, keys: r.body.keys }); return fail(sent.error || 'sms_failed', 502); }
   return { body: env.TEST_MODE === '1' && sent.test ? { ok: true, testCode: code } : { ok: true } };
 }
 async function check(env, ph, codeIn, use) {
-  const kv = env.CODES, key = 'c:' + ph, c = await kv.get(key, 'json');
   const code = String(codeIn || '').replace(/\D/g, '');
-  if (!c) return fail('code_expired');
-  if (c.n >= TRIES) { await kv.delete(key); return fail('too_many_tries', 429); }
-  if ((await sha(env.CODE_SECRET + ph + code)) !== c.h) {
-    await kv.put(key, JSON.stringify({ ...c, n: c.n + 1 }), { expirationTtl: Math.max(60, TTL - Math.floor((Date.now() - c.t) / 1000)) });
-    return fail('bad_code');
-  }
-  if (use) await kv.delete(key);
-  return { body: { ok: true } };
+  const r = await vdo(env, 'codecheck', { ph, h: await sha(env.CODE_SECRET + ph + code), use });
+  return r.body.ok ? { body: { ok: true } } : r;
 }
 
 // ---------- отправка ----------
@@ -228,15 +213,6 @@ async function vdo(env, op, body) {
   const r = await stub.fetch('https://verify/' + op, { method: 'POST', body: JSON.stringify(body) });
   const j = await r.json();
   return j.ok ? { body: j } : fail(j.error || 'server', j.status || 400);
-}
-// то же, что KV (get/put/delete с expirationTtl), но в Durable Object
-function doKV(env) {
-  const call = async (op, b) => (await vdo(env, op, b)).body;
-  return {
-    get: async (k, t) => { const v = (await call('kget', { k })).v; return v == null ? null : t === 'json' ? JSON.parse(v) : v; },
-    put: (k, v, o) => call('kput', { k, v: String(v), ttl: o && o.expirationTtl }),
-    delete: k => call('kdel', { k }),
-  };
 }
 async function start(env, ph, purpose, ip) {
   if (purpose !== 'reg' && purpose !== 'reset') return fail('bad_request');
@@ -477,9 +453,32 @@ export class Verify {
         [kIp]: { n: nIp + 1, exp: now + 3700e3 }, [kPh]: { n: nPh + 1, exp: now + 864e5 + 600e3 } });
       return res({ ok: true, sid, code });
     }
-    if (op === 'kget') { const v = await get('k:' + b.k); return res({ ok: true, v: v ? v.v : null }); }
-    if (op === 'kput') { await s.put('k:' + b.k, { v: b.v, exp: now + (b.ttl || 86400) * 1000 }); return res({ ok: true }); }
-    if (op === 'kdel') { await s.delete('k:' + b.k); return res({ ok: true }); }
+    // ----- SMS-коды: c:<номер> — код и попытки, cd:, ci:, ca: — сколько отправлено на номер, с адреса и всего
+    if (op === 'codenew') {
+      const c = await get('c:' + b.ph), day = Math.floor(now / 864e5);
+      if (c && now - c.t < RESEND * 1000) return err('wait');
+      const keys = ['cd:' + b.ph + ':' + day, 'ci:' + b.ip + ':' + Math.floor(now / 3600e3), 'ca:' + day], n = [];
+      for (const k of keys) n.push(((await get(k)) || { n: 0 }).n);
+      if (n[0] >= PER_PHONE_DAY || n[1] >= PER_IP_HOUR) return err('too_many', 429);
+      if (n[2] >= b.limit) return err('daily_limit', 429);
+      await s.put({ ['c:' + b.ph]: { h: b.h, n: 0, t: now, exp: now + TTL * 1000 },
+        [keys[0]]: { n: n[0] + 1, exp: now + 90000e3 }, [keys[1]]: { n: n[1] + 1, exp: now + 3700e3 }, [keys[2]]: { n: n[2] + 1, exp: now + 90000e3 } });
+      return res({ ok: true, keys });
+    }
+    if (op === 'codeundo') {
+      const c = await get('c:' + b.ph);
+      if (c && c.h === b.h) await s.delete('c:' + b.ph);
+      for (const k of b.keys) { const v = await get(k); if (v) await s.put(k, { ...v, n: Math.max(0, v.n - 1) }); }
+      return res({ ok: true });
+    }
+    if (op === 'codecheck') {
+      const c = await get('c:' + b.ph);
+      if (!c) return err('code_expired');
+      if (c.n >= TRIES) return err('too_many_tries', 429);
+      if (c.h !== b.h) { await s.put('c:' + b.ph, { ...c, n: c.n + 1 }); return err('bad_code'); }
+      if (b.use) await s.delete('c:' + b.ph);
+      return res({ ok: true });
+    }
     if (op === 'tgstart') {
       const v = await get('s:' + b.sid);
       if (!v || v.ok) return err('code_expired');

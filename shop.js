@@ -1394,6 +1394,8 @@ document.addEventListener('submit',e=>{
     if(costVersion(h).value!==Number(e.c0))inventoryError('Себестоимость изменилась. Откройте карточку заново');
     saveCost(p.id,cost,h||{},tr,costRef);
    }
+   // цена для проверки заказов уходит той же записью: иначе, пока она не дошла, заказы отклоняются
+   if(seen.p&&seen.s&&(!id||['price','whole','disc'].some(x=>x in patch)))tr.set(db.collection('meta').doc('prices'),priceBook(S.settings,[...S.products.filter(x=>x.id!==p.id),{...(P(p.id)||{}),...patch,id:p.id}]));
    if(!id)tr.set(ref,patch);else if(Object.keys(patch).length)tr.update(ref,patch);
    if(e.more==='ok'&&(pics.length||had)){
     if(pics.length)tr.set(picRef(p.id),{pics});else tr.delete(picRef(p.id))
@@ -1693,7 +1695,7 @@ async function safePlace(k,a,oid){
 }
 // Владелец: держим meta/prices в точности как витрина. Правила базы считают по нему сумму заказа.
 let prT=null;const seen={p:false,s:false};
-function priceBook(settings=S.settings){const r={},w={},promo={};S.products.forEach(p=>{if(p.price>0){r[p.id]=retail(p);if(p.whole>0)w[p.id]=Math.min(Math.round(p.whole),retail(p))}});
+function priceBook(settings=S.settings,products=S.products){const r={},w={},promo={};products.forEach(p=>{if(p.price>0){r[p.id]=retail(p);if(p.whole>0)w[p.id]=Math.min(Math.round(p.whole),retail(p))}});
  promos(settings).forEach(x=>{if(!x.code.includes('/')&&!promo[x.code])promo[x.code]={pct:x.pct,once:!!once(x),first:firstOnly(x)}});const th=Math.min(MAX_QTY,+settings.th||10),qn=Array.from({length:MAX_QTY},(_,i)=>i+1);return{r,w,th,qn,big:qn.slice(th-1),promo,ship:Object.fromEntries(SHIP.map(x=>[x.n,shipOf(x.id,settings).p]))}}
 const sortJ=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
 function syncPrices(){if(!CLOUD||!owner()||!seen.p||!seen.s)return;clearTimeout(prT);prT=setTimeout(async()=>{if(!owner())return;
