@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { INK, OK, RED, WARN, useTheme } from '../theme';
+import { ACC, INK, OK, RED, WARN, useTheme } from '../theme';
 import { cardKey, colorsOf, type Product } from '../data';
 import { useShop } from '../store';
-import { Icon, Price, ProductImage, SupLine, T } from './ui';
+import { Icon, Price, ProductImage, Sec, SupLine, T } from './ui';
 import { ColorSheet } from './Colors';
 import { RatingLine } from '../screens/Reviews';
 
@@ -17,11 +17,11 @@ export function ProductCard({ p, push, whole }: { p: Product; push?: boolean; wh
   const open = () => (push ? nav.push('Product', { id: p.id }) : nav.navigate('Product', { id: p.id }));
   const [pick, setPick] = useState(false); // несколько цветов: «+» открывает выбор
   return (
-    <View style={{ flex: 1, backgroundColor: t.card, borderWidth: 1, borderColor: t.line, borderRadius: 16, overflow: 'hidden' }}>
+    <View style={{ flex: 1, backgroundColor: t.card, borderWidth: 1, borderColor: t.line, borderRadius: 20, overflow: 'hidden' }}>
       <Pressable onPress={open} accessibilityLabel={`${p.name}, ${bulk ? s.money(w) + ' ' + min : s.money(r)}`} style={({ pressed }) => ({ flexGrow: 1, opacity: pressed ? 0.78 : 1 })}>
-        <View style={{ marginBottom: 12 }}>
-          <ProductImage p={p} style={{ aspectRatio: 1.14, backgroundColor: '#fff', paddingTop: 18, paddingHorizontal: 6, opacity: p.stock > 0 ? 1 : 0.55 }} />
-          {p.disc ? <Tag text={`−${p.disc}%`} bg={RED} color="#fff" /> : s.isNew(p) ? <Tag text="Новинка" bg="#FFF0BC" color={INK} /> : sold > 5 ? <Tag text="Хит" bg={INK} color="#fff" /> : null}
+        <View style={{ margin: 7, marginBottom: 9 }}>
+          <ProductImage p={p} radius={14} style={{ opacity: p.stock > 0 ? 1 : 0.55 }} />
+          {p.disc ? <Tag text={`−${p.disc}%`} bg={RED} color="#fff" /> : s.isNew(p) ? <Tag text="Новинка" bg={ACC} color={INK} /> : sold > 5 ? <Tag text="Хит" bg={INK} color="#fff" /> : null}
         </View>
         <View style={{ paddingHorizontal: 12, paddingBottom: 12 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 7, marginBottom: 3 }}>
@@ -38,7 +38,7 @@ export function ProductCard({ p, push, whole }: { p: Product; push?: boolean; wh
         </View>
       </Pressable>
       {/* «В корзину» во всю ширину, дальше количество меняют прямо здесь */}
-      {p.stock > 0 && !s.owner && <View style={{ margin: 8, marginTop: 0, height: 46, borderRadius: 11, backgroundColor: bulk ? t.btn : many && inC ? INK : inC ? t.tile : t.btn, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      {p.stock > 0 && !s.owner && <View style={{ margin: 8, marginTop: 0, height: 46, borderRadius: 13, backgroundColor: bulk ? t.btn : many && inC ? INK : inC ? t.tile : t.btn, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         {bulk ? <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={'Выбрать: ' + p.name} style={wide}><T xb size={15} color={t.btnInk}>Выбрать</T><Icon n="chev" size={17} color={t.btnInk} /></Pressable> : many ? <Pressable onPress={() => setPick(true)} accessibilityRole="button" accessibilityLabel={'Выбрать цвет' + (inC ? `, в корзине ${inC} шт` : '')} style={wide}>
           <T xb size={15} color={inC ? '#fff' : t.btnInk} numberOfLines={1}>{inC ? `В корзине ${inC}` : 'Выбрать цвет'}</T>
         </Pressable> : inC ? <>
@@ -59,7 +59,13 @@ export function ProductCard({ p, push, whole }: { p: Product; push?: boolean; wh
 }
 const wide = { flex: 1, height: 46, flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center' } as const, step = { width: 48, height: 46, alignItems: 'center', justifyContent: 'center' } as const;
 function Tag({ text, bg, color }: { text: string; bg: string; color: string }) {
-  return <View style={{ position: 'absolute', top: 10, left: 10, borderRadius: 7, backgroundColor: bg, paddingHorizontal: 7, paddingVertical: 4 }}><T b size={11} color={color}>{text}</T></View>;
+  return <View style={{ position: 'absolute', bottom: 7, left: 7, borderRadius: 9, backgroundColor: bg, paddingHorizontal: 8, paddingVertical: 4 }}><T xb size={13} color={color}>{text}</T></View>;
+}
+
+// Популярные товары под пустой корзиной и пустым избранным
+export function Offer() {
+  const a = useShop().popular().filter(p => p.stock > 0).slice(0, 4);
+  return a.length ? <><Sec title="Популярное" /><Grid items={a} /></> : null;
 }
 
 // Сетка в два столбца

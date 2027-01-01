@@ -1,10 +1,10 @@
 // Отзывы (оценка 1–5 звёзд) и история покупок — как на сайте
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { ACC, INK, useTheme } from '../theme';
+import { ACC, INK, SUN, useTheme } from '../theme';
 import { cardKey, colorsOf, plural, type Product, type Review } from '../data';
 import { useShop } from '../store';
-import { Btn, card, Empty, Field, Icon, Lbl, Pill, ProductImage, Screen, Bar, Sheet, T } from '../components/ui';
+import { Btn, card, Empty, Field, Grad, Icon, Lbl, Pill, ProductImage, Screen, Bar, Sheet, T } from '../components/ui';
 import { ColorSheet } from '../components/Colors';
 
 const GOLD = '#E59A00', GREY = '#E3D3B4';
@@ -157,7 +157,7 @@ export function History({ navigation }: any) {
           <Btn title="За покупками" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => navigation.navigate('Tabs', { screen: 'Home' })} />
         </Empty>
       ) : <>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingTop: 4, paddingBottom: 18, borderBottomWidth: 1, borderColor: t.line }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, padding: 16, marginBottom: 12, borderRadius: 20, overflow: 'hidden' }}><Grad c={SUN} angle="v" />
           {([[String(done.length), plural(done.length, 'заказ', 'заказа', 'заказов')], [String(a.length), plural(a.length, 'товар', 'товара', 'товаров')], [s.money(spent), 'потрачено']] as const).map(([b, l]) => (
             <View key={l}><T xb size={21} numberOfLines={1}>{b}</T><T mute size={14}>{l}</T></View>
           ))}
@@ -165,8 +165,8 @@ export function History({ navigation }: any) {
         {a.map(x => {
           const p = s.P(x.pid), rv = s.myRev(x.pid);
           return (
-            <View key={x.pid} style={{ flexDirection: 'row', gap: 14, paddingVertical: 16, borderBottomWidth: 1, borderColor: t.line }}>
-              {p ? <Pressable onPress={() => navigation.navigate('Product', { id: p.id })}><ProductImage p={p} radius={14} style={{ width: 92 }} /></Pressable> : <View style={{ width: 88, height: 88, borderRadius: 4, backgroundColor: t.tile }} />}
+            <View key={x.pid} style={{ flexDirection: 'row', gap: 12, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: t.line, borderRadius: 20 }}>
+              {p ? <Pressable onPress={() => navigation.navigate('Product', { id: p.id })}><ProductImage p={p} radius={14} style={{ width: 92 }} /></Pressable> : <View style={{ width: 88, height: 88, borderRadius: 14, backgroundColor: t.tile }} />}
               <View style={{ flex: 1, gap: 4 }}>
                 <T b size={16} onPress={p ? () => navigation.navigate('Product', { id: p.id }) : undefined}>{x.name}</T>
                 <T mute size={14}>Последний раз {new Date(x.last).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}, всего {x.qty}{'\u00a0'}шт{x.times > 1 ? ` · ${x.times} ${plural(x.times, 'раз', 'раза', 'раз')}` : ''}</T>

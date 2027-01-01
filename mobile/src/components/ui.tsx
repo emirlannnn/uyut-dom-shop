@@ -6,7 +6,7 @@ import {
 import { SvgXml } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { ACC, F, INK, OK, PHBG, RED, GUT, useTheme } from '../theme';
+import { ACC, F, HEAD, INK, OK, PHBG, RED, GUT, SUN, useTheme } from '../theme';
 import { type Product } from '../data';
 import { usePics, useShop } from '../store';
 import { PW_HINT, validPassword } from '../util';
@@ -73,6 +73,15 @@ export function Grad({ c, angle = 'd' }: { c: string[]; angle?: 'v' | 'd' }) {
   const xml = `<svg viewBox="0 0 10 10" preserveAspectRatio="none"><defs><linearGradient id="${id}" x1="0" y1="0" x2="${angle === 'v' ? 0 : 1}" y2="${angle === 'v' ? 1 : 0.6}">${c.map((x, i) => `<stop offset="${i / (c.length - 1)}" stop-color="${x}"/>`).join('')}</linearGradient></defs><path d="M0 0h10v10H0z" fill="url(#${id})"/></svg>`;
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}><SvgXml xml={xml} width="100%" height="100%" /></View>;
 }
+// Жёлтые уголки под шапкой: из-за них белый лист под ней выглядит скруглённым
+export function Corners() {
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: '100%', marginTop: -1, flexDirection: 'row', justifyContent: 'space-between' }}>
+      <SvgXml xml={`<svg viewBox="0 0 24 24"><path d="M0 0h24A24 24 0 0 0 0 24z" fill="${ACC}"/></svg>`} width={24} height={24} />
+      <SvgXml xml={`<svg viewBox="0 0 24 24"><path d="M24 0H0a24 24 0 0 1 24 24z" fill="${ACC}"/></svg>`} width={24} height={24} />
+    </View>
+  );
+}
 // Фото разделов, такие же на сайте (папка cat/)
 const CAT_PIC: Record<string, any> = {
   kitchen: require('../../assets/cat/kitchen.webp'), textile: require('../../assets/cat/textile.webp'), storage: require('../../assets/cat/storage.webp'), clean: require('../../assets/cat/clean.webp'),
@@ -93,6 +102,8 @@ export function Photo({ uri, style, cover }: { uri: string; style?: StyleProp<Vi
     </View>
   );
 }
+// серый оттенок поверх фото: белый фон снимка сливается с плиткой
+export const Shade = () => <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(40,60,100,.05)' }]} />;
 // color — показать фото этого цвета, если оно есть
 export function ProductImage({ p, color, style, radius = 0 }: { p: Product; color?: string; style?: StyleProp<ViewStyle>; radius?: number }) {
   const t = useTheme(), s = useShop();
@@ -101,7 +112,7 @@ export function ProductImage({ p, color, style, radius = 0 }: { p: Product; colo
   const [w, setW] = useState(0);
   return (
     <View onLayout={e => setW(e.nativeEvent.layout.width)} style={[{ backgroundColor: t.tile, borderRadius: radius, aspectRatio: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, style]}>
-      {src ? <Photo uri={src.uri} /> : w > 0 && <Glyph cat={p.cat} size={w * 0.56} />}
+      {src ? <><Photo uri={src.uri} /><Shade /></> : w > 0 && <Glyph cat={p.cat} size={w * 0.56} />}
     </View>
   );
 }
@@ -175,12 +186,15 @@ export function Chips({ children, wrap, style, innerRef }: { children: React.Rea
 export function Screen({ children, scroll = true, foot, pad = true, refresh }: { children: React.ReactNode; scroll?: boolean; foot?: React.ReactNode; pad?: boolean; refresh?: React.ReactElement<any> }) {
   const t = useTheme();
   const ins = useSafeAreaInsets();
+  // шапка стоит на месте, прокручивается только то, что под ней
+  const kids = React.Children.toArray(children), top = React.isValidElement(kids[0]) && (kids[0].type === Bar || kids[0].type === Head) ? kids.shift() : null;
   const body = scroll
-    ? <ScrollView keyboardShouldPersistTaps="handled" refreshControl={refresh} contentContainerStyle={{ paddingHorizontal: pad ? GUT : 0, paddingBottom: foot ? 120 : 32 }}>{children}</ScrollView>
-    : <View style={{ flex: 1, paddingHorizontal: pad ? GUT : 0 }}>{children}</View>;
+    ? <ScrollView keyboardShouldPersistTaps="handled" refreshControl={refresh} contentContainerStyle={{ paddingHorizontal: pad ? GUT : 0, paddingTop: top ? 20 : 0, paddingBottom: foot ? 120 : 32 }}>{kids}</ScrollView>
+    : <View style={{ flex: 1, paddingHorizontal: pad ? GUT : 0, paddingTop: top ? 20 : 0 }}>{kids}</View>;
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: t.bg }}>
-      <View style={{ height: ins.top, backgroundColor: t.bg, zIndex: 1 }} />
+      <View style={{ height: ins.top, backgroundColor: HEAD[0], zIndex: 1 }} />
+      {top}
       {body}
       {foot && <Foot>{foot}</Foot>}
     </KeyboardAvoidingView>
@@ -190,19 +204,23 @@ export function Foot({ children }: { children: React.ReactNode }) {
   const t = useTheme();
   const ins = useSafeAreaInsets();
   return (
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.card, borderTopWidth: 1, borderColor: t.line, paddingHorizontal: GUT, paddingTop: 12, paddingBottom: 12 + ins.bottom, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, boxShadow: '0 -4px 18px rgba(34,21,13,.1)', paddingHorizontal: GUT, paddingTop: 12, paddingBottom: 12 + ins.bottom, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
       {children}
     </View>
   );
 }
+// Жёлтая полоса шапки. Что внутри, решает экран
+export function Head({ children, style }: { children?: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[{ zIndex: 1, minHeight: 60, flexDirection: 'row', alignItems: 'center', paddingHorizontal: GUT }, style]}><Grad c={HEAD} angle="v" /><Corners />{children}</View>;
+}
 export function Bar({ title, right, noBack }: { title?: string; right?: React.ReactNode; noBack?: boolean }) {
-  const nav = useNavigation<any>();
+  const nav = useNavigation<any>(), side = { width: 44, marginHorizontal: -8 };
   return (
-    <View style={{ marginHorizontal: -GUT, paddingHorizontal: GUT, marginBottom: 14, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 }}>
-      {!noBack && <View style={{ marginLeft: -10, marginRight: -8 }}><IconBtn n="back" label="Назад" onPress={() => nav.goBack()} /></View>}
-      <T h size={22} numberOfLines={1} style={{ flex: 1 }}>{title}</T>
-      {right}
-    </View>
+    <Head>
+      <View style={side}>{!noBack && <IconBtn n="back" label="Назад" onPress={() => nav.goBack()} />}</View>
+      <T h size={20} numberOfLines={1} style={{ flex: 1, textAlign: 'center', marginHorizontal: 12 }}>{title}</T>
+      <View style={side}>{right}</View>
+    </Head>
   );
 }
 // icon — значок перед надписью справа, тогда стрелки нет
@@ -210,7 +228,7 @@ export function Sec({ title, more, onMore, icon }: { icon?: string; title: strin
   const { width } = useWindowDimensions(), t = useTheme();
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: more ? 14 : 28, marginBottom: more ? 8 : 12 }}>
-      <T h size={width < 350 ? 20 : 24} style={{ flexShrink: 1 }}>{title}</T>
+      <T h size={width < 350 ? 20 : 23} style={{ flexShrink: 1 }}>{title}</T>
       {more && <Pressable onPress={onMore} accessibilityRole="button" hitSlop={8} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: icon ? 6 : 2 }}>{!!icon && <Icon n={icon} size={19} sw={1.9} color="#555148" />}<T m size={14} color="#555148">{more}</T>{more !== 'Очистить' && !icon && <Icon n="chev" size={18} color={t.mute} />}</Pressable>}
     </View>
   );
@@ -228,7 +246,7 @@ export function Empty({ icon, title, text, children }: { icon?: string; title: s
   const t = useTheme();
   return (
     <View style={{ alignItems: 'center', paddingVertical: 40, paddingHorizontal: 16, gap: 10 }}>
-      {icon && <Icon n={icon} size={64} sw={1.2} />}
+      {icon && <View style={{ width: 104, height: 104, borderRadius: 52, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}><Grad c={SUN} angle="v" /><View><Icon n={icon} size={48} sw={1.3} /></View></View>}
       <T h size={24} style={{ textAlign: 'center' }}>{title}</T>
       {text && <T mute style={{ textAlign: 'center' }}>{text}</T>}
       {children}
@@ -258,7 +276,7 @@ export function PwField({ label = 'Пароль', ...p }: TextInputProps & { lab
         <TextInput placeholderTextColor={t.mute} autoCapitalize="none" autoCorrect={false} {...p} secureTextEntry={!show}
           style={{ minHeight: 54, borderRadius: 14, backgroundColor: t.card, borderWidth: 1, borderColor: t.edge, paddingLeft: 16, paddingRight: 128, fontSize: 16, color: t.ink, fontFamily: show ? F.mono : F.r, letterSpacing: show ? 1 : 0 }} />
         <Pressable onPress={() => setShow(v => !v)} accessibilityRole="button" accessibilityLabel={show ? 'Скрыть пароль' : 'Показать пароль'}
-          style={{ position: 'absolute', right: 5, height: 44, paddingHorizontal: 13, borderRadius: 4, backgroundColor: t.tile, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          style={{ position: 'absolute', right: 5, height: 44, paddingHorizontal: 13, borderRadius: 11, backgroundColor: t.tile, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Icon n="eye" size={18} /><T m size={14}>{show ? 'Скрыть' : 'Показать'}</T>
         </Pressable>
       </View>
@@ -321,7 +339,7 @@ export function Radio({ on }: { on: boolean }) {
   const t = useTheme();
   return <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: on ? 7.5 : 2, borderColor: on ? t.ink : t.edge }} />;
 }
-export const card = (t: ReturnType<typeof useTheme>): ViewStyle => ({ backgroundColor: t.card, borderRadius: 18, borderWidth: 1, borderColor: t.line });
+export const card = (t: ReturnType<typeof useTheme>): ViewStyle => ({ backgroundColor: t.card, borderRadius: 20, borderWidth: 1, borderColor: t.line, overflow: 'hidden' });
 
 // Строки в одной карточке: способ доставки, оплата, адрес
 export function OptCard({ children }: { children: React.ReactNode }) {
@@ -332,7 +350,7 @@ export function OptLine({ icon, radio, title, sub, right, onPress, last }: { ico
   const t = useTheme();
   return (
     <Pressable onPress={onPress} accessibilityRole={radio === undefined ? 'button' : 'radio'} accessibilityState={radio === undefined ? undefined : { checked: radio }}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 62, paddingVertical: 10, borderBottomWidth: last ? 0 : 1, borderColor: t.line }}>
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 62, paddingVertical: 10, marginHorizontal: -16, paddingHorizontal: 16, backgroundColor: radio ? '#FFF6DA' : undefined, borderBottomWidth: last ? 0 : 1, borderColor: t.line }}>
       {radio !== undefined && <Radio on={radio} />}
       {icon && <Icon n={icon} />}
       <View style={{ flex: 1 }}><T m size={16}>{title}</T>{!!sub && <T mute size={13}>{sub}</T>}</View>
