@@ -298,7 +298,7 @@ export function ReelButton({ p }: { p: Product }) {
   const a = s.reels.filter(r => r.pid === p.id);
   if (!a.length) return null;
   return (
-    <Pressable onPress={() => nav.navigate('Tabs', { screen: 'Reels', params: { id: a[0].id } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: t.tile, borderRadius: 14, padding: 10, marginTop: 14 }}>
+    <Pressable onPress={() => nav.popTo('Tabs', { screen: 'Reels', params: { id: a[0].id } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: t.tile, borderRadius: 14, padding: 10, marginTop: 14 }}>
       <View style={{ width: 44, height: 60, borderRadius: 14, overflow: 'hidden', backgroundColor: INK, alignItems: 'center', justifyContent: 'center' }}>
         {!!a[0].poster && <Image source={{ uri: abs(a[0].poster) }} style={StyleSheet.absoluteFill} />}
         <Icon n="play" size={18} color="#fff" fill="#fff" />
