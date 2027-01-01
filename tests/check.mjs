@@ -859,3 +859,116 @@ test('Промокод, выбранный гостем, остаётся пос
   await a.login(null);
   assert.equal(a.st.ck.promo, '');
 });
+
+// Владелец меняет цену и сразу закрывает вкладку: цена для проверки заказов должна уйти вместе с товаром
+for (const [what, price, expected] of [
+  ['новая цена', '120', 120],
+  ['только описание', '100', null],
+])
+  test('Сохранение товара и цены для проверки заказов одной записью: ' + what, async () => {
+    const a = app();
+    a.S.session = { role: 'owner', uid: 'owner' };
+    const cup = { ...item('A', 5), whole: 0, disc: 0 };
+    a.S.products = [cup, item('B', 5)];
+    Object.assign(a.seen, { p: true, s: true });
+    a.st.edit = { base: { ...cup }, pid: 'A', busy: false, colors: [], photos: [], more: 'ok', c0: '' };
+    const values = { pN: 'Кружка', pC: 'kitchen', pPr: price, pS: '5', pD: '0', pDs: 'Новое' };
+    for (const id of ['pW', 'pCol', 'pCo', 'pSup', 'pNew']) values[id] = '';
+    for (const [id, value] of Object.entries(values)) a.nodes[id] = { value };
+    await a.fire('submit', { id: 'fP', dataset: { id: 'A' } });
+    assert.ok(a.dbWrites.some((w) => w.name === 'products'));
+    const prices = a.dbWrites.find((w) => w.name === 'meta' && w.id === 'prices');
+    assert.deepEqual(prices ? { ...prices.data.r } : null, expected && { A: expected, B: 100 });
+  });
+
+// Сервис кодов целиком: настоящий Verify поверх памяти. Как в Cloudflare, объект обрабатывает запросы по очереди.
+async function smsService({ sms = '<status>0</status>' } = {}) {
+  const mod = await import(
+    'data:text/javascript;base64,' + Buffer.from(read('sms-worker/worker.js') + '\n//sms').toString('base64')
+  );
+  const mem = new Map();
+  const verify = new mod.Verify({
+    storage: {
+      get: async (k) => mem.get(k),
+      put: async (k, v) => void (typeof k === 'string' ? mem.set(k, v) : Object.entries(k).forEach((e) => mem.set(...e))),
+      delete: async (k) => void [k].flat().forEach((x) => mem.delete(x)),
+      getAlarm: async () => 1,
+    },
+  });
+  let queue = Promise.resolve(),
+    account = false;
+  const sent = [],
+    real = globalThis.fetch;
+  globalThis.fetch = async (url, o) => {
+    if (String(url).includes('nikita')) {
+      sent.push(/код (\d{6})/.exec(o.body)[1]);
+      return new Response(typeof sms === 'function' ? sms() : sms);
+    }
+    return Response.json(account ? { users: [{ localId: 'u', email: 'p996555000111@uigo-b6535.firebaseapp.com' }] } : {});
+  };
+  const env = {
+    PROJECT_ID: 'demo-uigo', AUTH_EMULATOR: '127.0.0.1:9099', CODE_SECRET: 'x', SMS_PROVIDER: 'nikita', NIKITA_LOGIN: 'a',
+    NIKITA_PWD: 'b', NIKITA_SENDER: 'c', ALLOWED_ORIGINS: 'https://shop.invalid', DAILY_LIMIT: '200',
+    VERIFY: {
+      idFromName: () => 1,
+      get: () => ({
+        fetch: (url, o) => (queue = queue.then(() => verify.fetch(new Request(url, o)))),
+      }),
+    },
+  };
+  const post = async (path, body, ip = '1.1.1.1') => {
+    const r = await mod.default.fetch(
+      new Request('https://sms.invalid/' + path, {
+        method: 'POST',
+        headers: { Origin: 'https://shop.invalid', 'CF-Connecting-IP': ip },
+        body: JSON.stringify(body),
+      }),
+      env,
+    );
+    return r.json();
+  };
+  return { post, sent, env, done: () => (globalThis.fetch = real) };
+}
+test('Одновременные запросы кода не обходят лимиты SMS', async () => {
+  const a = await smsService();
+  try {
+    const one = { phone: '996555000111', purpose: 'reg' };
+    const same = await Promise.all(Array.from({ length: 8 }, () => a.post('send', one)));
+    assert.equal(same.filter((x) => x.ok).length, 1, JSON.stringify(same[0]));
+    assert.equal(a.sent.length, 1);
+    const many = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => a.post('send', { phone: '9965550002' + (10 + i), purpose: 'reg' })),
+    );
+    assert.equal(many.filter((x) => x.ok).length, 9); // с одного адреса не больше 10 в час, один уже был
+  } finally {
+    a.done();
+  }
+});
+test('Код нельзя подобрать одновременными попытками, верный код срабатывает один раз', async () => {
+  const a = await smsService();
+  try {
+    const phone = '996555000111';
+    await a.post('send', { phone, purpose: 'reg' });
+    const bad = a.sent[0] === '000000' ? '000001' : '000000';
+    const tries = await Promise.all(Array.from({ length: 12 }, () => a.post('check', { phone, code: bad })));
+    assert.equal(tries.filter((x) => x.error === 'bad_code').length, 5);
+    assert.equal((await a.post('check', { phone, code: a.sent[0] })).error, 'too_many_tries');
+    await a.post('send', { phone: '996555000222', purpose: 'reg' });
+    const good = { phone: '996555000222', code: a.sent[1] };
+    assert.equal((await a.post('check', good)).ok, true);
+  } finally {
+    a.done();
+  }
+});
+test('SMS не ушло: попытка не считается, можно сразу повторить', async () => {
+  let n = 0;
+  const a = await smsService({ sms: () => (n++ ? '<status>0</status>' : '<status>4</status>') });
+  try {
+    const one = { phone: '996555000111', purpose: 'reg' };
+    assert.equal((await a.post('send', one)).ok, false);
+    assert.equal((await a.post('send', one)).ok, true);
+    assert.equal((await a.post('check', { phone: one.phone, code: a.sent[1] })).ok, true);
+  } finally {
+    a.done();
+  }
+});
