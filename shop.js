@@ -497,7 +497,7 @@ function galGo(smooth){
 
 // «Каталог» и разделы над товаром. Раздел открытого товара стоит первым
 const catStrip=id=>`<div class="chips cstrip"><button class="chip cbtn" data-catalog aria-haspopup="dialog">${ic('shelf')}Каталог</button>${shopSections().sort((a,b)=>(b.id===id)-(a.id===id)).map(c=>`<button class="chip" data-list="cat:${c.id}">${c.n}</button>`).join('')}</div>`;
-const cPic=id=>`<img src="cat/${id}.webp" alt="" width="140" height="140" decoding="async">`;
+const cPic=id=>`<img src="cat/${id}.webp?v=2" alt="" width="165" height="120" decoding="async">`;
 function cTiles() {
  const offers=deals().length>0;
  const wholesale=S.products.some(availableWholesale);

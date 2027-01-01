@@ -1,5 +1,5 @@
 // UiGo: работа как приложение. Сначала сеть, без сети — сохранённая копия.
-const C = 'uigo-v23';
+const C = 'uigo-v24';
 self.addEventListener('install', (e) => {
   self.skipWaiting();
   e.waitUntil(
@@ -9,8 +9,8 @@ self.addEventListener('install', (e) => {
         c.addAll([
           './',
           'index.html',
-          'shop.css?v=23',
-          'shop.js?v=23',
+          'shop.css?v=24',
+          'shop.js?v=24',
           'firebase-config.js',
           'manifest.webmanifest',
           'icons/icon-192.png',
@@ -23,15 +23,15 @@ self.addEventListener('install', (e) => {
           'logo/opening.webp',
           'logo/opening-anim.webp',
           'logo/opening.m4a',
-          'cat/kitchen.webp',
-          'cat/textile.webp',
-          'cat/storage.webp',
-          'cat/clean.webp',
-          'cat/decor.webp',
-          'cat/light.webp',
-          'cat/bath.webp',
-          'cat/beauty.webp',
-          'cat/sale.webp',
+          'cat/kitchen.webp?v=2',
+          'cat/textile.webp?v=2',
+          'cat/storage.webp?v=2',
+          'cat/clean.webp?v=2',
+          'cat/decor.webp?v=2',
+          'cat/light.webp?v=2',
+          'cat/bath.webp?v=2',
+          'cat/beauty.webp?v=2',
+          'cat/sale.webp?v=2',
         ]),
       ),
   );
