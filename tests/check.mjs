@@ -123,7 +123,7 @@ function app({ cloud = true, denied = false, cached = null } = {}) {
   assert.ok(end > 0);
   const expose = `
   globalThis.api={ S, st, calc, save, setCart, cart, placeOrder, validPassword, costAt, saveCost,
-    cloudInit, deals, safePlace, pushCard, pushReg,
+    cloudInit, deals, safePlace, pushCard, pushReg, shopSections, filtered, card, seen,
     useDB(){FB={db,auth}},
     waitFor(p){safePlace=()=>p}
   };
@@ -338,6 +338,7 @@ test('История закупочных цен сохраняется при �
 test('Промокод в баннере согласован с оформлением после отмены', async () => {
   const a = app();
   Object.assign(a.S, basket());
+  a.seen.s = true;
   a.st.ck.promo = 'ДОМ10';
   a.S.orders = [{ id: 'old', status: 'cancel', uid: shopper.uid }];
   const advertised = a.deals().some((b) => b.includes('data-akpromo="ДОМ10"'));
@@ -447,7 +448,8 @@ test('Все локальные ресурсы, заявленные в уста
   const worker = sw();
   await worker.event('install');
   assert.ok(worker.urls.length);
-  for (const url of worker.urls) assert.ok(read(url === './' ? 'index.html' : url.split('?')[0]).length > 0, url);
+  for (const url of worker.urls)
+    assert.ok(read(url === './' ? 'index.html' : url.split('?')[0]).length > 0, url);
 });
 test('Сбой заполнения основного кэша прерывает установку новой версии', async () => {
   await assert.rejects(sw(true).event('install'), /offline/);
@@ -709,4 +711,55 @@ test('Нет поддержки push — видна инструкция вме�
   delete a.ctx.window.PushManager;
   assert.match(a.pushCard(), /Safari/);
   assert.doesNotMatch(a.pushCard(), /data-notif/);
+});
+
+test('Витрина скрывает пустые категории, каталог обновляется при поступлении', () => {
+  const a = app();
+  a.S.products = [item()];
+  assert.equal(a.shopSections().length, 1);
+  assert.equal(a.shopSections()[0].id, 'kitchen');
+  a.S.products.push({ ...item('B'), cat: 'clean' });
+  assert.equal(a.shopSections().length, 2);
+});
+test('Опт учитывает порог, сортирует и фильтрует по цене за штуку', () => {
+  const a = app();
+  a.S.products = [
+    { ...item('A', 11), price: 100, whole: 95 },
+    { ...item('B', 10), price: 150, whole: 70 },
+    { ...item('C', 9), whole: 20 },
+    item('D', 20),
+  ];
+  Object.assign(a.st.f, { whole: true, sort: 'cheap' });
+  a.st.stack = [{ v: 'list' }];
+  assert.equal(
+    a
+      .filtered('')
+      .map((p) => p.id)
+      .join(','),
+    'B,A',
+  );
+  a.st.f.max = '80';
+  const result = a.filtered('');
+  assert.equal(result.length, 1);
+  assert.match(a.card(result[0]), /70<sup>/);
+  assert.match(a.card(result[0]), /от 10 шт/);
+  assert.match(a.card(result[0]), /В розницу 150/);
+});
+test('Закрытие фильтров без применения сохраняет выбор покупателя', async () => {
+  const a = app();
+  a.S.products = [item()];
+  const before = JSON.stringify(a.st.f);
+  await a.click({ filter: '' });
+  await a.fire('click', {
+    closest: (s) => (s === 'button' ? { dataset: { sflag: 'whole' }, classList: { toggle: noop } } : null),
+  });
+  await a.click({ close: '' });
+  assert.equal(JSON.stringify(a.st.f), before);
+});
+test('Офлайн-кэш содержит те же версии скрипта и стилей, что и главная', async () => {
+  const sw = read('sw.js');
+  const assets = [...html.matchAll(/(?:href|src)="(shop\.(?:css|js)\?v=\d+)"/g)].map((m) => m[1]);
+  assert.equal(assets.length, 2);
+  assert.equal(assets[0].split('?')[1], assets[1].split('?')[1]);
+  for (const path of assets) assert.ok(sw.includes("'" + path + "'"));
 });
