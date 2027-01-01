@@ -251,15 +251,16 @@ function card(p){
  const bulkLabel='от '+S.settings.th+' шт.';
  return`<div class="card ${p.stock>0?'':'soldout'}"><button class="cbody" data-open="${p.id}" aria-label="${esc(p.name)}, ${bulk?money(w)+' '+bulkLabel:money(r)}">
  <div class="ph">${src(p)?`<img src="${esc(src(p))}" alt="" loading="lazy">`:glyph(p.cat)}${p.disc?`<span class="badge">−${p.disc}%</span>`:isNew(p)?'<span class="badge n">Новинка</span>':s>5?'<span class="badge hit">Хит</span>':''}</div>
- <div class="pr">${bulk?`<span class="big bulk">${mny(w)}</span><span class="bulk-min">${bulkLabel}</span>`:priceOf(p)}</div>
+ <div class="stk">${stockTx(p)}</div>
  <div class="nm">${esc(p.name)}</div>
- ${bulk?`<div class="opt">В розницу ${money(r)}</div>`:availableWholesale(p)?`<div class="opt"><b>${money(w)}</b> от ${S.settings.th} шт.</div>`:''}${supLine(p)}
- <div class="meta">${stars(p)}${stockTx(p)}${nc>1?`<span>${nc} ${plural(nc,'цвет','цвета','цветов')}</span>`:''}</div></button>
+ ${nc>1||rstat(p.id).n?`<div class="meta">${stars(p)}${nc>1?`<span>${nc} ${plural(nc,'цвет','цвета','цветов')}</span>`:''}</div>`:''}${supLine(p)}
+ ${bulk?`<div class="opt">В розницу ${money(r)}</div>`:availableWholesale(p)?`<div class="opt"><b>${money(w)}</b> от ${S.settings.th} шт.</div>`:''}
+ <div class="pr">${bulk?`<span class="big bulk">${mny(w)}</span><span class="bulk-min">${bulkLabel}</span>`:priceOf(p)}</div></button>
  ${p.stock>0&&!owner()?`<div class="qa">${bulk?`<button class="btn view-price" data-open="${p.id}">Выбрать ${ic('chev')}</button>`:addBtn(cardKey(p))}</div>`:''}<button class="heart ${f?'on':''}" data-fav="${p.id}" aria-label="${f?'Удалить из избранного':'В избранное'}" aria-pressed="${f}">${ic('heart')}</button></div>`;
 }
 // Покупателю важно, когда товар заканчивается, владельцу — точный остаток
-const stockTx=p=>!(p.stock>0)?'<span class="zero">нет в наличии</span>':owner()?`<span>в наличии ${p.stock}</span>`:p.stock<10?`<span class="low">осталось ${p.stock}</span>`:'';
-const addIn=t=>`${ic('plus','i p')}${t==='В корзину'?ic('cart','i c'):''}<span class="t">${t}</span>`;
+const stockTx=p=>!(p.stock>0)?'<span class="zero">Нет в наличии</span>':!owner()&&p.stock<10?`<span class="low">Осталось ${p.stock} шт</span>`:`<span>В наличии${owner()?' '+p.stock+' шт':''}</span>`;
+const addIn=t=>`${ic('plus','i p')}<span class="t">${t}</span>`;
 const addBtn=id=>{const k=esc(id),p=P(id);
  // у товара несколько цветов: «+» открывает выбор, на кнопке видно, сколько уже в корзине
  if(p&&colorsOf(p).length>1){const n=inCart(id);return`<span class="adw" data-adw="${k}"><button class="addc ${n?'in':''}" data-cols="${k}" aria-label="Выбрать цвет${n?`, в корзине ${n} шт`:''}">${n?`<span class="t">В корзине</span>${n}`:addIn('Выбрать цвет')}</button></span>`}
@@ -287,6 +288,7 @@ function deals(){
 const terms=()=>`<div class="sec"><h2>Доставка и оплата</h2></div><div class="terms"><div>${ic('truck')}<span><b>${esc(term('dT'))}</b><small>${shipTx()}</small></span></div><div>${ic('box')}<span><b>${esc(term('pT'))}</b><small>${esc(term('pX'))}</small></span></div><div>${ic('wallet')}<span><b>${esc(term('oT'))}</b><small>${esc(term('oX'))}</small></span></div><div>${ic('tag')}<span><b>Опт от ${S.settings.th} ${plural(S.settings.th,'штуки','штук','штук')}</b><small>${esc(term('wX'))}</small></span></div></div>${waNum()?`<button class="btn ghost ask" data-wa>${WAI}Написать в магазин</button>`:''}`;
 // Избранное: сердечко в шапке, на нём число товаров
 const favBtn=()=>{if(owner())return'';const n=favs().filter(P).length;return`<button class="ib fvb" data-go="favs" aria-label="Избранное${n?`, ${n}`:''}">${ic('heart')}${n?`<span class="cnt">${n}</span>`:''}</button>`};
+// разделы, в которых есть товары: главная, фильтры, ленты. В каталоге показаны все разделы
 const shopSections = () => {
  const populated = new Set(S.products.map(p => p.cat));
  return CATS.filter(c => populated.has(c.id));
@@ -457,10 +459,10 @@ function list(){
  const ak=f.sale&&!f.cats.length&&!f.whole&&!f.neu&&!f.stock&&f.min===''&&f.max===''?deals():[];
  const title=f.whole?'Оптовые цены':f.sale&&!f.cats.length?'Акции':f.neu&&!f.cats.length?'Новинки':f.cats.length===1?catOf(f.cats[0]).n:'Все товары';
  return bar(title,`<button class="ib" data-go="search" aria-label="Поиск">${ic('search')}</button>`)+
- `<div class="chips"><button class="chip ${!f.cats.length?'on':''}" data-fc="">Все</button>${shopSections().map(c=>`<button class="chip ${f.cats.includes(c.id)?'on':''}" data-fc="${c.id}">${c.n}</button>`).join('')}</div>
+ `<div class="chips"><button class="chip ${!f.cats.length?'on':''}" data-fc="">Все</button>${CATS.filter(c=>f.cats.includes(c.id)||shopSections().includes(c)).map(c=>`<button class="chip ${f.cats.includes(c.id)?'on':''}" data-fc="${c.id}">${c.n}</button>`).join('')}</div>
  ${ak.length?`<div class="aks">${ak.join('')}</div>`:''}
  ${ak.length&&!a.length&&(fCount()===1)?(owner()?'<div class="note">Чтобы здесь появились товары со скидкой, откройте товар в панели и заполните поле «Скидка, %».</div>':''):`${tools(a.length)}
- ${a.length?grid(a):CLOUD&&!st.ready?skel():fCount()?notFound('Ничего не подошло','Попробуйте убрать часть фильтров.')+'<button class="btn ghost" data-freset>Сбросить фильтры</button>':notFound('Здесь пока пусто','В этом разделе ещё нет товаров.')}`}`;
+ ${a.length?grid(a):CLOUD&&!st.ready?skel():fCount()?notFound('Ничего не подошло','Попробуйте убрать часть фильтров.')+'<button class="btn ghost" data-freset>Сбросить фильтры</button>':notFound('Здесь пока пусто','В этом разделе ещё нет товаров.')+'<button class="btn ghost" data-fc="">Показать все товары</button>'+offer()}`}`;
 }
 const notFound=(t,d)=>`<div class="empty"><svg viewBox="0 0 140 140"><rect x="30" y="20" width="70" height="90" rx="8" fill="var(--tile)" stroke="currentColor" stroke-width="2"/><rect x="44" y="12" width="42" height="16" rx="6" fill="var(--ink)"/><path d="M44 50h42M44 64h42M44 78h26" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="96" cy="96" r="18" fill="var(--bg)" stroke="var(--ink)" stroke-width="4"/><path d="M109 109l14 14" stroke="var(--ink)" stroke-width="6" stroke-linecap="round"/></svg><h3>${t}</h3><p>${d}</p></div>`;
 
@@ -497,11 +499,11 @@ function galGo(smooth){
 
 // «Каталог» и разделы над товаром. Раздел открытого товара стоит первым
 const catStrip=id=>`<div class="chips cstrip"><button class="chip cbtn" data-catalog aria-haspopup="dialog">${ic('shelf')}Каталог</button>${shopSections().sort((a,b)=>(b.id===id)-(a.id===id)).map(c=>`<button class="chip" data-list="cat:${c.id}">${c.n}</button>`).join('')}</div>`;
-const cPic=id=>`<img src="cat/${id}.webp" alt="" width="140" height="140" decoding="async">`;
+const cPic=id=>`<img src="cat/${id}.webp?v=2" alt="" width="165" height="120" decoding="async">`;
 function cTiles() {
  const offers=deals().length>0;
  const wholesale=S.products.some(availableWholesale);
- return `<div class="ctiles">${offers?`<button class="hot" data-list="sale"><b>Акции</b>${cPic('sale')}</button>`:''}${shopSections().map(c=>`<button data-list="cat:${c.id}"><b>${c.n}</b>${cPic(c.id)}</button>`).join('')}</div>
+ return `<div class="ctiles">${offers?`<button class="hot" data-list="sale"><b>Акции</b>${cPic('sale')}</button>`:''}${CATS.map(c=>`<button data-list="cat:${c.id}"><b>${c.n}</b>${cPic(c.id)}</button>`).join('')}</div>
  ${wholesale?`<button class="whl" data-list="whole">${ic('tag')}<span class="tx"><b>Оптовые цены</b><small>От ${S.settings.th} ${plural(S.settings.th,'штуки','штук','штук')} дешевле</small></span>${ic('chev')}</button>`:''}`;
 }
 function catView(){
