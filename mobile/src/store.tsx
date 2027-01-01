@@ -3,7 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User,
+  createUserWithEmailAndPassword, deleteUser, EmailAuthProvider, onAuthStateChanged, reauthenticateWithCredential, signInWithEmailAndPassword, signOut, type User,
 } from 'firebase/auth';
 import {
   collection, deleteDoc, doc, getDoc, getDocFromServer, getDocs, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch,
@@ -502,6 +502,31 @@ function useShopState() {
     await login(ph, pw);
   }
 
+  // Покупатель удаляет свой аккаунт сам: этого требуют App Store и Google Play.
+  // Заказы остаются у магазина: правила базы не дают покупателю их удалять. Об этом сказано на экране и в политике
+  async function deleteAccount(pw: string) {
+    const u = auth.currentUser, me = sessRef.current;
+    if (!u || !u.email || !me || me.role !== 'user' || me.uid !== u.uid) return false;
+    try {
+      // пароль проверяем до удаления: без свежего входа Firebase аккаунт не удалит
+      await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, pw));
+      await tgNotify('off');
+      synced.current = null; // чтобы профиль не записался заново
+      const rv = await getDocs(query(collection(db, 'reviews'), where('uid', '==', u.uid)));
+      await Promise.all(rv.docs.map(d => deleteDoc(d.ref)));
+      await deleteDoc(doc(db, 'users', u.uid));
+      await deleteUser(u);
+    } catch (e: any) {
+      console.warn('delete account', e);
+      toast(/invalid-(login-)?cred|wrong-password/.test(e && e.code) ? 'Неверный пароль' : /permission|admin-restricted|operation-not-allowed/.test(e && e.code) ? 'Не получилось удалить аккаунт. Напишите нам в поддержку' : authMsg(e));
+      return false;
+    }
+    upd(l => { delete l.carts[me.phone]; for (const k of SYNC) delete l[k][me.phone]; });
+    AsyncStorage.removeItem('uigo_st_' + me.uid).catch(() => {});
+    toast('Аккаунт удалён');
+    return true;
+  }
+
   async function logout() { await cancelRemind(); await setBadge(0); await signOut(auth); toast('Вы вышли'); }
 
   function cErr(e: any) { console.warn(e); toast(/permission/i.test(e && e.message) ? 'Нет прав на это действие' : 'Ошибка сети, попробуйте ещё раз'); }
@@ -825,7 +850,7 @@ function useShopState() {
     P, money, retail, unitFor, isNew, sold, popular, sections, availableWholesale, promos, availablePromos, firstPromoAvailable, settingsReady: fresh.s, filtered, calc,
     lines, inCart, needColor, pickColor, toggleFav, setCart, removeFromCart, repeatOrder, toCart, addRecent, delRecent, clearRecent, addAddr, delAddr,
     reviews, revsOf, rstat, myRev, boughtIn, saveReview, deleteReview,
-    login, register, pwCheck, logout, profErr, retryProfile: () => onUserRef.current(auth.currentUser), smsOn, smsSend, smsCheck, vConfig, vStart, vStatus, tgNotify, regCheck, registerSms, resetSms,
+    login, register, pwCheck, logout, deleteAccount, profErr, retryProfile: () => onUserRef.current(auth.currentUser), smsOn, smsSend, smsCheck, vConfig, vStart, vStatus, tgNotify, regCheck, registerSms, resetSms,
     placeOrder, setStatus, deleteOrder, saveProduct, deleteProduct, saveSettings, loadPics, photosOf, photoFor,
   };
 }

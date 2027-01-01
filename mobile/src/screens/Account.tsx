@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Pressable, useWindowDimensions, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { ACC, GUT, HEAD, INK, RED, SUN, useTheme } from '../theme';
-import { colTx, plural, STAT, type Order } from '../data';
+import { colTx, plural, SITE, STAT, type Order } from '../data';
 import { type Proof, useShop } from '../store';
 import { authMsg, fmtPh, normPh } from '../util';
 import { SmsSheet } from '../components/Sms';
@@ -11,6 +11,27 @@ import { askPermission, permission, type Perm } from '../notify';
 import { Bar, Btn, card, Check, Empty, Field, Grad, Head, Icon, IconBtn, OptRow, ProductImage, PwField, PwMatch, Screen, Seg, Sheet, T, WA_GREEN } from '../components/ui';
 import { HomeLogo } from '../components/HomeLogo';
 import { ReviewSheet, SmallBtn } from './Reviews';
+
+function PrivacyLink() {
+  return <Pressable accessibilityRole="link" onPress={() => Linking.openURL(SITE + 'privacy.html')} style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}><T mute size={14} style={{ textDecorationLine: 'underline' }}>Политика конфиденциальности</T></Pressable>;
+}
+
+// Удаление аккаунта: пароль вместо подтверждения, чтобы не удалить случайно
+function DeleteSheet({ visible, active, onClose }: { visible: boolean; active: number; onClose: () => void }) {
+  const s = useShop();
+  const [pw, setPw] = useState(''), [busy, setBusy] = useState(false);
+  const close = () => { setPw(''); onClose(); };
+  return (
+    <Sheet visible={visible} lock={busy} onClose={close} title="Удалить аккаунт?">
+      <T>Мы сразу удалим ваш вход, имя, адреса, избранное и отзывы. Вернуть их будет нельзя.</T>
+      <T>Сведения об уже оформленных заказах останутся у магазина для учёта и возвратов.</T>
+      {active > 0 && <T b>{`У вас ${active} ${plural(active, 'незавершённый заказ', 'незавершённых заказа', 'незавершённых заказов')}. Магазин выполнит ${active === 1 ? 'его' : 'их'}, но следить за статусом вы не сможете.`}</T>}
+      <PwField label="Введите пароль, чтобы подтвердить" value={pw} onChangeText={setPw} autoComplete="current-password" />
+      <Btn kind="red" icon="trash" title="Удалить навсегда" disabled={!pw.trim()} loading={busy} onPress={async () => { setBusy(true); const ok = await s.deleteAccount(pw.trim()); setBusy(false); if (ok) close(); }} />
+      <Btn kind="ghost" title="Отмена" disabled={busy} onPress={close} />
+    </Sheet>
+  );
+}
 
 export function Login() {
   const s = useShop();
@@ -72,6 +93,7 @@ export function Login() {
             <Btn title="Создать аккаунт" loading={busy} onPress={() => run(() => s.register(nm, ph, pw, pw2))} />
             <T mute size={14}>Для входа понадобятся телефон и пароль. По этому же номеру мы свяжемся с вами по заказу.</T>
           </>}
+          <PrivacyLink />
         </View>
       ) : (
         <View style={{ gap: 14 }}>
@@ -294,6 +316,7 @@ function MenuRow({ icon, title, note, num, onPress, chev = true, last }: { icon:
 export function Profile({ navigation }: any) {
   const s = useShop();
   const t = useTheme();
+  const [del, setDel] = useState(false);
   if (!s.session) return <Login />;
   const my = s.orders.filter(o => !['done', 'cancel'].includes(o.status)).sort((a, b) => b.date - a.date), nAct = my.length, ao = s.owner ? undefined : my[0];
   const av = (c: React.ReactNode) => <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: INK, alignItems: 'center', justifyContent: 'center' }}>{c}</View>;
@@ -329,6 +352,9 @@ export function Profile({ navigation }: any) {
         <MenuRow icon="logout" title="Выйти" chev={false} onPress={s.logout} />
       </View>
       <NotifCard />
+      <PrivacyLink />
+      <Pressable accessibilityRole="button" onPress={() => setDel(true)} style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}><T size={14} color={RED} style={{ textDecorationLine: 'underline' }}>Удалить аккаунт</T></Pressable>
+      <DeleteSheet visible={del} active={nAct} onClose={() => setDel(false)} />
     </Screen>
   );
 }
