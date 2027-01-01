@@ -245,6 +245,27 @@ test('Отмена возвращает 2 штуки к текущему ост�
   const stock = a.dbWrites.find((w) => w.name === 'products')?.data.stock;
   assert.equal(stock, stockBeforeCancellation + 2);
 });
+test('Удаляется только отменённый заказ, со второго нажатия и без изменения остатка', async () => {
+  const a = app();
+  Object.assign(a.S, { ...basket(), session: { role: 'owner', uid: 'own' } });
+  const o = { id: 'o', num: '1', status: 'work', items: [{ pid: 'A', qty: 2, unit: 100 }], goods: 200, total: 200 };
+  a.S.orders = [o];
+  const b = { dataset: { odel: 'o' } };
+  const press = () => a.fire('click', { closest: () => b });
+  await press();
+  await press();
+  await new Promise(setImmediate);
+  assert.equal(a.S.orders.length, 1);
+  o.status = 'cancel';
+  delete b.dataset.sure;
+  await press();
+  await new Promise(setImmediate);
+  assert.equal(a.S.orders.length, 1);
+  await press();
+  await new Promise(setImmediate);
+  assert.deepEqual([a.S.orders.length, a.S.products[0].stock], [0, 5]);
+  assert.deepEqual([...a.removed], ['o']);
+});
 test('Временная ошибка чтения профиля не приводит к записи пустых списков', async () => {
   const a = app(),
     collection = a.db.collection;
