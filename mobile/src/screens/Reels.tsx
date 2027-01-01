@@ -9,7 +9,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as VideoThumbnails from 'expo-video-thumbnails';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { File, Paths } from 'expo-file-system';
-import { ACC, BTN, INK, PHBG, useTheme } from '../theme';
+import { ACC, BTN, INK, PHBG, GUT, useTheme } from '../theme';
 import { abs, type Product, type Reel } from '../data';
 import { useShop } from '../store';
 import { Btn, Empty, Field, Glyph, Icon, imgSource, Photo, Radio, Sec, T, Sheet } from '../components/ui';
@@ -146,7 +146,7 @@ export function Reels({ route, navigation }: any) {
   );
 
   if (!a.length) return (
-    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: ins.top + 50, paddingHorizontal: 20 }}>
+    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: ins.top + 50, paddingHorizontal: GUT }}>
       <Empty icon="film" title={s.owner ? 'Пока нет ни одного рилса' : 'Скоро здесь появятся видео'}
         text={s.owner ? 'Загрузите короткое вертикальное видео о товаре. Покупатели увидят его здесь и на главной.' : 'Здесь будут короткие видео о наших товарах.'}>
         {s.owner && <View style={{ alignSelf: 'stretch', gap: 12, marginTop: 8 }}>
@@ -275,7 +275,7 @@ export function ReelsRow() {
   return (
     <>
       <Sec title="Рилсы" more="Все" onMore={() => nav.navigate('Reels')} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 10 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -GUT }} contentContainerStyle={{ paddingHorizontal: GUT, gap: 10 }}>
         {a.map(r => (
           <Pressable key={r.id} onPress={() => nav.navigate('Reels', { id: r.id })} accessibilityLabel={r.title || 'Видео'}
             style={{ width: 124, height: 214, borderRadius: 14, overflow: 'hidden', backgroundColor: INK }}>

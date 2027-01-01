@@ -1,31 +1,26 @@
-// Акции: товары со скидкой, промокод на первый заказ и цена от N штук. Всё берётся из товаров
-// и настроек магазина, поэтому раздел не пустеет, когда скидок на товары нет.
-import React, { useEffect, useId, useRef, useState } from 'react';
-import { Animated, Easing, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+// Акции: товары со скидкой и промокод на первый заказ. Оптовые цены — отдельный список (см. фильтр whole).
+import React, { useEffect, useId, useRef } from 'react';
+import { Animated, Easing, Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { SvgXml } from 'react-native-svg';
-import { ACC, GOLD, HOT, INK, TEAL } from '../theme';
+import { ACC, HOT, INK } from '../theme';
 import { type Product } from '../data';
 import { useShop } from '../store';
 import { firstOnly } from '../util';
 import { Glyph, Grad, Icon, imgSource, Photo, T } from './ui';
 
 type Deal =
-  | { k: 'sale' | 'opt'; id: string; p: Product }
+  | { k: 'sale'; id: string; p: Product }
   | { k: 'promo'; id: string; code: string; pct: number };
 
 export function useDeals(): Deal[] {
-  const s = useShop(), th = s.settings.th;
-  const live = s.products.filter(p => p.stock > 0);
-  const sale = live.filter(p => p.disc > 0).sort((a, b) => b.disc - a.disc).slice(0, 4);
-  const used = !s.owner && s.orders.some(o => o.status !== 'cancel');
-  const promo = used ? [] : s.promos.filter(firstOnly).slice(0, 1);
-  const save = (p: Product) => 1 - p.whole / s.retail(p);
-  const opt = live.filter(p => p.whole && p.whole < s.retail(p) && p.stock >= th).sort((a, b) => save(b) - save(a)).slice(0, sale.length > 1 ? 1 : 2);
+  const s = useShop();
+  const sale = s.products.filter(p => p.stock > 0 && p.disc > 0).sort((a, b) => b.disc - a.disc).slice(0, 4);
+  // промокод показываем, только когда известно, что он сработает
+  const promo = s.firstPromoAvailable && s.settingsReady ? s.promos.filter(firstOnly).slice(0, 1) : [];
   return [
     ...sale.map(p => ({ k: 'sale' as const, id: 's' + p.id, p })),
     ...promo.map(x => ({ k: 'promo' as const, id: 'c' + x.code, code: x.code, pct: x.pct })),
-    ...opt.map(p => ({ k: 'opt' as const, id: 'o' + p.id, p })),
   ];
 }
 
@@ -52,13 +47,13 @@ export function DealCard({ d, width }: { d: Deal; width: number }) {
   if (d.k === 'promo') {
     const on = s.ck.promo === d.code;
     return (
-      <Pressable disabled={s.owner} accessibilityRole="button" style={press}
+      <Pressable disabled={s.owner} accessibilityRole="button" style={st => [press(st), { backgroundColor: '#FFD151' }]}
         onPress={() => { s.setCk({ ...s.ck, promo: d.code }); s.toast(`Промокод ${d.code} применится при оформлении`); }}>
-        <Grad c={GOLD} /><Lamp />
+        <Lamp />
         <View style={text}>
           <T m size={14}>На первый заказ</T>
           <T h size={tight ? 40 : 46} style={{ marginTop: 2, marginBottom: 4 }}>−{d.pct}%</T>
-          <T style={{ lineHeight: 20 }}>{on ? 'Скидка учтётся в заказе' : 'Нажмите, и скидка учтётся в заказе'}</T>
+          <T style={{ lineHeight: 20 }}>{on ? 'Промокод применён' : 'Применить промокод'}</T>
           <View style={{ marginTop: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: INK, borderRadius: 20, minHeight: 40, paddingHorizontal: 16 }}>
             {on && <Icon n="ok" size={18} color={ACC} />}<T b size={14} color="#fff">{d.code}</T>
           </View>
@@ -66,44 +61,26 @@ export function DealCard({ d, width }: { d: Deal; width: number }) {
       </Pressable>
     );
   }
-  const { p } = d, src = imgSource(p), sale = d.k === 'sale';
+  const { p } = d, src = imgSource(p);
   // фото на белой плитке: так хорошо выглядят и фото без фона, и обычные
   const pic = Math.min(180, width * 0.42);
   return (
     <Pressable accessibilityRole="button" onPress={() => nav.navigate('Product', { id: p.id })} style={press}>
-      <Grad c={sale ? HOT : TEAL} />
+      <Grad c={HOT} />
       <View style={{ position: 'absolute', right: 14, top: 0, bottom: 0, justifyContent: 'center' }}>
         <View style={{ width: pic, height: pic, borderRadius: 22, backgroundColor: '#fff', padding: 6, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
           {src ? <Photo uri={src.uri} /> : <Glyph cat={p.cat} size={pic * 0.7} />}
         </View>
       </View>
       <View style={text}>
-        <T m size={14} color="#fff">{sale ? 'Скидка' : 'Оптовая цена'}</T>
-        {sale ? <T h size={tight ? 40 : 46} color="#fff" style={{ marginTop: 2, marginBottom: 4 }}>−{p.disc}%</T>
-          : <T h size={tight ? 21 : 24} color="#fff" style={{ marginTop: 4, marginBottom: 6 }}>От {s.settings.th} штук дешевле</T>}
+        <T m size={14} color="#fff">Скидка</T>
+        <T h size={tight ? 40 : 46} color="#fff" style={{ marginTop: 2, marginBottom: 4 }}>−{p.disc}%</T>
         <T color="#fff" numberOfLines={2} style={{ lineHeight: 20 }}>{p.name}</T>
         <View style={{ marginTop: 'auto', paddingTop: 10, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6 }}>
-          <T xb size={20} color="#fff">{s.money(sale ? s.retail(p) : p.whole)}</T>
-          <T size={14} color="#fff" style={{ textDecorationLine: 'line-through' }}>{s.money(sale ? p.price : s.retail(p))}</T>
+          <T xb size={20} color="#fff">{s.money(s.retail(p))}</T>
+          <T size={14} color="#fff" style={{ textDecorationLine: 'line-through' }}>{s.money(p.price)}</T>
         </View>
       </View>
     </Pressable>
   );
 }
-
-// Лента на главной
-export function DealsRow({ deals }: { deals: Deal[] }) {
-  const { width } = useWindowDimensions();
-  const [slide, setSlide] = useState(0);
-  const w = deals.length > 1 ? (width - 40) * 0.9 : width - 40;
-  return (
-    <>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={w + 12} decelerationRate="fast" style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}
-        onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => setSlide(Math.min(deals.length - 1, Math.round(e.nativeEvent.contentOffset.x / (w + 12))))} scrollEventThrottle={32}>
-        {deals.map(d => <DealCard key={d.id} d={d} width={w} />)}
-      </ScrollView>
-      {deals.length > 1 && <View style={st.dots}>{deals.map((d, i) => <View key={d.id} style={{ width: i === slide ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === slide ? INK : '#CFCFCF' }} />)}</View>}
-    </>
-  );
-}
-const st = StyleSheet.create({ dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 12 } });

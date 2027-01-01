@@ -76,17 +76,17 @@ export function Admin({ navigation, route }: any) {
     const act = s.orders.filter(o => o.status !== 'cancel'), rev = act.reduce((a, o) => a + o.total, 0);
     const low = s.products.filter(p => p.stock < 10).sort((a, b) => a.stock - b.stock);
     const top = s.products.map(p => [p, s.sold(p.id)] as const).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 5), mx = top[0] ? top[0][1] : 1;
-    const kpi = (v: string | number, l: string, go?: string, hot?: boolean) => <Pressable disabled={!go} onPress={() => go && setTab(go)} style={[card(t), { flex: 1, padding: width < 350 ? 12 : 16 }, hot && { backgroundColor: ACC, borderColor: ACC }]}><T xb size={width < 350 ? 18 : 24} numberOfLines={1} adjustsFontSizeToFit>{v}</T><T mute={!hot} size={14}>{l}</T></Pressable>, nn = s.orders.filter(o => o.status === 'new').length;
+    const kpi = (v: string | number, l: string, go?: string, hot?: boolean, first?: boolean) => <Pressable disabled={!go} onPress={() => go && setTab(go)} style={[card(t), { flex: 1, padding: width < 350 ? 12 : 16 }, hot ? { backgroundColor: ACC, borderColor: ACC } : first && { backgroundColor: '#FFF7DE', borderColor: '#F3E9C9' }]}><T xb size={width < 350 ? 18 : 24} numberOfLines={1} adjustsFontSizeToFit>{v}</T><T mute={!hot} size={14}>{l}</T></Pressable>, nn = s.orders.filter(o => o.status === 'new').length;
     body = <>
-      <NotifCard owner />
       <View style={{ gap: 12, marginBottom: 8 }}>
-        <View style={{ flexDirection: 'row', gap: 12 }}>{kpi(nn, plural(nn, 'новый заказ', 'новых заказа', 'новых заказов'), 'ord', nn > 0)}{kpi(act.length, plural(act.length, 'заказ', 'заказа', 'заказов') + ' всего', 'ord')}</View>
+        <View style={{ flexDirection: 'row', gap: 12 }}>{kpi(nn, plural(nn, 'новый заказ', 'новых заказа', 'новых заказов'), 'ord', nn > 0, true)}{kpi(act.length, plural(act.length, 'заказ', 'заказа', 'заказов') + ' всего', 'ord')}</View>
         <View style={{ flexDirection: 'row', gap: 12 }}>{kpi(s.money(rev), 'выручка')}{kpi(s.products.length, plural(s.products.length, 'товар', 'товара', 'товаров'), 'prod')}</View>
       </View>
       <ProfitCard />
+      <NotifCard owner />
       <Sec title="Заканчиваются" more="Все товары" onMore={() => setTab('prod')} />
       {low.length ? low.map(row) : <T mute size={14}>Все товары в достатке.</T>}
-      <Sec title="Продаётся лучше всего" />
+      <Sec title="Лидеры продаж" />
       {top.length ? top.map(([p, q]) => (
         <View key={p.id} style={{ marginBottom: 10 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}><T size={14} style={{ flex: 1 }}>{p.name}</T><T b size={14}>{q} шт</T></View>
@@ -272,13 +272,13 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
   const [cols, setCols] = useState<string[]>([]), [own, setOwn] = useState('');
   // m — проценты наценки; by помнит, что владелец ввёл сам: процент (m) или цену (p)
   const [c, setC] = useState({ cost: '', price: '', whole: '' });
-  const [cost0, setCost0] = useState('');
+  const [cost0, setCost0] = useState(''), [sup0, setSup0] = useState('');
   const [by, setBy] = useState<{ price: 'm' | 'p'; whole: 'm' | 'p' }>({ price: 'p', whole: 'p' });
   useEffect(() => {
     if (!p) return;
     setSure(false);
     setCols(colorsOf(base)); setOwn('');
-    setSup(base ? (s.supOf(base.id)?.id || '') : '');
+    const s0 = base ? (s.supOf(base.id)?.id || '') : ''; setSup(s0); setSup0(s0);
     const c0 = base ? s.costOf(base.id) : 0;
     const m0 = (v: number) => (c0 && v > 0 ? String(r1(markup(v, c0))) : '');
     setCost0(c0 ? String(c0) : ''); setBy({ price: 'p', whole: 'p' });
@@ -384,7 +384,7 @@ function EditSheet({ p, onClose }: { p: Product | 'new' | null; onClose: () => v
       if (!neu && was) data.created = daysAgo(s.settings.newDays + 1);
     }
     setBusy(true);
-    const ok = await s.saveProduct(base ? base.id : null, data, sup, c.cost !== cost0 ? Math.max(0, +c.cost || 0) : undefined, more === 'ok' ? pics : undefined);
+    const ok = await s.saveProduct(base, data, { sup: sup !== sup0 ? sup : undefined, cost: c.cost !== cost0 ? Math.max(0, +c.cost || 0) : undefined, cost0: +cost0 || 0, pics: more === 'ok' ? pics : undefined });
     setBusy(false);
     if (ok) onClose();
   }

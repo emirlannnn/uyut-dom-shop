@@ -5,7 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { ACC, INK, useTheme } from '../theme';
 import { colTx, plural, STAT, type Order } from '../data';
 import { type Proof, useShop } from '../store';
-import { authMsg, fmtPh, normPh, SAFE } from '../util';
+import { authMsg, fmtPh, normPh } from '../util';
 import { SmsSheet } from '../components/Sms';
 import { askPermission, permission, type Perm } from '../notify';
 import { Bar, Btn, card, Check, Empty, Field, Icon, IconBtn, OptRow, ProductImage, PwField, PwMatch, Screen, Seg, Sheet, T, WA_GREEN } from '../components/ui';
@@ -33,27 +33,27 @@ export function Login() {
   // на «Забыли пароль?» с неизвестным номером сервис отвечает no_account — предлагаем регистрацию
   const onSmsError = (e: any) => { if (e && e.code === 'sms/no_account') { setSms(null); later(() => setFg('none')); return true; } return false; };
   const waForgot = () => Linking.openURL(s.waUrl('Здравствуйте! Не помню пароль от аккаунта на этот номер. Помогите восстановить вход'));
-  const head = <View style={{ alignItems: 'center', paddingTop: 14, paddingBottom: 10 }}><HomeLogo h={184} /></View>;
+  const head = <View style={{ alignItems: 'center', paddingTop: 14, paddingBottom: 10 }}><HomeLogo h={102} /></View>;
   const go = (m: 'in' | 'reg' | 'own') => { setMode(m); setPh(''); setPw(''); setPw2(''); };
 
   if (mode === 'own') return (
-    <Screen plain>
+    <Screen>
       {head}
       <View style={{ gap: 14 }}>
         <T h size={26}>Вход для владельца</T>
         <Field label="Телефон владельца" value={ph} onChangeText={setPh} keyboardType="phone-pad" autoComplete="tel" />
         <PwField value={pw} onChangeText={setPw} autoComplete="current-password" />
         <Btn title="Войти" loading={busy} onPress={() => run(() => s.login(ph, pw.trim(), true))} />
-        <T mute size={14}>Аккаунт владельца один, создать второй нельзя.</T>
+        <T mute size={14}>Используйте номер, привязанный к магазину.</T>
         <Pressable onPress={() => go('in')} style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}><T style={{ textDecorationLine: 'underline' }}>Вход для покупателей</T></Pressable>
       </View>
     </Screen>
   );
 
   return (
-    <Screen plain>
+    <Screen>
       {head}
-      <Seg items={[['in', 'Вход'], ['reg', 'Регистрация']]} value={mode} onChange={k => go(k as any)} />
+      <Seg items={[['in', 'Вход'], ['reg', 'Регистрация']]} value={mode} pill onChange={k => go(k as any)} />
       {mode === 'reg' ? (
         <View style={{ gap: 14 }}>
           <T h size={26}>Создать аккаунт</T>
@@ -64,10 +64,10 @@ export function Login() {
           <PwMatch a={pw} b={pw2} />
           {s.smsOn ? <>
             <Btn title="Подтвердить номер" loading={busy} onPress={() => { const p = s.regCheck(nm, ph, pw, pw2); if (p) setSms({ kind: 'reg', ph: p }); }} />
-            <T mute size={14}>Подтвердите номер через Telegram, WhatsApp или SMS. По нему же можно будет восстановить пароль.</T>
+            <T mute size={14}>Номер нужен для входа и восстановления пароля.</T>
           </> : <>
             <Btn title="Создать аккаунт" loading={busy} onPress={() => run(() => s.register(nm, ph, pw, pw2))} />
-            <T mute size={14}>Входить вы будете по номеру телефона и паролю. По этому же номеру мы свяжемся с вами по заказу.</T>
+            <T mute size={14}>Для входа понадобятся телефон и пароль. По этому же номеру мы свяжемся с вами по заказу.</T>
           </>}
         </View>
       ) : (
@@ -86,8 +86,7 @@ export function Login() {
         {fg === 'wa' && <>
           <T h size={24}>Забыли пароль?</T>
           <T>Напишите нам в WhatsApp с того номера, на который зарегистрирован аккаунт. Так мы убедимся, что номер ваш.</T>
-          <T>Мы удалим старый аккаунт, и вы сразу зарегистрируетесь с этим же номером и новым паролем.</T>
-          <T mute size={14}>Адреса, избранное и история заказов начнутся заново. Уже оформленные заказы мы доставим.</T>
+          <T>Поддержка подскажет, как восстановить доступ. Не отправляйте пароли и коды подтверждения в чат.</T>
           {!!s.waNum() && <Btn icon="wa" title="Написать в WhatsApp" onPress={waForgot} />}
           <Btn kind="ghost" title="Закрыть" onPress={() => setFg(null)} />
         </>}
@@ -105,8 +104,7 @@ export function Login() {
           <PwField label="Повторите пароль" value={np2} onChangeText={setNp2} autoComplete="new-password" />
           <PwMatch a={np} b={np2} />
           <Btn title="Сохранить пароль" loading={busy} onPress={() => {
-            if (np.trim().length < 6) { s.toast('Пароль — минимум 6 символов'); return; }
-            if (np.trim() !== np2.trim()) { s.toast('Пароли не совпадают'); return; }
+            if (!s.pwCheck(np, np2)) return;
             run(async () => {
               try { await s.resetSms(normPh(fgPh), fgProof, np); setFg(null); }
               catch (e: any) { s.toast(authMsg(e)); if (/code_expired|too_many_tries|not_verified/.test(e && e.code)) setFg(null); }
@@ -123,14 +121,6 @@ export function Login() {
     </Screen>
   );
 }
-
-// Владельцу: что ещё сделать, чтобы его аккаунт ушёл с чужого домена
-const SAFEMSG = {
-  '': 'Выйдите и войдите снова, чтобы закончить защиту.',
-  rules: 'Сначала вставьте в Firebase новые правила базы. Затем выйдите и войдите снова.',
-  toggle: 'В Firebase откройте Authentication → Settings → User actions и снимите галочку «Email enumeration protection». Затем выйдите и войдите снова.',
-  busy: 'На ваш номер зарегистрирован второй аккаунт. В Firebase → Authentication удалите тот, чей адрес заканчивается на ' + SAFE + ', затем выйдите и войдите снова.',
-};
 
 // Подключить бота: сообщения о заказах приходят, даже когда приложение закрыто
 function TgCard({ owner }: { owner?: boolean }) {
@@ -163,7 +153,7 @@ function TgCard({ owner }: { owner?: boolean }) {
       <T b>{x.on ? 'Telegram подключён' : owner ? 'Новые заказы в Telegram' : 'Статус заказа в Telegram'}</T>
       <T mute size={13}>{!x.on ? 'Сообщения приходят, даже когда приложение закрыто. Откроется бот UiGo: нажмите «Старт».'
         : owner ? 'Каждый новый заказ придёт сообщением от бота UiGo.' : 'Статус каждого заказа придёт сообщением от бота UiGo.'}</T>
-      {x.on ? <Btn kind="ghost" title="Выключить" onPress={async () => { was.current = null; await load('off'); s.toast('Уведомления в Telegram выключены'); await load(); }} />
+      {x.on ? <Btn kind="ghost" title="Выключить" onPress={async () => { if (!await s.tgNotify('off')) { s.toast('Отключить Telegram не удалось. Повторите попытку'); return; } was.current = null; s.toast('Уведомления в Telegram выключены'); await load(); }} />
         : <Btn icon="tg" title="Получать в Telegram" onPress={() => { wait.current = Date.now() + 180e3; Linking.openURL(x.link!).catch(() => s.toast('Не получилось открыть Telegram')); }} />}
     </View>
   );
@@ -304,17 +294,10 @@ export function Profile({ navigation }: any) {
   if (!s.session) return <Login />;
   const my = s.orders.filter(o => !['done', 'cancel'].includes(o.status)).sort((a, b) => b.date - a.date), nAct = my.length, ao = s.owner ? undefined : my[0];
   const av = (c: React.ReactNode) => <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: INK, alignItems: 'center', justifyContent: 'center' }}>{c}</View>;
-  const safeCard = s.safe !== 'ok' && (
-    <View style={[card(t), { padding: 16, gap: 8, marginBottom: 14 }]}>
-      <T b>Аккаунт владельца ещё не защищён</T>
-      <T mute size={13}>{SAFEMSG[s.safe]}</T>
-    </View>
-  );
   if (s.owner) return (
     <Screen>
       <Bar noBack title="Профиль" />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8, marginBottom: 18 }}>{av(<Icon n="chart" size={28} color="#fff" />)}<View><T h size={23}>Владелец</T><T mute size={14}>{s.settings.name}</T></View></View>
-      {safeCard}
       <View style={[card(t), { paddingHorizontal: 16, paddingVertical: 4 }]}>
         <MenuRow icon="chart" title="Панель владельца" onPress={() => navigation.navigate('Adm')} />
         <MenuRow icon="logout" title="Выйти" chev={false} onPress={s.logout} />
