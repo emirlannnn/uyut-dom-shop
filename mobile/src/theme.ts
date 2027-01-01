@@ -1,12 +1,12 @@
-// Цвета — как на сайте (витрина 01.01.2027): белая шапка, жёлтая карусель новинок, цветные плитки разделов.
+// Цвета — как на сайте (v13, 01.01.2027, макет «Солнечный»): жёлтая шапка, под ней белый лист, цветные слайды новинок, солнечные плитки разделов.
 // Жёлтая кнопка — главное действие, красный — скидка, INK — текст и выбранное.
 // Сайт всегда светлый, поэтому и приложение всегда светлое.
 export const ACC = '#FFC72C';
-export const RED = '#BA321F';
-export const INK = '#221F18';
+export const RED = '#CF2F1E';
+export const INK = '#22150D';
 // цвета логотипа и заставки: логотип от дизайна страниц не зависит
 export const SPLASH_BG = '#0D0805'; // фон видео заставки
-export const BTN = '#FFCE3C';
+export const BTN = '#FFD02E';
 export const OK = '#126C43';
 export const WARN = '#8F5B00';
 // подложка под фото товаров, такая же на сайте (PHBG в index.html). Белая с 31.12.2026; старые фото с бежевым фоном
@@ -14,8 +14,8 @@ export const WARN = '#8F5B00';
 export const PHBG = '#FFFFFF';
 
 const light = {
-  dark: false, bg: '#ffffff', tile: '#F5F4F0', line: '#E8E6E0', edge: '#8A877E', rim: INK, ink: INK, mute: '#68645A',
-  btn: BTN, btnInk: INK, chipOn: INK, chipOnInk: '#ffffff', warnBg: '#F5F4F0', warnInk: INK,
+  dark: false, bg: '#ffffff', tile: '#F4F5F7', line: '#E6E2DE', edge: '#8F857D', rim: INK, ink: INK, mute: '#665A52',
+  btn: BTN, btnInk: INK, chipOn: INK, chipOnInk: '#ffffff', warnBg: '#F4F5F7', warnInk: INK,
   card: '#ffffff',
 };
 export type Theme = typeof light;
@@ -27,10 +27,11 @@ export const F = {
   // открытый пароль
   mono: 'JetBrainsMono_700Bold',
 };
-// переход цвета у баннера скидки
+// переходы цвета: шапка, скидка и первый слайд, второй и третий слайды, плитки разделов
+export const HEAD = ['#FFD754', ACC];
 export const HOT = ['#CF2F18', '#E4491C', '#FF8A2A'];
-// фон плиток разделов, как на сайте
-const TINT: Record<string, string> = { clean: '#E2F2F4', bath: '#E2F2F4', beauty: '#FAE7E3', decor: '#FAE7E3', textile: '#ECEDF9', storage: '#E9F1DD', kitchen: '#FFF0CB', light: '#FFF0CB' };
-export const tint = (cat: string) => TINT[cat] || '#F5F3EF';
+export const TEAL = ['#14665A', '#22836F'];
+export const GOLD = ['#FFC72C', '#FFA63D'];
+export const SUN = ['#FFF6DA', '#FFE9A8'];
 // поле страницы слева и справа
 export const GUT = 16;

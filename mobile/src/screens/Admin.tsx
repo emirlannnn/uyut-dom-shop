@@ -27,8 +27,7 @@ export function Admin({ navigation, route }: any) {
   useEffect(() => { if (route?.params?.tab) setTab(route.params.tab); }, [route?.params?.tab]);
   if (!s.owner) return <Screen><Bar noBack title="Панель владельца" /><Empty icon="chart" title="Только для владельца" /></Screen>;
 
-  const seg = <><Bar noBack title="Панель владельца" />
-    <Seg scroll items={[['sum', 'Сводка'], ['prod', 'Товары'], ['ord', 'Заказы', s.nNew || undefined], ['sup', 'Поставщики'], ['set', 'Настройки']]} value={tab} onChange={setTab} /></>;
+  const seg = <Seg scroll items={[['sum', 'Сводка'], ['prod', 'Товары'], ['ord', 'Заказы', s.nNew || undefined], ['sup', 'Поставщики'], ['set', 'Настройки']]} value={tab} onChange={setTab} />;
   const row = (p: Product) => (
     <View key={p.id} style={{ flexDirection: 'row', gap: 13, paddingVertical: 14, borderBottomWidth: 1, borderColor: t.line }}>
       <View style={{ width: 68 }}><ProductImage p={p} radius={14} /></View>
@@ -100,6 +99,7 @@ export function Admin({ navigation, route }: any) {
       <View><T mute size={13}>За эту неделю</T><T xb size={20}>{s.money(s.sadaka(0).sum)}</T></View>
       <Btn icon="heart" title="Садака 10%" style={{ flex: 1 }} onPress={() => setSad(true)} />
     </> : undefined}>
+      <Bar noBack title="Панель владельца" />
       {seg}{body}
       <SadakaSheet visible={sad} onClose={() => setSad(false)} />
       <EditSheet p={edit} onClose={() => setEdit(null)} />
@@ -110,7 +110,7 @@ export function Admin({ navigation, route }: any) {
 // Остаток на складе: мало — жёлтый, нет — красный
 function Stock({ n }: { n: number }) {
   const t = useTheme(), [bg, fg] = n === 0 ? ['#FBE6E0', '#A82318'] : n < 10 ? ['#FFF0C2', '#6B4400'] : [t.tile, t.ink];
-  return <View style={{ backgroundColor: bg, paddingHorizontal: 9, paddingVertical: 3 }}><T b size={13} color={fg}>{n === 0 ? 'Нет в наличии' : `${n} шт`}</T></View>;
+  return <View style={{ backgroundColor: bg, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 3 }}><T b size={13} color={fg}>{n === 0 ? 'Нет в наличии' : `${n} шт`}</T></View>;
 }
 function EditBtn({ name, onPress }: { name: string; onPress: () => void }) {
   const t = useTheme();

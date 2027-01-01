@@ -48,7 +48,7 @@ function Tabs({ navigation }: any) {
     <Tab.Navigator key={s.owner ? 'owner' : 'buyer'} screenOptions={{
       headerShown: false,
       tabBarActiveTintColor: t.ink, tabBarInactiveTintColor: t.mute,
-      tabBarStyle: { backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: t.line, elevation: 0, minHeight: 62 },
+      tabBarStyle: { backgroundColor: '#fff', borderTopWidth: 0, borderTopLeftRadius: 24, borderTopRightRadius: 24, boxShadow: '0 -4px 18px rgba(34,21,13,.1)', elevation: 0, minHeight: 64 },
       tabBarLabelStyle: { fontFamily: F.m, fontSize: width < 350 ? 10 : 12, marginHorizontal: -6 },
       tabBarItemStyle: { paddingHorizontal: 0 },
       tabBarBadgeStyle: badge,

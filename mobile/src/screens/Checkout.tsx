@@ -8,6 +8,7 @@ import { fmtPh } from '../util';
 import {
   Bar, Btn, card, Chip, Chips, Empty, Field, Icon, IconBtn, Lbl, OptCard, OptLine, OptRow, ProductImage, Qty, Screen, Sheet, T,
 } from '../components/ui';
+import { Offer } from '../components/ProductCard';
 import { ColorChips, ColorName } from '../components/Colors';
 
 export function Cart({ navigation }: any) {
@@ -17,18 +18,18 @@ export function Cart({ navigation }: any) {
   if (!s.lines.length) return (
     <Screen>{head}<Empty icon="cart" title="Корзина пуста" text="Выберите товары в каталоге.">
       <Btn title="В каталог" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => navigation.navigate('Cats')} />
-    </Empty></Screen>
+    </Empty><Offer /></Screen>
   );
   let tot = 0;
   const rows = s.lines.map(({ k, p, col, pick, q }) => {
     const id = p.id;
     if (q <= 0) return (
-      <View key={k} style={{ flexDirection: 'row', gap: 14, paddingVertical: 16, borderBottomWidth: 1, borderColor: t.line }}>
+      <View key={k} style={{ flexDirection: 'row', gap: 12, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: t.line, borderRadius: 20 }}>
         <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 92 }}><ProductImage p={p} color={pick ? '' : col} radius={14} /></Pressable>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
             <T b size={16} onPress={() => navigation.navigate('Product', { id })} style={{ flex: 1, lineHeight: 21 }}>{p.name}</T>
-            <View style={{ marginTop: -10, marginRight: -10 }}><IconBtn n="trash" label="Удалить" color={t.mute} onPress={() => s.removeFromCart(k)} /></View>
+            <View style={{ marginTop: -8, marginRight: -8 }}><IconBtn n="trash" label="Удалить" color={t.mute} onPress={() => s.removeFromCart(k)} /></View>
           </View>
           {pick && p.stock > 0 ? <>
             <T m size={14} color={RED} style={{ marginBottom: 6 }}>{col ? `Цвета «${col}» больше нет, выберите другой` : 'Выберите цвет'}</T>
@@ -43,12 +44,12 @@ export function Cart({ navigation }: any) {
     const all = s.inCart(id), u = s.unitFor(p, all), opt = all >= s.settings.th && !!p.whole && u < s.retail(p), left = s.settings.th - all;
     tot += u * q;
     return (
-      <View key={k} style={{ flexDirection: 'row', gap: 14, paddingVertical: 16, borderBottomWidth: 1, borderColor: t.line }}>
+      <View key={k} style={{ flexDirection: 'row', gap: 12, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: t.line, borderRadius: 20 }}>
         <Pressable onPress={() => navigation.navigate('Product', { id })} style={{ width: 92 }}><ProductImage p={p} color={pick ? '' : col} radius={14} /></Pressable>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
             <T b size={16} onPress={() => navigation.navigate('Product', { id })} style={{ flex: 1, lineHeight: 21 }}>{p.name}</T>
-            <View style={{ marginTop: -10, marginRight: -10 }}><IconBtn n="trash" label="Удалить" color={t.mute} onPress={() => s.removeFromCart(k)} /></View>
+            <View style={{ marginTop: -8, marginRight: -8 }}><IconBtn n="trash" label="Удалить" color={t.mute} onPress={() => s.removeFromCart(k)} /></View>
           </View>
           {!!col && <ColorName n={col} />}
           <T mute size={14}>{s.money(u)} за шт{opt ? <T b size={14} color={OK}>  оптовая цена</T> : null}</T>
@@ -73,7 +74,7 @@ export function Cart({ navigation }: any) {
       }} />
     </>}>
       {head}{rows}
-      <View style={{ flexDirection: 'row', gap: 12, padding: 14, marginVertical: 12, borderRadius: 14, backgroundColor: t.tile }}><Icon n="truck" size={22} /><T mute size={14} style={{ flex: 1, lineHeight: 20 }}>{s.term('dT')}: {s.shipM('std')}, самовывоз бесплатно. Способ и адрес выберете на следующем шаге.</T></View>
+      <View style={{ flexDirection: 'row', gap: 12, padding: 14, marginBottom: 12, borderRadius: 20, backgroundColor: t.tile }}><Icon n="truck" size={22} /><T mute size={14} style={{ flex: 1, lineHeight: 20 }}>{s.term('dT')}: {s.shipM('std')}, самовывоз бесплатно. Способ и адрес выберете на следующем шаге.</T></View>
     </Screen>
   );
 }
