@@ -469,12 +469,13 @@ const notFound=(t,d)=>`<div class="empty"><svg viewBox="0 0 140 140"><rect x="30
 function search(){
  return`<div class="bar"><button class="ib" data-back aria-label="Назад">${ic('back')}</button><div class="sbox" style="flex:1">${ic('search')}<input id="sq" type="search" placeholder="Поиск товаров" value="${esc(st.q)}" aria-label="Поиск" enterkeyhint="search"><button data-qx aria-label="Очистить">${ic('x')}</button></div></div><div id="sres">${sBody()}</div>`;
 }
-const searchHints=()=>[...new Set(popular().filter(p=>p.stock>0).map(p=>String(p.name||'').trim().replace(/[.]$/,'')).filter(t=>t&&t.length<=38))].slice(0,5);
+// популярные товары с фото: из поиска сразу открывается товар
+const searchHints=()=>popular().filter(p=>p.stock>0).slice(0,6);
 function sBody(){
  const q=st.q,r=recent(),res=q.trim()?filtered(q):null,pop=res?[]:searchHints();
  if(res)return`${tools(res.length)}${res.length?grid(res):notFound('Ничего не нашли',fCount()?'Попробуйте убрать фильтры или изменить запрос.':'Проверьте, нет ли опечатки, или спросите у нас.')+(waNum()&&!owner()?`<button class="btn ghost" data-waq>${WAI}Спросить в WhatsApp</button>`:'')}`;
  return`${r.length?`<div class="recent"><h3>Недавние</h3><button class="more" data-rclear>Очистить</button></div>`+r.map((t,i)=>`<div class="rrow"><button class="t" data-rq="${esc(t)}">${esc(t)}</button><button class="ib" data-rqdel="${i}" aria-label="Удалить">${ic('x')}</button></div>`).join(''):''}
- ${pop.length?`<div class="sec"><h2>Быстрый поиск</h2></div><div class="chips wrap">${pop.map(t=>`<button class="chip" data-rq="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:''}
+ ${pop.length?`<div class="sec"><h2>Быстрый поиск</h2></div><div class="chips qs">${pop.map(p=>`<button data-open="${p.id}">${img(p)}<span><b>${esc(p.name)}</b><small>${money(retail(p))}</small></span></button>`).join('')}</div>`:''}
  <div class="sec"><h2>Разделы</h2></div>${cTiles()}`;
 }
 function addRecent(q){q=q.trim();if(!q)return;const r=recent();const i=r.indexOf(q);if(i>=0)r.splice(i,1);r.unshift(q);r.length=Math.min(r.length,8);save()}
@@ -528,7 +529,7 @@ function detail(){
  ${w?`<div class="tiers" id="tiers"><div><small>1–${S.settings.th-1} шт</small><b>${money(r)}</b></div><div><small>от ${S.settings.th} шт</small><b>${money(w)}</b></div></div>`:''}
  ${cs.length?`<div class="lbl" id="cols">Цвет${k?': '+esc(colOf(k)):''}</div><div class="chips wrap" role="radiogroup" aria-label="Цвет">${cs.map(c=>{const n=cart()[keyOf(p.id,c)]||0,on=k===keyOf(p.id,c);return`<button class="chip clr ${on?'on':''}" data-col="${esc(c)}" role="radio" aria-checked="${on}">${dot(c)}${esc(c)}${n&&!owner()?`, ${n} шт`:''}</button>`}).join('')}</div>`:''}
  <div class="qrow"><span>Количество</span><div class="qty"><button data-dq="-1" aria-label="Меньше">−</button><input id="dq" type="number" inputmode="numeric" value="${inC||1}" min="1" aria-label="Количество"><button data-dq="1" aria-label="Больше">+</button></div></div><div id="dqn"></div>
- <div class="foot"><div class="in"><div class="tot"><small>Итого</small><b id="dqt"></b></div>${owner()?`<button class="btn" data-ep="${p.id}">${ic('edit')}Изменить товар</button>`:`<button class="btn" id="dqb" data-addq="${p.id}" ${p.stock>0?'':'disabled'}>${p.stock>0?'В корзину':'Нет в наличии'}</button>`}</div></div>
+ <div class="foot"><div class="in"><div class="tot"><small>Итого</small><b id="dqt"></b></div>${owner()?`<button class="btn" data-ep="${p.id}">${ic('edit')}Изменить товар</button>`:`<button class="btn buy" id="dqb" data-addq="${p.id}" ${p.stock>0?'':'disabled'}>${p.stock>0?'В корзину':'Нет в наличии'}</button>`}</div></div>
  ${owner()?(()=>{const s=supOf(p.id);return`<div class="note row2"><span>Поставщик: <b>${s?esc(s.name):'нет, свой товар'}</b><br><small class="muted">Видите только вы</small></span>${s?`<button class="sm" data-sup="${s.id}">Открыть</button>`:''}</div>`})():''}
  ${p.desc?`<div class="lbl">Описание</div><p class="desc">${esc(p.desc)}</p>`:''}
  ${owner()?'':`<div class="info"><div>${ic('truck')}<span>${esc(term('dT'))}: ${shipTx()}</span></div><div>${ic('box')}<span>${esc(term('pT'))}</span></div><div>${ic('wallet')}<span>${esc(term('oT'))}: ${esc(term('oX').replace(/^./,c=>c.toLowerCase()))}</span></div></div>`}
@@ -585,14 +586,14 @@ const dqKey=p=>{const cs=colorsOf(p),c=cs.length===1?cs[0]:(st.col||{})[p.id];re
 const dqOther=(p,k)=>lines().filter(l=>l.p.id===p.id&&l.k!==k).reduce((a,l)=>a+l.q,0);
 function dqSum(){const p=P(cur().id),i=document.getElementById('dq');if(!p||!i)return;const k=dqKey(p),oth=dqOther(p,k),q=Math.max(1,Math.floor(+i.value)||1),u=unitFor(p,q+oth);
  document.getElementById('dqt').textContent=money(u*q);
- const b=document.getElementById('dqb'),n=k&&cart()[k]||0;if(b&&p.stock>0)b.textContent=!k?'Выберите цвет':!n?'В корзину':n===q?'Открыть корзину':`Изменить на ${q} шт`;
+ const b=document.getElementById('dqb'),n=k&&cart()[k]||0;if(b&&p.stock>0)b.textContent=!k?'Выберите цвет':!n?'В корзину':n===q?'Открыть корзину':`Изменить на ${q} шт`;if(b)b.classList.toggle('in',!!k&&n>0&&n===q);
  const left=S.settings.th-q-oth,w=wholeOf(p),cheap=availableWholesale(p),t=document.getElementById('tiers');
  if(t)[...t.children].forEach((x,i)=>x.classList.toggle('on',i===(left>0?0:1)));
  document.getElementById('dqn').textContent=!cheap?'':left>0?(q+oth>1?`Ещё ${left} шт, и каждая будет по ${money(w)}${colorsOf(p).length>1?'. Цвета можно смешивать':''}`:''):`Оптовая цена: экономия ${money((retail(p)-u)*q)}`}
 
 
 // На пустых экранах сразу есть что выбрать
-const offer=()=>{const a=popular().filter(p=>p.stock>0).slice(0,4);return a.length?`<div class="sec"><h2>Популярное</h2>${more('data-list="all"')}</div>${grid(a)}`:''};
+const offer=(skip=[])=>{const a=popular().filter(p=>p.stock>0&&!skip.includes(p)).slice(0,4);return a.length?`<div class="sec"><h2>Популярное</h2>${more('data-list="all"')}</div>${grid(a)}`:''};
 function cartView(){
  const ls=lines();
  const head=`<div class="bar"><h1>Корзина</h1><button class="ib" data-go="search" aria-label="Поиск">${ic('search')}</button></div>`;
@@ -609,7 +610,7 @@ function cartView(){
   ${!opt&&availableWholesale(p)&&left>0?`<div class="hint">Добавьте ещё ${left} шт, и каждая будет по ${money(wholeOf(p))}</div>`:''}
   <div class="bot"><b class="pr">${money(u*q)}</b><div class="qty"><button data-cq="${key}" data-d="-1" aria-label="Меньше">−</button><input type="number" inputmode="numeric" data-ci="${key}" value="${q}" aria-label="Количество"><button data-cq="${key}" data-d="1" aria-label="Больше">+</button></div></div></div></div>`}).join('');
  const n=ls.reduce((a,l)=>a+Math.max(0,l.q),0);
- return head+`<div class="cols2"><div>${rows}</div><aside><p class="cnote">${ic('truck')}<span>${esc(term('dT'))}: ${shipM('std')}, самовывоз бесплатно. Способ и адрес выберете на следующем шаге.</span></p><div class="foot up"><div class="in"><div class="tot"><small>${n} ${plural(n,'товар','товара','товаров')}</small><b>${money(tot)}</b></div><button class="btn" data-checkout ${tot>0||noColor()?'':'disabled'}>Оформить заказ</button></div></div></aside></div><div class="fgap"></div>`;
+ return head+`<div class="cols2"><div>${rows}</div><aside><p class="cnote">${ic('truck')}<span>${esc(term('dT'))}: ${shipM('std')}, самовывоз бесплатно. Способ и адрес выберете на следующем шаге.</span></p><div class="foot up"><div class="in"><div class="tot"><small>${n} ${plural(n,'товар','товара','товаров')}</small><b>${money(tot)}</b></div><button class="btn buy" data-checkout ${tot>0||noColor()?'':'disabled'}>Оформить заказ</button></div></div></aside></div><div class="fgap"></div>`;
 }
 
 function calc(){
@@ -634,7 +635,7 @@ function checkout(){
  <div class="ocard">${k.items.map(i=>`<div class="oline">${img(P(i.pid),'ph',i.colors&&i.colors[0]?i.colors[0].n:'')}<span class="tx">${esc(i.name)}<small>${i.qty} шт × ${money(i.unit)}${i.opt?', опт':''}</small>${colTx(i)?`<small>${esc(colTx(i))}</small>`:''}</span><b>${money(i.qty*i.unit)}</b></div>`).join('')}
  <button class="orow" data-go="promo">${ic('tag')}<span class="tx">${k.pr?`<b>Промокод ${esc(k.pr.code)}</b><small>Скидка ${k.pr.pct}%</small>`:'<b>Есть промокод?</b>'}</span>${ic('chev','i chev')}</button></div></div>
  <aside><div class="sum"><div><span>Товары</span><b>${money(k.goods)}</b></div>${k.disc?`<div><span>Скидка по промокоду</span><b>−${money(k.disc)}</b></div>`:''}<div><span>${pick?'Самовывоз':'Доставка'}</span><b>${k.ship?money(k.ship):'Бесплатно'}</b></div><div class="big"><span>Итого</span><b>${money(k.total)}</b></div></div>
- <div class="foot"><div class="in"><div class="tot"><small>К оплате</small><b>${money(k.total)}</b></div>${pick||ad?`<button class="btn" data-confirm ${k.items.length?'':'disabled'}>Заказать</button>`:'<button class="btn" data-go="addr">Указать адрес</button>'}</div></div></aside></div><div class="fgap"></div>`;
+ <div class="foot"><div class="in"><div class="tot"><small>К оплате</small><b>${money(k.total)}</b></div>${pick||ad?`<button class="btn buy" data-confirm ${k.items.length?'':'disabled'}>Заказать</button>`:'<button class="btn buy" data-go="addr">Указать адрес</button>'}</div></div></aside></div><div class="fgap"></div>`;
 }
 const inCk=()=>st.stack.some(x=>x.v==='checkout');
 function addrView(){
@@ -774,7 +775,7 @@ function ordersView(){
 }
 function favsView(){
  const a=favs().map(P).filter(Boolean);
- return`<div class="bar">${st.stack.length>1?`<button class="ib" data-back aria-label="Назад">${ic('back')}</button>`:''}<h1>Избранное</h1></div>`+(a.length?grid(a):`<div class="empty">${ic('heart')}<h3>Пока пусто</h3><p>Нажмите на сердечко у товара, чтобы сохранить его.</p></div>`+offer());
+ return`<div class="bar">${st.stack.length>1?`<button class="ib" data-back aria-label="Назад">${ic('back')}</button>`:''}<h1>Избранное</h1></div>`+(a.length?grid(a)+(a.length<5?offer(a):''):`<div class="empty">${ic('heart')}<h3>Пока пусто</h3><p>Нажмите на сердечко у товара, чтобы сохранить его.</p></div>`+offer());
 }
 
 function profile(){
@@ -816,7 +817,7 @@ function login(){
 function admin(){
  if(!owner())return login();
  const seg=`<div class="bar"><h1>Панель владельца</h1></div><div class="seg">${[['sum','Сводка'],['prod','Товары'],['ord','Заказы'],['sup','Поставщики'],['set','Настройки']].map(([k,t])=>`<button data-adm="${k}" class="${st.adm===k?'on':''}">${t}${k==='ord'&&nNew()?`<em>${nNew()}</em>`:''}</button>`).join('')}</div>`;
- if(st.adm==='prod')return seg+`<button class="btn" data-newp>${ic('plus')}Добавить товар</button><div class="sbox" style="margin:14px 0 6px">${ic('search')}<input id="aq" type="search" placeholder="Найти товар" value="${esc(st.aq||'')}"></div><div id="alist">${admList()}</div>`;
+ if(st.adm==='prod')return seg+`<button class="btn" data-newp>${ic('plus')}Добавить товар</button><div class="sbox" style="margin:14px 0 6px">${ic('search')}<input id="aq" type="search" placeholder="Найти товар" aria-label="Найти товар" value="${esc(st.aq||'')}"></div><div id="alist">${admList()}</div>`;
  if(st.adm==='sup'){const a=sups(),fromS=S.products.filter(p=>supOf(p.id)).length;
   return seg+`<button class="btn" data-newsup>${ic('plus')}Добавить поставщика</button><p class="muted" style="margin:12px 0 4px">Этот раздел видите только вы, покупатели поставщиков не видят.</p>
   ${a.length?`<div class="kpis" style="margin:10px 0 6px"><div class="kpi"><b>${a.length}</b><span>${plural(a.length,'поставщик','поставщика','поставщиков')}</span></div><div class="kpi"><b>${fromS}</b><span>${plural(fromS,'товар','товара','товаров')} от них</span></div></div>`+a.map(supRow).join(''):`<div class="empty">${ic('truck')}<h3>Поставщиков пока нет</h3><p>Добавьте фирму или человека, у которого берёте товары.</p></div>`}`}
@@ -997,10 +998,10 @@ const fgoUp=()=>{
  b.textContent=fgo();
 };
 function filterSheet(start=st.f){
- const f=filterDraft={...start,cats:[...start.cats]};
+ const f=filterDraft={...start,cats:[...start.cats]},rs=S.products.map(retail).filter(x=>x>0),lo=rs.length?Math.min(...rs):'',hi=rs.length?Math.max(...rs):'';
  sheet(`<div class="sheet-title"><h3>Фильтры</h3><button type="button" class="ib" data-close aria-label="Закрыть фильтры">${ic('x')}</button></div>
- <div class="lbl" style="margin:0">Категории</div><div class="chips wrap">${shopSections().map(c=>`<button class="chip ${f.cats.includes(c.id)?'on':''}" data-sfc="${c.id}">${c.n}</button>`).join('')}</div>
- <div class="lbl" style="margin:0">Цена</div><div class="f2"><label>от<input type="number" inputmode="numeric" id="fmin" value="${esc(f.min)}"></label><label>до<input type="number" inputmode="numeric" id="fmax" value="${esc(f.max)}"></label></div>
+ <div class="lbl" style="margin:0">Категории</div><div class="chips wrap">${CATS.filter(c=>f.cats.includes(c.id)||shopSections().includes(c)).map(c=>`<button class="chip ${f.cats.includes(c.id)?'on':''}" data-sfc="${c.id}">${c.n}</button>`).join('')}</div>
+ <div class="lbl" style="margin:0">Цена</div><div class="f2"><label>от<input type="number" inputmode="numeric" id="fmin" placeholder="${lo}" value="${esc(f.min)}"></label><label>до<input type="number" inputmode="numeric" id="fmax" placeholder="${hi}" value="${esc(f.max)}"></label></div>
  <div class="lbl" style="margin:0">Сортировка</div><div class="chips wrap">${SORTS.map(([k,t])=>`<button class="chip ${f.sort===k?'on':''}" data-ssort="${k}">${t}</button>`).join('')}</div>
  <div class="lbl" style="margin:0">Показать</div><div class="chips wrap">${[['sale','Скидки'],['whole','Оптовые цены'],['neu','Новинки'],['stock','В наличии']].map(([k,t])=>`<button class="chip ${f[k]?'on':''}" data-sflag="${k}">${t}</button>`).join('')}</div>
  <div class="two fend"><button class="btn ghost" data-freset>Сбросить</button><button class="btn" data-fapply id="fgo">${fgo()}</button></div>`);

@@ -579,3 +579,20 @@ section.coll>.sec{margin:0 14px 6px}section.coll .more{gap:8px;font-weight:600;c
  .hl-lamp,.hl-glow,.ban>svg.lamp g,.sheet,.cnt.bump,.heart.on svg.i,.skel i,.skel u{animation:none}
  .btn,.chip,.tabs button{transition:none}
 }
+
+/* v15. Красный ведёт к покупке, жёлтый для остальных действий, тёмный значит «уже в корзине» */
+.btn.buy{background:var(--red);color:#fff}.btn.buy.in{background:var(--ink)}
+.btn:disabled{opacity:1;background:var(--tile);color:var(--mute);box-shadow:none}
+.crow .addc:not(.in){background:var(--red);color:#fff}
+/* фото товара на белом, как на карточке */
+.pd .hero{background:#fff;border:1px solid var(--line)}.pd .hero:has(img)::after{display:none}
+/* корзина: счётчик всегда справа */
+.row .bot .pr{font-size:18px}.row .bot .qty{margin-left:auto}.row .top>button:first-child{min-height:44px;margin-top:-4px}.row .qty input[type=number]{width:36px}
+.lbar select{min-height:44px}.srow i.on{color:#C98200}.srow i.half{background-image:linear-gradient(90deg,#C98200 50%,#D0D0D0 50%)}.rsum .bars u{background:#C98200}.rsum .bars small{font-size:12px}
+/* быстрый поиск: товар с фото и ценой */
+.app .chips.qs{margin:0 calc(var(--gut)*-1);padding:2px var(--gut);scroll-snap-type:x proximity;scroll-padding:0 var(--gut)}
+.qs button{flex:0 0 228px;display:flex;align-items:center;gap:11px;padding:8px 12px 8px 8px;border:1px solid var(--line);border-radius:16px;background:#fff;text-align:left;scroll-snap-align:start}
+.qs .ph{flex:none;width:60px;border-radius:10px}.qs .ph img{padding:4px}.qs span{min-width:0}
+.qs b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.3;font-weight:600}.qs small{display:block;margin-top:3px;font-size:14px;color:var(--mute)}
+/* компьютер: подборка занимает всю ширину */
+@media(min-width:900px){.crowl .card{flex:1 0 224px;max-width:420px}.crowl .cbody>.ph{aspect-ratio:auto;height:210px}}
