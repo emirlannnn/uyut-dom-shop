@@ -292,49 +292,108 @@ const shopSections = () => {
  return CATS.filter(c => populated.has(c.id));
 };
 const availableWholesale = p => p.stock >= S.settings.th && wholeOf(p) > 0 && wholeOf(p) < retail(p);
-const bagArt = `<svg class="bags" viewBox="0 0 270 224" aria-hidden="true" fill="none">
- <ellipse cx="146" cy="203" rx="114" ry="10" fill="#b75d15" opacity=".19"/>
- <g transform="rotate(11 181 113)">
-  <path d="M161 86V44C161 3 214 4 214 44V81" stroke="#523721" stroke-width="6"/>
-  <path fill="#154D43" d="M123 62L221 56L243 70L249 179L143 191L117 176Z"/>
-  <path d="M123 62L221 56L243 70L145 78Z" fill="#0E352A"/>
-  <path d="M145 78L243 70L249 179L143 191Z" fill="#287463"/>
-  <path d="M129 67L130 165L144 190L116 176Z" fill="#0C3D35"/>
-  <path d="M172 88V56C172 11 221 13 221 53V84" stroke="#37271B" stroke-linecap="round" stroke-width="6"/>
-  <path d="M172 88V56C172 11 221 13 221 53V84" stroke="#997049" stroke-linecap="round" stroke-width="1.3"/>
-  <path d="M185 106Q225 116 246 164L248 179L162 188Z" fill="#1C6254"/>
- </g>
- <g transform="rotate(-10 114 140)">
-  <path d="M65 97V55C65 7 129 9 129 55V84" stroke="#56371F" stroke-width="7"/>
-  <path d="M38 75L155 68L182 81L193 194L62 200L27 177Z" fill="#C47932"/>
-  <path d="M38 75L155 68L182 81L65 91Z" fill="#995625"/>
-  <path d="M65 91L182 81L193 194L62 200Z" fill="#FFF7E2"/>
-  <path d="M50 84L46 168L62 199L27 177Z" fill="#D79548"/>
-  <path d="M27 177L46 168L62 199Z" fill="#EAAC58"/>
-  <path d="M65 91L182 81L183 89L65 99Z" fill="#FFE7B4"/>
-  <path d="M91 105V69C91 20 152 20 152 65V101" stroke="#2B2117" stroke-linecap="round" stroke-width="7"/>
-  <path d="M90 105V69C90 20 151 20 151 65V101" stroke="#966C46" stroke-linecap="round" stroke-width="1.6"/>
-  <text x="74" y="160" fill="#2A1A0E" font-family="Georgia,serif" font-weight="bold" font-size="38" letter-spacing="-2">UiGo</text>
- </g>
- <path d="M141 67Q175 31 211 114" stroke="#433122" stroke-width="2.6"/>
- <g transform="rotate(14 209 150)">
-  <path d="M176 127L199 105H218L241 127V190Q241 197 234 197H183Q176 197 176 190Z" fill="#EB512A"/>
-  <circle cx="208" cy="118" r="5" fill="#83270F"/>
-  <path d="M208 118L206 97" stroke="#473321" stroke-width="2.6" stroke-linecap="round"/>
-  <g stroke="#fff" stroke-width="5" stroke-linecap="round"><circle cx="197" cy="147" r="6"/><circle cx="220" cy="171" r="6"/><path d="M222 139L195 179"/></g>
- </g>
- </svg>`;
+function arrivalCarousel(items) {
+ if (!items.length) return '';
+ const many=items.length>1;
+ return `<section class="arrivals" aria-label="Новинки" aria-roledescription="карусель">
+ <button class="arrivals-title" data-list="neu" aria-label="Все новинки"><span>Новинки ${ic('chev')}</span></button>
+ <div class="banners">${items.map((p,i)=>`<button class="arrival" data-open="${esc(p.id)}" ${i?'inert':''}>
+ <span class="arrival-copy"><strong>${esc(p.name)}</strong><b>${esc(money(retail(p)))}</b></span>
+ <span class="arrival-photo">${src(p)?`<img alt="" src="${esc(src(p))}" ${i?'loading="lazy"':'fetchpriority="high"'}>`:glyph(p.cat)}</span>
+ </button>`).join('')}</div>
+ ${many?`<div class="arrival-nav">
+ <button data-slide="-1" aria-label="Предыдущая новинка">${ic('back')}</button>
+ <span class="arrival-count"><span>1</span> / ${items.length}</span>
+ <button data-slide="1" aria-label="Следующая новинка">${ic('chev')}</button>
+ <button data-rotate aria-label="Остановить прокрутку"></button>
+ </div>`:''}</section>`;
+}
+let unmountArrivals;
+function mountArrivals() {
+ unmountArrivals?.();
+ unmountArrivals=null;
+ const box=document.querySelector('.arrivals');
+ if(!box)return;
+ const rail=box.querySelector('.banners'), slides=[...rail.children], n=slides.length;
+ if(n<2)return;
+ const count=box.querySelector('.arrival-count span'), toggle=box.querySelector('[data-rotate]');
+ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+ const page=cur();
+ let index=0, touching=false, timer, snapTimer;
+ const width=()=>rail.getBoundingClientRect().width;
+ const align=()=>{
+  if(rail.isConnected&&!touching && Math.abs(rail.scrollLeft-index*width())>1)
+   rail.scrollLeft=index*width();
+ };
+ const observer=window.ResizeObserver && new ResizeObserver(align);
+ observer?.observe(rail);
+ unmountArrivals=()=>{
+  clearTimeout(timer);
+  clearTimeout(snapTimer);
+  observer?.disconnect();
+ };
+ const paused=()=>page.stopRotation ?? reduced.matches;
+ function update(i) {
+  slides[index].inert=true;
+  index=i;
+  slides[i].inert=false;
+  page.arrival=slides[i].dataset.open;
+  count.textContent=String(i+1);
+ }
+ function move(delta) {
+  clearTimeout(snapTimer);
+  const next=(index+delta+n)%n;
+  const smooth=!reduced.matches && Math.abs(index-next)===1;
+  rail.scrollTo({left:next*width(),behavior:smooth?'smooth':'instant'});
+  schedule();
+ }
+ function schedule() {
+  if(!box.isConnected)return;
+  clearTimeout(timer);
+  if(paused()||touching)return;
+  timer=setTimeout(()=>{
+   const rect=box.getBoundingClientRect();
+   if(document.hidden||document.querySelector('#splash,#mbg')||
+      box.querySelector('.arrival:focus-visible')||rect.bottom<=0||rect.top>=innerHeight){schedule();return}
+   move(1);
+  },5000);
+ }
+ function playback() {
+  toggle.setAttribute('aria-label',paused()?'Включить прокрутку':'Остановить прокрутку');
+  toggle.innerHTML=paused()?ic('play'):'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>';
+  schedule();
+ }
+ const saved=slides.findIndex(s=>s.dataset.open===page.arrival);
+ if(saved>0){rail.scrollLeft=saved*width();update(saved)}
+ rail.addEventListener('scroll',()=>{
+  if(!rail.clientWidth)return;
+  const i=Math.max(0,Math.min(n-1,Math.round(rail.scrollLeft/width())));
+  if(i!==index)update(i);
+  clearTimeout(snapTimer);
+  snapTimer=setTimeout(align,220);
+  schedule();
+ },{passive:true});
+ rail.addEventListener('pointerdown',()=>{touching=true;schedule()});
+ const release=()=>{if(touching){touching=false;schedule()}};
+ for(const event of ['pointerup','pointercancel','pointerleave'])rail.addEventListener(event,release);
+ box.querySelectorAll('[data-slide]').forEach(btn=>btn.onclick=()=>move(Number(btn.dataset.slide)));
+ toggle.onclick=()=>{page.stopRotation=!paused();playback()};
+ box.addEventListener('keydown',e=>{
+  if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+  e.preventDefault();
+  const dir=e.key==='ArrowRight'?1:-1;
+  box.querySelector('[data-slide="'+dir+'"]').focus({preventScroll:true});
+  move(dir);
+ });
+ playback();
+}
 function storeHighlights() {
  if(CLOUD && !st.ready) return '';
- const offers = deals();
- if (S.products.some(availableWholesale)) offers.unshift(`<button class="wholesale" data-list="whole">
-  <span class="offer-copy"><strong>Оптовые цены</strong> <span>От ${S.settings.th} шт. одного товара</span>
-  <span class="offer-link">Смотреть цены ${ic('chev')}</span></span>${bagArt}</button>`);
- const cats = shopSections();
- if (!offers.length && !cats.length) return '';
- return `<div class="highlights ${offers.length && cats.length===2?'pair':''}">
- ${offers.length?`<div class="offers"><div class="banners" id="bans">${offers.join('')}</div>
- ${offers.length>1?`<div class="pager"><button data-slide="-1" aria-label="Предыдущее предложение">${ic('back')}</button><div class="dots" id="dots">${offers.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div><button data-slide="1" aria-label="Следующее предложение">${ic('chev')}</button></div>`:''}</div>`:''}
+ const items=S.products.filter(p=>p.stock>0 && isNew(p)).sort((a,b)=>b.created-a.created);
+ const cats=shopSections();
+ if(!items.length&&!cats.length)return '';
+ return `<div class="highlights ${items.length && cats.length===2?'pair':''}">
+ ${arrivalCarousel(items)}
  ${cats.length?`<div class="aisles" aria-label="Категории">${cats.map(c=>`<button data-list="cat:${c.id}" class="aisle ${c.id}">${cPic(c.id)}<span>${c.n}</span>${ic('chev')}</button>`).join('')}</div>`:''}</div>`;
 }
 const storeSearch = () => `<button class="sbox" data-go="search" aria-label="Найти товар">${ic('search')}<span>Найти товар</span></button>`;
@@ -342,13 +401,10 @@ const popular = () => [...S.products].sort((a,b)=>(b.stock>0)-(a.stock>0)||sold(
 function home(){
  const ao=myOrders().filter(actOrd).sort((a,b)=>b.date-a.date)[0];
  const pop=popular();
- const neu=pop.filter(isNew).sort((a,b)=>b.created-a.created);
- const recent=pop.length>8 ? neu.filter(x=>!pop.slice(0,8).includes(x)).slice(0,4) : [];
  return`<div class="bar storefront">${hLogo()}${storeSearch()}${favBtn()}</div>
  ${ao?`<button class="ostrip" data-tabgo="orders">${ic('truck')}<span class="tx"><b>Заказ №${esc(ao.num)}</b><small>${ao.status==='new'?'Принят':esc(STAT[ao.status])}, ${money(ao.total)}</small></span>${ic('chev')}</button>`:''}
  ${storeHighlights()}
  ${pop.length?`<div class="sec"><h2>${pop.length>8?'Популярное':'Все товары'}</h2>${pop.length>8?more('data-list="all"','Все товары'):`<button class="more" data-browse>${ic('filter')}Фильтры</button>`}</div>${grid(pop.slice(0,8))}`:CLOUD&&!st.ready?`<div class="sec"><h2>Товары</h2></div>${skel()}`:st.off?`<div class="empty">${ic('box')}<h3>Нет связи с магазином</h3><p>Проверьте подключение. Товары появятся, когда связь восстановится.</p></div>`:`<div class="empty">${ic('box')}<h3>Товаров пока нет</h3>${owner()?'<button class="btn" data-adm="prod">Добавить товар</button>':waNum()?`<button class="btn ghost" data-wa>${WAI}Уточнить наличие</button>`:''}</div>`}
- ${recent.length?`<div class="sec"><h2>Новинки</h2>${more('data-list="neu"')}</div>${grid(recent)}`:''}
  ${reelsHome()}
  ${owner()?'':terms()}`;
 }
@@ -1032,7 +1088,7 @@ function render(){
  if(v==='product'){dqSum();galGo()}
  if(v==='reels')reelsMount();else if(rObs){rObs.disconnect();rObs=null}
  if(v==='search'){const i=document.getElementById('sq');if(i&&!st.q)i.focus()}
- const b=document.getElementById('bans');if(b)b.addEventListener('scroll',()=>{const i=Math.round(b.scrollLeft/b.clientWidth);[...document.querySelectorAll('#dots i')].forEach((d,j)=>d.classList.toggle('on',i===j))},{passive:true});
+ mountArrivals();
 }
 
 // id — ключ корзины: товар или товар|цвет
@@ -1087,12 +1143,6 @@ document.addEventListener('click',e=>{
  if('addnew' in d){st.addNew=true;render();document.getElementById('aS').focus();return}
  if('catalog' in d){catSheet();return}
  if('browse' in d){filterSheet(EMPTY_F());return}
- if(d.slide){
-  const rail=document.getElementById('bans');if(!rail)return;
-  const width=rail.clientWidth, n=rail.children.length;
-  const next=(Math.round(rail.scrollLeft/width)+Number(d.slide)+n)%n;
-  rail.scrollTo({left:next*width,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return
- }
  if(d.list){closeS();push('list',{},()=>{st.f={...EMPTY_F(),sale:d.list==='sale',whole:d.list==='whole',neu:d.list==='neu',cats:d.list.startsWith('cat:')?[d.list.slice(4)]:[]}});return}
  if(d.fc!==undefined){st.f.cats=d.fc?[d.fc]:[];render();return}
  if('filter' in d){filterSheet();return}
