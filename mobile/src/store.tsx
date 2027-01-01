@@ -666,6 +666,11 @@ function useShopState() {
           if (prev.value !== x.cost) tr.set(costRef, { name: 'Себестоимость (служебное)', pids: [], costs: { [ref.id]: { [Math.max(Date.now(), prev.at + 1)]: x.cost } } }, { merge: true });
         }
         if (!base) tr.set(ref, patch); else if (Object.keys(patch).length) tr.update(ref, patch);
+        // цена для проверки заказов уходит той же записью: иначе, пока она не дошла, заказы отклоняются
+        if (fresh.p && fresh.s && (!base || ['price', 'whole', 'disc'].some(k => k in patch))) {
+          const all = productsRef.current, full = { ...all.find(y => y.id === ref.id), ...patch, id: ref.id } as Product;
+          tr.set(doc(db, 'meta', 'prices'), priceBook([...all.filter(y => y.id !== ref.id), full], settingsRef.current));
+        }
         if (pics && ch) { if (pics.length) tr.set(picRef(ref.id), { pics }); else tr.delete(picRef(ref.id)); }
       });
     } catch (e: any) { if (e && e.inventory) toast(e.message); else cErr(e); return false; }
