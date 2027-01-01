@@ -123,7 +123,7 @@ function app({ cloud = true, denied = false, cached = null } = {}) {
   assert.ok(end > 0);
   const expose = `
   globalThis.api={ S, st, calc, save, setCart, cart, placeOrder, validPassword, costAt, saveCost,
-    cloudInit, deals, safePlace,
+    cloudInit, deals, safePlace, pushCard, pushReg,
     useDB(){FB={db,auth}},
     waitFor(p){safePlace=()=>p}
   };
@@ -159,6 +159,7 @@ function app({ cloud = true, denied = false, cached = null } = {}) {
     });
   return {
     ...ctx.api,
+    ctx,
     db,
     auth,
     removed,
@@ -631,4 +632,81 @@ test('В браузере сохраняется только корзина', (
   a.S.addrs[shopper.phone] = [{ id: 'private' }];
   a.save();
   assert.deepEqual(JSON.parse(a.stored()), { carts: basket().carts });
+});
+
+function pushApp(role = 'owner') {
+  const a = app();
+  a.S.session = { ...shopper, role };
+  const N = { permission: 'default', requestPermission: async () => (N.permission = 'granted') };
+  const msg = { getToken: async () => 'device-test' };
+  Object.assign(a.ctx.window, { Notification: N, PushManager: class {} });
+  a.ctx.navigator.serviceWorker = { ready: Promise.resolve({}) };
+  a.ctx.firebase.messaging = Object.assign(() => msg, { isSupported: async () => true });
+  a.ctx.firebase.firestore.FieldValue.arrayUnion = (value) => [value];
+  return { a, N, msg };
+}
+
+for (const role of ['owner', 'user']) {
+  test('Нажатие кнопки push запрашивает разрешение и сохраняет устройство ' + role, async () => {
+    const { a, N } = pushApp(role);
+    assert.match(a.pushCard(role === 'user'), /data-notif/);
+    const click = a.click({ notif: '' });
+    assert.equal(N.permission, 'granted');
+    assert.match(a.pushCard(), /Разрешить/);
+    await click;
+    assert.equal(a.dbWrites.length, 1);
+    const write = a.dbWrites[0];
+    assert.equal(write.name, 'users');
+    assert.equal(write.id, shopper.uid);
+    assert.equal(write.data.fcm[0], 'device-test');
+    assert.equal(write.data.isOwner, role === 'owner');
+    assert.match(a.pushCard(), /включены на этом устройстве/);
+  });
+}
+test('При отказе, закрытии и зависании запроса push есть понятное объяснение', async () => {
+  for (const option of ['denied', 'default', 'hang', 'error']) {
+    const { a, N } = pushApp();
+    N.requestPermission = () => {
+      if (option === 'hang') return new Promise(() => {});
+      if (option === 'error') throw Error('permission');
+      return Promise.resolve(option);
+    };
+    const click = a.click({ notif: '' });
+    if (option === 'hang') a.tick(30000);
+    await click;
+    assert.match(a.pushCard(), option === 'denied' ? /заблокировал/ : /Попробовать снова/);
+    assert.equal(a.dbWrites.length, 0);
+  }
+});
+test('Если Firebase не записал устройство, можно повторить подключение', async () => {
+  const { a } = pushApp();
+  a.db.collection = () => ({
+    doc: () => ({
+      set: async () => {
+        throw Error('offline');
+      },
+    }),
+  });
+  await a.click({ notif: '' });
+  assert.match(a.pushCard(), /Повторить подключение/);
+  assert.ok(!a.notes.includes('Уведомления включены'));
+});
+test('Двойной клик и смена аккаунта не переносят push на другой аккаунт', async () => {
+  const { a, N } = pushApp();
+  let calls = 0;
+  N.requestPermission = async () => {
+    calls++;
+    return 'granted';
+  };
+  const both = Promise.all([a.click({ notif: '' }), a.click({ notif: '' })]);
+  a.auth.currentUser = { uid: 'other' };
+  await both;
+  assert.equal(calls, 1);
+  assert.equal(a.dbWrites.length, 0);
+});
+test('Нет поддержки push — видна инструкция вместо неработающей кнопки', async () => {
+  const { a } = pushApp();
+  delete a.ctx.window.PushManager;
+  assert.match(a.pushCard(), /Safari/);
+  assert.doesNotMatch(a.pushCard(), /data-notif/);
 });
