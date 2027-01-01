@@ -1,6 +1,6 @@
 // Отзывы (оценка 1–5 звёзд) и история покупок — как на сайте
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 import { ACC, INK, SUN, useTheme } from '../theme';
 import { cardKey, colorsOf, plural, type Product, type Review } from '../data';
 import { useShop } from '../store';
@@ -80,6 +80,11 @@ function ReviewItem({ r, mine }: { r: Review; mine: boolean }) {
       {(s.owner || mine) && (
         <Pressable onPress={() => { if (!sure) { setSure(true); return; } s.deleteReview(r.id); }} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderColor: t.edge, backgroundColor: t.card, borderRadius: 22, paddingHorizontal: 12, minHeight: 44 }}>
           <Icon n="trash" size={16} /><T m size={14}>{sure ? 'Нажмите ещё раз, чтобы удалить' : 'Удалить'}</T>
+        </Pressable>
+      )}
+      {!s.owner && !mine && !!r.text && !!s.waNum() && (
+        <Pressable accessibilityRole="button" onPress={() => Linking.openURL(s.waUrl(`Здравствуйте! Жалоба на отзыв о товаре «${s.P(r.pid)?.name || r.pid}», автор ${r.name || 'Покупатель'}, ${new Date(r.date).toLocaleDateString('ru-RU')}. Причина: `))} style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
+          <T mute size={14} style={{ textDecorationLine: 'underline' }}>Пожаловаться</T>
         </Pressable>
       )}
     </View>
