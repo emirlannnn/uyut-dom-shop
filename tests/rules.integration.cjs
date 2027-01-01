@@ -7,6 +7,7 @@ const {
   writeBatch,
   serverTimestamp,
   updateDoc,
+  deleteDoc,
   runTransaction,
 } = require('firebase/firestore');
 const { ref, uploadBytes } = require('firebase/storage');
@@ -117,6 +118,8 @@ async function run() {
     await worker.default.scheduled({}, local);
     for (const k of ['pos:at', 'pos:stAt']) assert.ok(memory.get(k)?.position.name.endsWith(oid), k);
     await worker.default.scheduled({}, local);
+    await assertFails(deleteDoc(doc(db, order)));
+    await assertSucceeds(deleteDoc(doc(shop, order)));
     console.log('OK: Worker events, actual REST pagination cursors');
     console.log('OK: Firestore, stock, orders, user profiles, supplier and Storage roles');
   } finally {

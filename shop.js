@@ -741,6 +741,25 @@ async function changeOrderStatus(t){
  }catch(e){if(e.inventory)toast(e.message);else cErr(e)}
  finally{statusPending.delete(id);t.disabled=false;if(cur().v==='adm')render()}
 }
+// Удаляем только отменённый заказ: его товар уже вернулся на склад, поэтому остатки здесь не трогаем
+async function deleteOrder(id){
+ const o=S.orders.find(x=>x.id===id);
+ if(!owner()||!o||o.status!=='cancel'||statusPending.has(id)){render();return}
+ statusPending.add(id);
+ try{
+  if(CLOUD){
+   const db=FB.db,ref=db.collection('orders').doc(id);
+   await db.runTransaction(async tr=>{
+    const doc=await tr.get(ref);
+    if(doc.exists&&doc.data().status!=='cancel')inventoryError('Статус уже изменён. Проверьте заказ');
+    if(doc.exists)tr.delete(ref);
+   });
+  }
+  S.orders=S.orders.filter(x=>x.id!==id);save();
+  toast('Заказ №'+o.num+' удалён');
+ }catch(e){if(e.inventory)toast(e.message);else cErr(e)}
+ finally{statusPending.delete(id);if(cur().v==='adm'||cur().v==='orders')render()}
+}
 const NEXT={new:['work','Начать сборку'],work:['ship','Передать в доставку'],ship:['done','Отметить доставленным']};
 const actOrd=o=>!['done','cancel'].includes(o.status);
 function ordWarn(o){const w=[],sum=(o.items||[]).reduce((a,i)=>a+i.unit*i.qty,0);
@@ -767,7 +786,8 @@ function ordCard(o,adm){
  <div class="ot"><span>Итого${o.ship?`<small>с доставкой ${money(o.ship)}</small>`:''}</span><b>${money(o.total)}</b></div>
  ${!adm?(actOrd(o)?(waNum()?`<button class="btn ghost" data-wao="${esc(o.num)}">${WAI}Вопрос по заказу</button>`:''):`<button class="btn ghost" data-rep="${esc(o.id)}">${ic('redo')}Повторить заказ</button>`):''}
  ${adm&&NEXT[o.status]?`<button class="btn" data-next="${esc(o.id)}">${NEXT[o.status][1]}</button>`:''}
- ${adm?`<label class="ost">Статус<select data-ost="${esc(o.id)}">${Object.entries(STAT).map(([k,t])=>`<option value="${k}" ${o.status===k?'selected':''}>${t}</option>`).join('')}</select></label>`:''}</div>`;
+ ${adm?`<label class="ost">Статус<select data-ost="${esc(o.id)}">${Object.entries(STAT).map(([k,t])=>`<option value="${k}" ${o.status===k?'selected':''}>${t}</option>`).join('')}</select></label>`:''}
+ ${adm&&o.status==='cancel'?`<button class="btn red" data-odel="${esc(o.id)}">Удалить заказ</button>`:''}</div>`;
 }
 function ordersView(){
  if(!me()||owner())return bar('Мои заказы')+`<div class="empty">${ic('orders')}<h3>Войдите, чтобы видеть заказы</h3><button class="btn" data-tabgo="me">Войти</button></div>`;
@@ -1215,6 +1235,7 @@ document.addEventListener('click',e=>{
  if(d.pay){st.ck.pay=d.pay;render();return}
  if('confirm' in d){t.disabled=true;t.textContent='Оформляем…';Promise.resolve(placeOrder()).finally(()=>{if(cur().v==='checkout')render()});return}
  if(d.next){const o=S.orders.find(x=>x.id===d.next),s=[...document.querySelectorAll('[data-ost]')].find(x=>x.dataset.ost===d.next);if(o&&s&&NEXT[o.status]){t.disabled=true;s.value=NEXT[o.status][0];s.dispatchEvent(new Event('change',{bubbles:true}))}return}
+ if(d.odel){if(t.dataset.sure){t.disabled=true;deleteOrder(d.odel)}else{t.dataset.sure='1';t.textContent='Нажмите ещё раз, чтобы удалить'}return}
  if(d.wao){window.open(waUrl('Здравствуйте! Вопрос по заказу №'+d.wao),'_blank','noopener');return}
  if(d.rep){const o=myOrders().find(x=>x.id===d.rep);if(!o)return;let miss=0,ok=0;(o.items||[]).forEach(i=>{const p=P(i.pid);if(!p||!(p.stock>0)){miss++;return}const c=cart();st.oid='';((i.colors||[]).length&&colorsOf(p).length?i.colors:[{n:'',q:i.qty}]).forEach(x=>{const k=x.n?keyOf(p.id,x.n):cardKey(p);const before=c[k]||0;setCart(k,before+x.q);if((c[k]||0)<before+x.q)miss++});ok++});save();if(!ok){toast('Этих товаров сейчас нет в наличии');return}tab('cart');toast(miss?'Добавили только доступное количество':'Товары из заказа в корзине');return}
  if(d.myf){st.myF=d.myf;render();return}
@@ -1264,7 +1285,7 @@ function placeOrder(){
  if(CLOUD)return cloudPlace(k,a);
  k.items.forEach(i=>P(i.pid).stock-=i.qty);
  const u=prof();
- const num=String(1000+S.orders.length+1);
+ const num=String(S.orders.reduce((a,o)=>Math.max(a,+o.num||0),1000)+1);
  S.orders.push({id:uid(),num,phone:me().phone,name:u.name||'',contact:me().phone,addr:a.name+': '+a.text,items:k.items,goods:k.goods,ship:k.ship,shipName:k.sh.n,promo:k.pr?k.pr.code:'',disc:k.disc,payName:(PAY.find(x=>x.id===st.ck.pay)||PAY[0]).n,total:k.total,status:'new',date:Date.now()});
  S.carts[key()]={};st.ck.promo='';save();
  st.myF='active';tab('orders',true);

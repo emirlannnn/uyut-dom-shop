@@ -9,8 +9,8 @@ self.addEventListener('install', (e) => {
         c.addAll([
           './',
           'index.html',
-          'shop.css?v=28',
-          'shop.js?v=28',
+          'shop.css?v=29',
+          'shop.js?v=29',
           'firebase-config.js',
           'manifest.webmanifest',
           'icons/icon-192.png',
