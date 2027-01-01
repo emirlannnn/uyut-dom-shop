@@ -82,13 +82,15 @@ export function Corners() {
     </View>
   );
 }
-// Фото разделов, такие же на сайте (папка cat/)
+// Фото разделов, по несколько предметов на каждом, такие же на сайте (папка cat/)
 const CAT_PIC: Record<string, any> = {
   kitchen: require('../../assets/cat/kitchen.webp'), textile: require('../../assets/cat/textile.webp'), storage: require('../../assets/cat/storage.webp'), clean: require('../../assets/cat/clean.webp'),
   decor: require('../../assets/cat/decor.webp'), light: require('../../assets/cat/light.webp'), bath: require('../../assets/cat/bath.webp'), beauty: require('../../assets/cat/beauty.webp'), sale: require('../../assets/cat/sale.webp'),
 };
+// size — ширина, картинки шириной 330 и высотой 240
+const RATIO = 240 / 330;
 export function CatPic({ id, size }: { id: string; size: number }) {
-  return CAT_PIC[id] ? <Image source={CAT_PIC[id]} style={{ width: size, height: size }} resizeMode="contain" accessible={false} /> : <Glyph cat={id} size={size} />;
+  return CAT_PIC[id] ? <Image source={CAT_PIC[id]} style={{ width: size, height: size * RATIO }} resizeMode="contain" accessible={false} /> : <Glyph cat={id} size={size * RATIO} />;
 }
 
 export const imgSource = (p: Product) => (p.img ? { uri: p.img } : null);

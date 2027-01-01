@@ -60,17 +60,18 @@ const rows = <X,>(a: X[], n: number) => a.reduce<(X | null)[][]>((r, x, i) => { 
 // Разделы плитками: на вкладке «Каталог», в шторке и в поиске. Пустые разделы не показываем.
 // Первая плитка — акции, внизу строка «Оптовые цены»
 export function CatTiles({ onPick }: { onPick: (id: string) => void }) {
-  const s = useShop(), { width } = useWindowDimensions(), tight = width <= 350, pic = tight ? 70 : 84;
+  const s = useShop(), { width } = useWindowDimensions(), tight = width <= 350, cols = width >= 600 ? 4 : 3;
+  const pic = Math.min(150, (width - GUT * 2 - 10 * (cols - 1)) / cols - 12); // почти во всю ширину плитки
   const deals = useDeals().length > 0, opt = s.products.some(s.availableWholesale), th = s.settings.th;
   const a = [...(deals ? [{ id: 'sale', n: 'Акции' }] : []), ...s.sections()];
   return (
     <View style={{ gap: 10 }}>
-      {rows(a, width >= 600 ? 4 : 3).map((r, k) => (
+      {rows(a, cols).map((r, k) => (
         <View key={k} style={{ flexDirection: 'row', gap: 10 }}>
           {r.map((c, i) => c ? (
             <Pressable key={c.id} onPress={() => onPick(c.id)} accessibilityRole="button" style={({ pressed }) => ({ flex: 1, height: tight ? 118 : 134, borderRadius: 22, overflow: 'hidden', paddingHorizontal: tight ? 8 : 12, paddingVertical: 11, opacity: pressed ? 0.8 : 1 })}>
               <Grad c={c.id === 'sale' ? HOT : SUN} angle={c.id === 'sale' ? 'd' : 'v'} />
-              <View style={{ position: 'absolute', right: 5, bottom: 5 }}><CatPic id={c.id} size={pic} /></View>
+              <View style={{ position: 'absolute', right: 6, bottom: 8 }}><CatPic id={c.id} size={pic} /></View>
               <T xb size={tight ? 12 : 15} color={c.id === 'sale' ? '#fff' : undefined} numberOfLines={2} style={{ lineHeight: tight ? 16 : 18, letterSpacing: -0.3 }}>{c.n}</T>
             </Pressable>
           ) : <View key={i} style={{ flex: 1, paddingHorizontal: tight ? 8 : 12 }} />)}
@@ -93,7 +94,7 @@ export function Aisles({ onPick }: { onPick: (id: string) => void }) {
         <View key={k} style={{ flexDirection: 'row', gap: 10 }}>
           {r.map((c, i) => c ? (
             <Pressable key={c.id} onPress={() => onPick(c.id)} accessibilityRole="button" style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, opacity: pressed ? 0.8 : 1 })}>
-              <View style={{ alignSelf: 'stretch', height: h, borderRadius: 24, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}><Grad c={['#FFF3CC', '#FFE28A']} angle="v" /><CatPic id={c.id} size={h * 0.82} /></View>
+              <View style={{ alignSelf: 'stretch', height: h, borderRadius: 24, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}><Grad c={['#FFF3CC', '#FFE28A']} angle="v" /><CatPic id={c.id} size={Math.min(h * 1.18, (width - GUT * 2 - 10 * (cols - 1)) / cols - 10)} /></View>
               <T m size={width <= 350 ? 12 : 13} numberOfLines={2} style={{ textAlign: 'center', lineHeight: 16 }}>{c.n}</T>
             </Pressable>
           ) : <View key={i} style={{ flex: 1 }} />)}
