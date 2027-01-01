@@ -628,6 +628,21 @@ function useShopState() {
     catch (e: any) { if (e && e.inventory) toast(e.message); else cErr(e); }
     finally { statusPending.delete(o.id); }
   }
+  // Удаляем только отменённый заказ: его товар уже вернулся на склад, поэтому остатки здесь не трогаем
+  async function deleteOrder(o: Order) {
+    if (!owner || o.status !== 'cancel' || statusPending.has(o.id)) return;
+    statusPending.add(o.id);
+    const ref = doc(db, 'orders', o.id);
+    try {
+      await runTransaction(db, async tr => {
+        const d = await tr.get(ref);
+        if (d.exists() && d.data().status !== 'cancel') inventoryError('Статус уже изменён. Проверьте заказ');
+        if (d.exists()) tr.delete(ref);
+      });
+      toast('Заказ №' + o.num + ' удалён');
+    } catch (e: any) { if (e && e.inventory) toast(e.message); else cErr(e); }
+    finally { statusPending.delete(o.id); }
+  }
   // ---- дополнительные фото товара: грузим, только когда их нужно показать
   const picC = useRef<Record<string, { at?: number; list: Pic[]; pr: Promise<Pic[]> }>>({}).current;
   const [, picTick] = useState(0);
@@ -811,7 +826,7 @@ function useShopState() {
     lines, inCart, needColor, pickColor, toggleFav, setCart, removeFromCart, repeatOrder, toCart, addRecent, delRecent, clearRecent, addAddr, delAddr,
     reviews, revsOf, rstat, myRev, boughtIn, saveReview, deleteReview,
     login, register, pwCheck, logout, profErr, retryProfile: () => onUserRef.current(auth.currentUser), smsOn, smsSend, smsCheck, vConfig, vStart, vStatus, tgNotify, regCheck, registerSms, resetSms,
-    placeOrder, setStatus, saveProduct, deleteProduct, saveSettings, loadPics, photosOf, photoFor,
+    placeOrder, setStatus, deleteOrder, saveProduct, deleteProduct, saveSettings, loadPics, photosOf, photoFor,
   };
 }
 

@@ -64,6 +64,7 @@ export function Admin({ navigation, route }: any) {
           {NEXT[o.status] && <Btn title={NEXT[o.status]![1]} onPress={() => s.setStatus(o, NEXT[o.status]![0])} />}
           <T m size={14} style={{ marginBottom: -6 }}>Статус</T>
           <Chips wrap>{(Object.keys(STAT) as Status[]).map(k => <Chip key={k} title={STAT[k]} on={o.status === k} onPress={() => s.setStatus(o, k)} />)}</Chips>
+          {o.status === 'cancel' && <DeleteOrder o={o} />}
         </OrderCard>
       )) : <Empty title="Заказов нет" />}
     </>;
@@ -195,6 +196,16 @@ function ProfitCard() {
     <CalcBox rows={[['Продано товаров на', s.money(x.rev)], ['Себестоимость', s.money(x.cost)]]} total={x.profit} />
     <T mute size={12} style={{ marginTop: 8 }}>Со скидками по промокодам, без доставки и отменённых заказов.{x.no ? ` Не посчитано: ${s.money(x.miss)} — у ${x.no} ${plural(x.no, 'товара', 'товаров', 'товаров')} не указана себестоимость.` : ''}</T>
   </>;
+}
+
+// Удаление в два нажатия, как у товара и поставщика
+function DeleteOrder({ o }: { o: Order }) {
+  const s = useShop();
+  const [sure, setSure] = useState(false), [busy, setBusy] = useState(false);
+  return <Btn kind="red" disabled={busy} title={sure ? 'Нажмите ещё раз, чтобы удалить' : 'Удалить заказ'} onPress={async () => {
+    if (!sure) { setSure(true); return; }
+    setBusy(true); await s.deleteOrder(o); setBusy(false); setSure(false);
+  }} />;
 }
 
 function OrderWarn({ o }: { o: Order }) {
