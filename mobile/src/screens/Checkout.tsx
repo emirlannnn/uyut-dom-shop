@@ -17,7 +17,7 @@ export function Cart({ navigation }: any) {
   const head = <Bar noBack title="Корзина" right={<IconBtn n="search" label="Поиск" onPress={() => navigation.navigate('Search')} />} />;
   if (!s.lines.length) return (
     <Screen>{head}<Empty icon="cart" title="Корзина пуста" text="Выберите товары в каталоге.">
-      <Btn title="В каталог" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => navigation.navigate('Cats')} />
+      <Btn title="В каталог" onPress={() => navigation.navigate('Cats')} />
     </Empty><Offer /></Screen>
   );
   let tot = 0;

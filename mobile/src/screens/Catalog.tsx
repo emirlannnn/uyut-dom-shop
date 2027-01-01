@@ -37,7 +37,7 @@ export function Home({ navigation }: any) {
   const ao = s.session && !s.owner ? [...s.orders].sort((a, b) => b.date - a.date).find(o => !['done', 'cancel'].includes(o.status)) : null;
   return (
     <SearchPage top={<>
-      <HomeLogo h={width <= 370 ? 76 : 88} edge />
+      <HomeLogo h={width <= 370 ? 76 : 92} edge />
       <View style={{ flex: 1, alignItems: 'flex-end' }}>{!!hi && <><T size={13}>Здравствуйте</T><T h size={17} numberOfLines={1}>{hi}</T></>}</View>
       <View style={{ marginRight: -8 }}><FavBtn /></View>
     </>}>
@@ -58,8 +58,8 @@ export function Home({ navigation }: any) {
         {pop.length > 0 ? <PopBlock items={pop} onAll={() => open()} onFilter={() => setFo(true)} />
           : !s.loaded ? !s.loadErr && <Skeleton />
           : !s.loadErr && <Empty icon="box" title="Товаров пока нет" text={s.owner ? 'Добавьте первый товар, и он сразу появится на витрине.' : undefined}>
-              {s.owner ? <Btn title="Добавить товар" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => navigation.navigate('Adm', { tab: 'prod' })} />
-                : !!s.waNum() && <Btn kind="ghost" icon="wa" title="Уточнить наличие" style={{ alignSelf: 'stretch', marginHorizontal: 40 }} onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по магазину ' + (s.settings.name || 'UiGo')))} />}
+              {s.owner ? <Btn title="Добавить товар" style={{ alignSelf: 'stretch' }} onPress={() => navigation.navigate('Adm', { tab: 'prod' })} />
+                : !!s.waNum() && <Btn kind="ghost" icon="wa" title="Уточнить наличие" style={{ alignSelf: 'stretch' }} onPress={() => Linking.openURL(s.waUrl('Здравствуйте! Вопрос по магазину ' + (s.settings.name || 'UiGo')))} />}
             </Empty>}
         <ReelsRow />
         {!s.owner && <Terms />}
@@ -76,7 +76,7 @@ function Colls({ items, onPick }: { items: Product[]; onPick: (id: string) => vo
       <View key={c} style={{ marginTop: 18, marginHorizontal: 12 - GUT, borderRadius: 28, overflow: 'hidden', paddingTop: 8, paddingBottom: 14 }}>
         <Grad c={[...bg]} />
         <Pressable onPress={() => onPick(c)} accessibilityRole="button" accessibilityLabel={'Все: ' + title} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 14, marginBottom: 4 }}>
-          <T h size={22} style={{ flex: 1 }}>{title}</T><T b size={14}>Все</T>
+          <T h max size={23} style={{ flex: 1 }}>{title}</T><T b size={14}>Все</T>
           <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon n="chev" size={16} sw={2} /></View>
         </Pressable>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 14 }}>

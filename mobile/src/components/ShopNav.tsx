@@ -10,11 +10,11 @@ import { useDeals } from './Deals';
 import { Btn, CatPic, Chip, Chips, Corners, Grad, Head, Icon, IconBtn, Sheet, T } from './ui';
 
 // Поле поиска в шапке: открывает экран поиска
-export function SearchBox() {
-  const t = useTheme(), nav = useNavigation<any>();
+export function SearchBox({ h = 50 }: { h?: number }) {
+  const nav = useNavigation<any>();
   return (
-    <Pressable onPress={() => nav.navigate('Search')} accessibilityRole="search" accessibilityLabel="Найти товар" style={{ flex: 1, height: 46, borderRadius: 14, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12 }}>
-      <Icon n="search" size={21} color={t.mute} /><T mute numberOfLines={1} style={{ flex: 1 }}>Найти товар</T>
+    <Pressable onPress={() => nav.navigate('Search')} accessibilityRole="search" accessibilityLabel="Найти товар" style={{ flex: 1, height: h, borderRadius: 16, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 }}>
+      <Icon n="search" /><T mute size={16} numberOfLines={1} style={{ flex: 1 }}>Найти товар</T>
     </Pressable>
   );
 }
@@ -24,7 +24,7 @@ export function SearchBar({ right }: { right?: React.ReactNode }) {
   return (
     <>
       <View style={{ height: ins.top, backgroundColor: HEAD[0] }} />
-      <Head style={{ paddingLeft: 6, paddingRight: right ? 6 : GUT, gap: 4 }}><IconBtn n="back" label="Назад" onPress={() => nav.goBack()} /><SearchBox />{right}</Head>
+      <Head style={{ paddingLeft: 6, paddingRight: right ? 6 : GUT, gap: 4 }}><IconBtn n="back" label="Назад" onPress={() => nav.goBack()} /><SearchBox h={46} />{right}</Head>
     </>
   );
 }
@@ -35,12 +35,15 @@ export function SearchPage({ top, children }: { top: React.ReactNode; children: 
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <View style={{ height: ins.top, backgroundColor: HEAD[0], zIndex: 2 }} />
       <ScrollView stickyHeaderIndices={[1]} contentContainerStyle={{ paddingBottom: 32 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56, paddingHorizontal: GUT }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56, paddingHorizontal: GUT, backgroundColor: HEAD[0] }}>
           {/* жёлтое над шапкой, когда экран оттягивают вниз */}
           <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: -600, height: 601, backgroundColor: HEAD[0] }} />
-          <Grad c={[HEAD[0], '#FFCC3C']} angle="v" />{top}
+          {top}
         </View>
-        <View style={{ flexDirection: 'row', paddingHorizontal: GUT, paddingTop: 6, paddingBottom: 10, zIndex: 1 }}><Grad c={['#FFCC3C', ACC]} angle="v" /><Corners /><SearchBox /></View>
+        {/* Закреплённый блок без своих отступов: на телефоне ScrollView переносит его стиль на обёртку, и жёлтый фон с уголками сжимался до ширины поиска */}
+        <View style={{ zIndex: 1 }}>
+          <View style={{ flexDirection: 'row', paddingHorizontal: GUT, paddingTop: 6, paddingBottom: 10 }}><Grad c={HEAD} angle="v" /><Corners /><SearchBox /></View>
+        </View>
         <View style={{ paddingHorizontal: GUT, paddingTop: 20 }}>{children}</View>
       </ScrollView>
     </View>

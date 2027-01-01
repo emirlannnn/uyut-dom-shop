@@ -23,12 +23,12 @@ export const useTheme = (): Theme => light;
 
 // Весь текст — Golos Text, в нём есть ң, ө, ү.
 export const F = {
-  r: 'GolosText_400Regular', m: 'GolosText_500Medium', b: 'GolosText_600SemiBold', head: 'GolosText_700Bold',
+  r: 'GolosText_400Regular', m: 'GolosText_500Medium', b: 'GolosText_600SemiBold', head: 'GolosText_700Bold', max: 'GolosText_800ExtraBold',
   // открытый пароль
   mono: 'JetBrainsMono_700Bold',
 };
 // переходы цвета: шапка, скидка и первый слайд, второй и третий слайды, плитки разделов
-export const HEAD = ['#FFD754', ACC];
+export const HEAD = ['#FFCC3C', ACC]; // шапка, как на сайте. Сверху и под строкой состояния один цвет, чтобы не было стыка
 export const HOT = ['#CF2F18', '#E4491C', '#FF8A2A'];
 export const TEAL = ['#14665A', '#22836F'];
 export const GOLD = ['#FFC72C', '#FFA63D'];
