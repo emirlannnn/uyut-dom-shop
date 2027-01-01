@@ -4,7 +4,7 @@ import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACC, GUT, HEAD, HOT, SUN, useTheme } from '../theme';
-import { plural } from '../data';
+import { CATS, plural } from '../data';
 import { EMPTY_F, useShop } from '../store';
 import { useDeals } from './Deals';
 import { Btn, CatPic, Chip, Chips, Corners, Grad, Head, Icon, IconBtn, Sheet, T } from './ui';
@@ -57,13 +57,13 @@ export function FavBtn() {
 // по n в ряд, пустые места в конце заполняет null
 const rows = <X,>(a: X[], n: number) => a.reduce<(X | null)[][]>((r, x, i) => { if (!(i % n)) r.push(Array(n).fill(null)); r[r.length - 1][i % n] = x; return r; }, []);
 
-// Разделы плитками: на вкладке «Каталог», в шторке и в поиске. Пустые разделы не показываем.
+// Разделы плитками: на вкладке «Каталог», в шторке и в поиске. Здесь все разделы, даже пустые: так просил владелец.
 // Первая плитка — акции, внизу строка «Оптовые цены»
 export function CatTiles({ onPick }: { onPick: (id: string) => void }) {
   const s = useShop(), { width } = useWindowDimensions(), tight = width <= 350, cols = width >= 600 ? 4 : 3;
   const pic = Math.min(150, (width - GUT * 2 - 10 * (cols - 1)) / cols - 12); // почти во всю ширину плитки
   const deals = useDeals().length > 0, opt = s.products.some(s.availableWholesale), th = s.settings.th;
-  const a = [...(deals ? [{ id: 'sale', n: 'Акции' }] : []), ...s.sections()];
+  const a = [...(deals ? [{ id: 'sale', n: 'Акции' }] : []), ...CATS];
   return (
     <View style={{ gap: 10 }}>
       {rows(a, cols).map((r, k) => (

@@ -107,14 +107,15 @@ export function Photo({ uri, style, cover }: { uri: string; style?: StyleProp<Vi
 // серый оттенок поверх фото: белый фон снимка сливается с плиткой
 export const Shade = () => <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(40,60,100,.05)' }]} />;
 // color — показать фото этого цвета, если оно есть
-export function ProductImage({ p, color, style, radius = 0 }: { p: Product; color?: string; style?: StyleProp<ViewStyle>; radius?: number }) {
+// plain — на белом, без серой плитки (карточка товара)
+export function ProductImage({ p, color, style, radius = 0, plain }: { plain?: boolean; p: Product; color?: string; style?: StyleProp<ViewStyle>; radius?: number }) {
   const t = useTheme(), s = useShop();
   usePics(p, !!color && p.imgColor !== color);
   const src = imgSource({ ...p, img: s.photoFor(p, color) });
   const [w, setW] = useState(0);
   return (
     <View onLayout={e => setW(e.nativeEvent.layout.width)} style={[{ backgroundColor: t.tile, borderRadius: radius, aspectRatio: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, style]}>
-      {src ? <><Photo uri={src.uri} /><Shade /></> : w > 0 && <Glyph cat={p.cat} size={w * 0.56} />}
+      {src ? <><Photo uri={src.uri} style={plain && { padding: 10 }} />{!plain && <Shade />}</> : w > 0 && <Glyph cat={p.cat} size={w * 0.56} />}
     </View>
   );
 }

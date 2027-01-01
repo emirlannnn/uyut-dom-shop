@@ -6,7 +6,7 @@ import { Linking, Pressable, ScrollView, TextInput, useWindowDimensions, View } 
 import { HomeLogo } from '../components/HomeLogo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ACC, F, GUT, INK, OK, RED, useTheme } from '../theme';
-import { catOf, colorsOf, keyOf, STAT, type Product } from '../data';
+import { CATS, catOf, colorsOf, keyOf, STAT, type Product } from '../data';
 import { countF, EMPTY_F, useShop, type Filters } from '../store';
 import { Arrivals } from '../components/Arrivals';
 import { DealCard, useDeals } from '../components/Deals';
@@ -193,14 +193,15 @@ export function List({ navigation }: any) {
       <Chips innerRef={strip} style={{ marginBottom: 14 }}>
         <Chip title="Все" on={!f.cats.length} onPress={() => s.setF({ ...f, cats: [] })} />
         {/* выбранный раздел сразу виден в ленте */}
-        {s.sections().map(c => <View key={c.id} onLayout={f.cats[0] === c.id ? e => strip.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 60), animated: false }) : undefined}><Chip title={c.n} on={f.cats.includes(c.id)} onPress={() => s.setF({ ...f, cats: [c.id] })} /></View>)}
+        {CATS.filter(c => f.cats.includes(c.id) || s.sections().includes(c)).map(c => <View key={c.id} onLayout={f.cats[0] === c.id ? e => strip.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 60), animated: false }) : undefined}><Chip title={c.n} on={f.cats.includes(c.id)} onPress={() => s.setF({ ...f, cats: [c.id] })} /></View>)}
       </Chips>
       {deals.length > 0 && <View style={{ gap: 12, marginBottom: 22 }}>{deals.map(d => <DealCard key={d.id} d={d} width={width - GUT * 2} />)}</View>}
       {only ? s.owner && <View style={{ backgroundColor: t.tile, borderRadius: 14, padding: 16 }}><T style={{ lineHeight: 21 }}>Чтобы здесь появились товары со скидкой, откройте товар в панели и заполните поле «Скидка, %».</T></View> : <>
       <Tools n={a.length} f={f} set={s.setF} onFilter={() => setFo(true)} />
       {a.length ? <Grid items={a} whole={f.whole} /> : !s.loaded ? <Skeleton /> : s.fCount
         ? <Empty icon="search" title="Ничего не подошло" text="Попробуйте убрать часть фильтров."><Btn kind="ghost" title="Сбросить фильтры" style={{ alignSelf: 'stretch' }} onPress={() => s.setF(EMPTY_F)} /></Empty>
-        : <Empty icon="box" title="Здесь пока пусто" text="В этом разделе ещё нет товаров." />}
+        : <Empty icon="box" title="Здесь пока пусто" text="В этом разделе ещё нет товаров."><Btn kind="ghost" title="Показать все товары" style={{ alignSelf: 'stretch' }} onPress={() => s.setF(EMPTY_F)} /></Empty>}
+      {s.loaded && !a.length && !s.fCount && <Offer />}
       </>}
       <FilterSheet visible={fo} onClose={() => setFo(false)} value={f} onChange={s.setF} />
     </Screen>
@@ -282,7 +283,7 @@ export function ProductScreen({ route, navigation }: any) {
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4, alignItems: 'center', marginTop: 8 }}>
             {p.stock > 0 ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon n="ok" size={18} sw={2.4} color={OK} /><T m color={OK}>В наличии {p.stock} шт</T></View> : <T m color={RED}>Нет в наличии</T>}
-            {s.isNew(p) && <View style={{ backgroundColor: ACC, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 }}><T b size={13} color={INK}>Новинка</T></View>}
+            {s.isNew(p) && <View style={{ backgroundColor: RED, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 }}><T b size={13} color="#fff">Новинка</T></View>}
             {!!sold && <T mute>Продано {sold} шт</T>}
           </View>
           {/* две цены рядом, подсвечена та, что действует для выбранного количества */}
