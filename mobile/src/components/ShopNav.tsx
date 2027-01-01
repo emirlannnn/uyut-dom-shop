@@ -40,7 +40,10 @@ export function SearchPage({ top, children }: { top: React.ReactNode; children: 
           <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: -600, height: 601, backgroundColor: HEAD[0] }} />
           <Grad c={[HEAD[0], '#FFCC3C']} angle="v" />{top}
         </View>
-        <View style={{ flexDirection: 'row', paddingHorizontal: GUT, paddingTop: 6, paddingBottom: 10, zIndex: 1 }}><Grad c={['#FFCC3C', ACC]} angle="v" /><Corners /><SearchBox /></View>
+        {/* Закреплённый блок без своих отступов: на телефоне ScrollView переносит его стиль на обёртку, и жёлтый фон с уголками сжимался до ширины поиска */}
+        <View style={{ zIndex: 1 }}>
+          <View style={{ flexDirection: 'row', paddingHorizontal: GUT, paddingTop: 6, paddingBottom: 10 }}><Grad c={['#FFCC3C', ACC]} angle="v" /><Corners /><SearchBox /></View>
+        </View>
         <View style={{ paddingHorizontal: GUT, paddingTop: 20 }}>{children}</View>
       </ScrollView>
     </View>
