@@ -296,22 +296,22 @@ function arrivalCarousel(items) {
  if (!items.length) return '';
  const many=items.length>1;
  return `<section class="arrivals" aria-label="Новинки" aria-roledescription="карусель">
- <button class="arrivals-title" data-list="neu" aria-label="Все новинки"><span>Новинки ${ic('chev')}</span></button>
- <div class="banners">${items.map((p,i)=>`<button class="arrival" data-open="${esc(p.id)}" ${i?'inert':''}>
- <span class="arrival-copy"><strong>${esc(p.name)}</strong><b>${esc(money(retail(p)))}</b></span>
+ <div class="banners">${items.map((p,i)=>`<button class="arrival a${i%3}" data-open="${esc(p.id)}" ${i?'inert':''}>
+ <span class="arrival-copy"><small>Новинка</small><strong>${esc(p.name)}</strong><b>${esc(money(retail(p)))}</b><em>Смотреть</em></span>
  <span class="arrival-photo">${src(p)?`<img alt="" src="${esc(src(p))}" ${i?'loading="lazy"':'fetchpriority="high"'}>`:glyph(p.cat)}</span>
  </button>`).join('')}</div>
- ${many?`<div class="arrival-nav" role="group" aria-label="Прокрутка новинок">
+ <div class="arrival-nav"><button class="more" data-list="neu" aria-label="Все новинки">Все новинки</button>
+ ${many?`<div class="arrival-ctl" role="group" aria-label="Прокрутка новинок">
  <button data-slide="-1" aria-label="Предыдущая новинка">${ic('back')}</button>
- <span class="arrival-count"><span>1</span> / ${items.length}</span>
- <button data-slide="1" aria-label="Следующая новинка">${ic('chev')}</button>
+ ${items.length>7?'':`<span class="dots" aria-hidden="true">${items.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</span>`}
+ <span class="arrival-count ${items.length>7?'':'sr'}"><span>1</span> / ${items.length}</span>
+ <button data-slide="1" aria-label="Следующая новинка">${ic('chev')}</button></div>
  <button data-rotate aria-label="Остановить прокрутку">
   <svg viewBox="0 0 36 36" aria-hidden="true">
    <circle class="countdown" cx="18" cy="18" r="15" pathLength="100"/>
    <path class="playback-icon"/>
   </svg>
- </button>
- </div>`:''}</section>`;
+ </button>`:''}</div></section>`;
 }
 let unmountArrivals;
 function mountArrivals() {
@@ -328,10 +328,13 @@ function mountArrivals() {
  const progress=reduced.matches?null:ring.animate?.([{strokeDashoffset:'100'},{strokeDashoffset:'0'}],{duration:delay,fill:'forwards'});
  const page=cur();
  let index=0, touching=false, timer, snapTimer;
- const width=()=>rail.getBoundingClientRect().width;
+ // шаг прокрутки: слайд с промежутком, справа виден край следующего
+ const width=()=>slides[1].offsetLeft-slides[0].offsetLeft;
+ const at=i=>Math.min(i*width(),rail.scrollWidth-rail.clientWidth);
+ const dots=box.querySelectorAll('.dots i');
  const align=()=>{
-  if(rail.isConnected&&!touching && Math.abs(rail.scrollLeft-index*width())>1)
-   rail.scrollLeft=index*width();
+  if(rail.isConnected&&!touching && Math.abs(rail.scrollLeft-at(index))>1)
+   rail.scrollLeft=at(index);
  };
  const observer=window.ResizeObserver && new ResizeObserver(align);
  observer?.observe(rail);
@@ -348,12 +351,13 @@ function mountArrivals() {
   slides[i].inert=false;
   page.arrival=slides[i].dataset.open;
   count.textContent=String(i+1);
+  dots.forEach((d,j)=>d.classList.toggle('on',i===j));
  }
  function move(delta) {
   clearTimeout(snapTimer);
   const next=(index+delta+n)%n;
   const smooth=!reduced.matches && Math.abs(index-next)===1;
-  rail.scrollTo({left:next*width(),behavior:smooth?'smooth':'instant'});
+  rail.scrollTo({left:at(next),behavior:smooth?'smooth':'instant'});
   schedule();
  }
  function schedule() {
@@ -374,7 +378,7 @@ function mountArrivals() {
   schedule();
  }
  const saved=slides.findIndex(s=>s.dataset.open===page.arrival);
- if(saved>0){rail.scrollLeft=saved*width();update(saved)}
+ if(saved>0){rail.scrollLeft=at(saved);update(saved)}
  rail.addEventListener('scroll',()=>{
   if(!rail.clientWidth)return;
   const i=Math.max(0,Math.min(n-1,Math.round(rail.scrollLeft/width())));
@@ -397,23 +401,32 @@ function mountArrivals() {
  });
  playback();
 }
+// Новинок нет: на их месте товары со скидкой и промокод
+const saleRow=()=>{const a=deals();return a.length?`<div class="banners ${a.length<2?'bans1':''}">${a.join('')}</div>`:''};
 function storeHighlights() {
  if(CLOUD && !st.ready) return '';
  const items=S.products.filter(p=>p.stock>0 && isNew(p)).sort((a,b)=>b.created-a.created);
  const cats=shopSections();
  if(!items.length&&!cats.length)return '';
- return `<div class="highlights ${items.length && cats.length===2?'pair':''}">
- ${arrivalCarousel(items)}
- ${cats.length?`<div class="aisles" aria-label="Категории">${cats.map(c=>`<button data-list="cat:${c.id}" class="aisle ${c.id}">${cPic(c.id)}<span>${c.n}</span>${ic('chev')}</button>`).join('')}</div>`:''}</div>`;
+ return `<div class="highlights">
+ ${items.length?arrivalCarousel(items):saleRow()}
+ ${cats.length?`<div class="cats n${catCols(cats.length)}" role="group" aria-label="Категории">${cats.map(c=>`<button data-list="cat:${c.id}" class="cat"><i>${cPic(c.id)}</i>${c.n}</button>`).join('')}</div>`:''}</div>`;
 }
 const storeSearch = () => `<button class="sbox" data-go="search" aria-label="Найти товар">${ic('search')}<span>Найти товар</span></button>`;
 const popular = () => [...S.products].sort((a,b)=>(b.stock>0)-(a.stock>0)||sold(b.id)-sold(a.id));
+// Подборки на цветном фоне: раздел попадает сюда, когда в нём хотя бы два товара с фото в наличии
+// сколько плиток в ряд, чтобы в последнем ряду не висела одна
+const catCols=n=>n<5?n:n%4&&n%4<3?3:4;
+const COLLS=[['Для кухни','kitchen'],['Тёплая спальня','textile'],['Порядок в доме','storage']];
+const colls=pop=>COLLS.map(([t,c],i)=>{const a=pop.filter(p=>p.cat===c&&p.stock>0&&src(p)).slice(0,6);
+ return a.length<2?'':`<section class="coll k${i}"><div class="sec"><h2>${t}</h2>${more(`data-list="cat:${c}" aria-label="Все: ${t}"`)}</div><div class="crowl">${a.map(card).join('')}</div></section>`}).join('');
 function home(){
  const ao=myOrders().filter(actOrd).sort((a,b)=>b.date-a.date)[0];
  const pop=popular();
- return`<div class="bar storefront">${hLogo()}${storeSearch()}${favBtn()}</div>
+ return`<div class="bar hbar">${hLogo()}${me()?.role==='user'&&prof().name?`<div class="hello"><small>Здравствуйте</small><b>${esc(prof().name)}</b></div>`:''}${favBtn()}</div><div class="hsearch">${storeSearch()}</div>
  ${ao?`<button class="ostrip" data-tabgo="orders">${ic('truck')}<span class="tx"><b>Заказ №${esc(ao.num)}</b><small>${ao.status==='new'?'Принят':esc(STAT[ao.status])}, ${money(ao.total)}</small></span>${ic('chev')}</button>`:''}
  ${storeHighlights()}
+ ${pop.length>4?colls(pop):''}
  ${pop.length?`<div class="sec"><h2>${pop.length>8?'Популярное':'Все товары'}</h2>${pop.length>8?more('data-list="all"','Все товары'):`<button class="more" data-browse>${ic('filter')}Фильтры</button>`}</div>${grid(pop.slice(0,8))}`:CLOUD&&!st.ready?`<div class="sec"><h2>Товары</h2></div>${skel()}`:st.off?`<div class="empty">${ic('box')}<h3>Нет связи с магазином</h3><p>Проверьте подключение. Товары появятся, когда связь восстановится.</p></div>`:`<div class="empty">${ic('box')}<h3>Товаров пока нет</h3>${owner()?'<button class="btn" data-adm="prod">Добавить товар</button>':waNum()?`<button class="btn ghost" data-wa>${WAI}Уточнить наличие</button>`:''}</div>`}
  ${reelsHome()}
  ${owner()?'':terms()}`;
@@ -483,19 +496,15 @@ function galGo(smooth){
 const catStrip=id=>`<div class="chips cstrip"><button class="chip cbtn" data-catalog aria-haspopup="dialog">${ic('shelf')}Каталог</button>${shopSections().sort((a,b)=>(b.id===id)-(a.id===id)).map(c=>`<button class="chip" data-list="cat:${c.id}">${c.n}</button>`).join('')}</div>`;
 const cPic=id=>`<img src="cat/${id}.webp" alt="" width="140" height="140" decoding="async">`;
 function cTiles() {
- const cats=shopSections();
  const offers=deals().length>0;
  const wholesale=S.products.some(availableWholesale);
- return `<div class="ctiles">${offers||wholesale?`<button class="hot" data-list="${offers?'sale':'whole'}"><b>${offers?'Акции':'Оптовые цены'}</b>${ic('chev')}</button>`:''}
- ${cats.map(c=>{
- const n=S.products.filter(p=>p.cat===c.id).length;
- return `<button class="${c.id}" data-list="cat:${c.id}">${cPic(c.id)}<b>${c.n}</b><small>${n} ${plural(n,'товар','товара','товаров')}</small></button>`;
- }).join('')}</div>`;
+ return `<div class="ctiles">${offers?`<button class="hot" data-list="sale"><b>Акции</b>${cPic('sale')}</button>`:''}${shopSections().map(c=>`<button data-list="cat:${c.id}"><b>${c.n}</b>${cPic(c.id)}</button>`).join('')}</div>
+ ${wholesale?`<button class="whl" data-list="whole">${ic('tag')}<span class="tx"><b>Оптовые цены</b><small>От ${S.settings.th} ${plural(S.settings.th,'штуки','штук','штук')} дешевле</small></span>${ic('chev')}</button>`:''}`;
 }
 function catView(){
  const items=popular();
- return `<div class="bar pbar">${storeSearch()}${favBtn()}</div><div class="sec cat-title"><h1>Каталог</h1>${items.length>8?more('data-list="all"','Все товары'):''}</div>${cTiles()}
- ${items.length?`<div class="sec"><h2>${items.length>8?'Популярное':'Все товары'}</h2><button class="more" data-browse>${ic('filter')}Фильтры</button></div>${grid(items.slice(0,8))}`:CLOUD&&!st.ready?skel():notFound('Товаров пока нет','Загляните позже.')}`;
+ return `<div class="bar hbar"><button class="ib" data-back aria-label="Назад">${ic('back')}</button><h1>Каталог</h1>${favBtn()}</div><div class="hsearch">${storeSearch()}</div>${cTiles()}
+ ${items.length?`<div class="sec"><h2>${items.length>8?'Популярное':'Все товары'}</h2><button class="more" data-browse>${ic('filter')}Фильтры</button></div>${grid(items.slice(0,8))}${items.length>8?'<button class="btn ghost all" data-list="all">Показать все товары</button>':''}`:CLOUD&&!st.ready?skel():notFound('Товаров пока нет','Загляните позже.')}`;
 }
 function catSheet(){sheet(`<h3>Каталог</h3>${cTiles()}<button class="btn ghost" data-list="all">Все товары</button>`)}
 // Другие товары того же раздела, сначала те, что есть в наличии
@@ -577,10 +586,12 @@ function dqSum(){const p=P(cur().id),i=document.getElementById('dq');if(!p||!i)r
  document.getElementById('dqn').textContent=!cheap?'':left>0?(q+oth>1?`Ещё ${left} шт, и каждая будет по ${money(w)}${colorsOf(p).length>1?'. Цвета можно смешивать':''}`:''):`Оптовая цена: экономия ${money((retail(p)-u)*q)}`}
 
 
+// На пустых экранах сразу есть что выбрать
+const offer=()=>{const a=popular().filter(p=>p.stock>0).slice(0,4);return a.length?`<div class="sec"><h2>Популярное</h2>${more('data-list="all"')}</div>${grid(a)}`:''};
 function cartView(){
  const ls=lines();
  const head=`<div class="bar"><h1>Корзина</h1><button class="ib" data-go="search" aria-label="Поиск">${ic('search')}</button></div>`;
- if(!ls.length)return head+`<div class="empty">${ic('cart')}<h3>Корзина пуста</h3><p>Выберите товары в каталоге.</p><button class="btn" data-tabgo="cats">В каталог</button></div>`;
+ if(!ls.length)return head+`<div class="empty">${ic('cart')}<h3>Корзина пуста</h3><p>Выберите товары в каталоге.</p><button class="btn" data-tabgo="cats">В каталог</button></div>`+offer();
  let tot=0;
  const rows=ls.map(({k,p,col,pick,q})=>{const id=p.id,key=esc(k);
   const top=`<div class="row"><button data-open="${id}" aria-label="Открыть товар">${img(p,'ph',pick?'':col)}</button><div><div class="top"><button data-open="${id}"><b>${esc(p.name)}</b></button><button class="ib" data-rmask="${key}" aria-label="Удалить">${ic('trash')}</button></div>`;
@@ -758,7 +769,7 @@ function ordersView(){
 }
 function favsView(){
  const a=favs().map(P).filter(Boolean);
- return`<div class="bar">${st.stack.length>1?`<button class="ib" data-back aria-label="Назад">${ic('back')}</button>`:''}<h1>Избранное</h1></div>`+(a.length?grid(a):`<div class="empty">${ic('heart')}<h3>Пока пусто</h3><p>Нажмите на сердечко у товара, чтобы сохранить его.</p></div>`);
+ return`<div class="bar">${st.stack.length>1?`<button class="ib" data-back aria-label="Назад">${ic('back')}</button>`:''}<h1>Избранное</h1></div>`+(a.length?grid(a):`<div class="empty">${ic('heart')}<h3>Пока пусто</h3><p>Нажмите на сердечко у товара, чтобы сохранить его.</p></div>`+offer());
 }
 
 function profile(){
