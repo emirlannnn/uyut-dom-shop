@@ -1,5 +1,5 @@
 // UiGo: работа как приложение. Сначала сеть, без сети — сохранённая копия.
-const C = 'uigo-v18';
+const C = 'uigo-v19';
 self.addEventListener('install', (e) => {
   self.skipWaiting();
   e.waitUntil(

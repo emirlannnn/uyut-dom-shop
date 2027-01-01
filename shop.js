@@ -1071,6 +1071,7 @@ document.addEventListener('click',e=>{
  if(d.rep){const o=myOrders().find(x=>x.id===d.rep);if(!o)return;let miss=0,ok=0;(o.items||[]).forEach(i=>{const p=P(i.pid);if(!p||!(p.stock>0)){miss++;return}const c=cart();st.oid='';((i.colors||[]).length&&colorsOf(p).length?i.colors:[{n:'',q:i.qty}]).forEach(x=>{const k=x.n?keyOf(p.id,x.n):cardKey(p);const before=c[k]||0;setCart(k,before+x.q);if((c[k]||0)<before+x.q)miss++});ok++});save();if(!ok){toast('Этих товаров сейчас нет в наличии');return}tab('cart');toast(miss?'Добавили только доступное количество':'Товары из заказа в корзине');return}
  if(d.myf){st.myF=d.myf;render();return}
  if(d.lm){st.lm=d.lm;render();return}
+ if('notif' in d)return pushReg(true);
  if('tgoff' in d){t.disabled=true;return tgLoad('off').then(ok=>{
   if(!ok){toast('Отключить Telegram не удалось. Повторите попытку');return}
   toast('Уведомления в Telegram выключены');return tgLoad()
@@ -1277,9 +1278,47 @@ const actOrders=()=>S.orders.filter(o=>!['done','cancel'].includes(o.status));
 function remindOwner(){if(!owner())return;const a=actOrders();if(!a.length)return;const n=a.filter(o=>o.status==='new').length;
  buzz();toast('Незавершённых заказов: '+a.length);sysNote('Напоминание: незавершённых заказов '+a.length,(n?'Новых: '+n+'. ':'')+'Откройте панель, чтобы обработать их.','remind')}
 setInterval(()=>{if(!owner())return;const k='uigo_remind',l=+readLocal(k)||0;if(Date.now()-l>=3600e3){putLocal(k,Date.now());if(l)remindOwner()}},60e3);
-function notifCard(cust){if(!CLOUD)return'';const N=window.Notification,p=N?N.permission:'none';
- if(cust)return tgCard(1)+(p==='granted'?'':`<div class="ncard"><b>Уведомления о заказе</b><span class="muted" >${p==='denied'?'Запрещены в браузере. Разрешите уведомления для этого сайта в настройках браузера.':p==='none'?'Этот браузер не умеет показывать уведомления. На iPhone установите приложение на экран «Домой».':'Включите, чтобы узнавать, когда заказ собирают, отправляют и доставляют.'}</span>${p==='default'?'<button class="btn" data-notif>Включить уведомления</button>':''}</div>`);
- return tgCard()+`<div class="ncard"><b>Уведомления о новых заказах</b><span class="muted" >${p==='granted'?'Включены. Новый заказ придёт со звуком и уведомлением, а раз в час — напоминание о незавершённых заказах.':p==='denied'?'Запрещены в браузере. Разрешите уведомления для этого сайта в настройках браузера. Звук и счётчик работают и так.':p==='none'?'Этот браузер не умеет показывать уведомления. На iPhone установите приложение на экран «Домой». Звук и счётчик работают.':'Новый заказ придёт со звуком и счётчиком. Включите, чтобы приходило и системное уведомление.'}</span>${p==='default'?'<button class="btn" data-notif>Включить уведомления</button>':''}</div>`}
+let pushState = { phase: 'idle' };
+function pushSupported() {
+  return !!(window.Notification && typeof window.Notification.requestPermission === 'function'
+    && 'PushManager' in window && navigator.serviceWorker && window.isSecureContext !== false);
+}
+function pushCard(cust) {
+  const p = window.Notification?.permission;
+  const state = pushState.phase;
+  const help = 'Откройте магазин в обычном браузере. На iPhone добавьте его через Safari на экран «Домой» и откройте с иконки.';
+  let label = '', message;
+  if (!pushSupported() || state === 'unsupported') {
+    message = 'Здесь push-уведомления недоступны. ' + help;
+  } else if (p === 'denied' || (p !== 'granted' && state === 'denied')) {
+    message = 'Браузер заблокировал уведомления. Разрешите их для этого сайта в настройках браузера и обновите страницу.';
+  } else if (state === 'asking') {
+    message = 'Нажмите «Разрешить» в запросе браузера. Если запроса нет, проверьте разрешения сайта.';
+  } else if (state === 'saving') {
+    message = 'Подключаем это устройство…';
+  } else if (state === 'ready' && p === 'granted') {
+    message = 'Уведомления включены на этом устройстве.';
+  } else if (state === 'dismissed' && p !== 'granted') {
+    message = 'Браузер не подтвердил разрешение. ' + help;
+    label = 'Попробовать снова';
+  } else if (state === 'failed') {
+    message = 'Не удалось подтвердить подключение устройства. Проверьте интернет и разрешения сайта.';
+    label = 'Повторить подключение';
+  } else {
+    message = cust ? 'Узнавайте, когда заказ собирают, отправляют и доставляют.' : 'Получайте уведомления о заказах, даже когда магазин закрыт.';
+    label = 'Включить уведомления';
+  }
+  return `<div class="ncard" id="push-card"><b>${cust ? 'Уведомления о заказе' : 'Уведомления о новых заказах'}</b><span class="muted" role="status">${message}</span>${label ? `<button type="button" class="btn" data-notif>${label}</button>` : ''}</div>`;
+}
+function notifCard(cust) {
+  return CLOUD ? tgCard(cust) + pushCard(cust) : '';
+}
+function showPushState(state, phase) {
+  if (pushState !== state) return;
+  state.phase = phase;
+  const card = document.getElementById('push-card');
+  if (card) card.outerHTML = pushCard(!owner());
+}
 /* Уведомления в Telegram приходят и при закрытом магазине. Их шлёт sms-worker, ссылка на бота привязана к аккаунту */
 let tgN=null,tgT=null,tgWait=0;
 async function tgLoad(op){const u=FB&&FB.auth.currentUser;if(!u||!smsApi())return;
@@ -1294,12 +1333,67 @@ function tgCard(cust){const u=FB&&FB.auth.currentUser;if(!u||!smsApi())return'';
  return tgN.link?`<div class="ncard" id="tgN"><b>${cust?'Статус заказа в Telegram':'Новые заказы в Telegram'}</b><span class="muted">Сообщения приходят, даже когда магазин закрыт. Откроется бот UiGo: нажмите «Старт».</span><a class="btn" href="${esc(tgN.link)}" target="_blank" rel="noopener" data-tgon>${TGI}Получать в Telegram</a></div>`:''}
 document.addEventListener('click',e=>{if(e.target.closest('[data-tgon]'))tgWait=Date.now()+180e3});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()<tgWait)tgLoad()});
-async function pushReg(){try{if(!(CLOUD&&FB&&me()&&window.Notification&&Notification.permission==='granted'&&'PushManager' in window&&'serviceWorker' in navigator))return;
- if(!FB.msg){await loadJs(FBJS+'firebase-messaging-compat.js');if(!firebase.messaging.isSupported())return;FB.msg=firebase.messaging()}
- const reg=await navigator.serviceWorker.ready,t=await FB.msg.getToken({serviceWorkerRegistration:reg});if(!t||!me())return;
- await FB.db.collection('users').doc(me().uid).set({fcm:firebase.firestore.FieldValue.arrayUnion(t),isOwner:owner()},{merge:true});localStorage.setItem('uigo_fcm',t)}catch(e){console.warn('push',e)}}
-async function pushOff(){try{const t=localStorage.getItem('uigo_fcm');if(t&&me())await FB.db.collection('users').doc(me().uid).update({fcm:firebase.firestore.FieldValue.arrayRemove(t)});localStorage.removeItem('uigo_fcm')}catch(e){}}
-function askNotif(){if(!window.Notification){toast('Уведомления здесь недоступны');return}Notification.requestPermission().then(p=>{render();if(p==='granted')pushReg();toast(p==='granted'?'Уведомления включены':'Уведомления не разрешены')})}
+function pushWait(promise, ms) {
+  let timer;
+  return Promise.race([promise, new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('push-timeout')), ms);
+  })]).finally(() => clearTimeout(timer));
+}
+async function pushReg(manual = false) {
+  if (!CLOUD || !pushSupported() || !manual && window.Notification.permission !== 'granted') return;
+  const uid = me()?.uid;
+  if (!uid || uid !== FB?.auth.currentUser?.uid) {
+    if (manual) toast('Войдите в аккаунт заново');
+    return;
+  }
+  if (['asking', 'saving'].includes(pushState.phase)) return;
+  const state = pushState = { phase: 'idle' };
+  const current = () => pushState === state && me()?.uid === uid && FB.auth.currentUser?.uid === uid;
+  const N = window.Notification;
+  try {
+    if (N.permission !== 'granted') {
+      // Запрос должен запускаться в том же нажатии, до любых сетевых вызовов.
+      state.phase = 'asking';
+      const permission = N.requestPermission();
+      showPushState(state, 'asking');
+      const choice = await pushWait(permission, 30000);
+      if (!current()) return;
+      if (choice !== 'granted') {
+        showPushState(state, choice === 'denied' ? 'denied' : 'dismissed');
+        return;
+      }
+    }
+    showPushState(state, 'saving');
+    const register = async () => {
+      if (!FB.msg) {
+        if (!firebase.messaging) await loadJs(FBJS + 'firebase-messaging-compat.js');
+        if (!await firebase.messaging.isSupported()) return 'unsupported';
+        FB.msg = firebase.messaging();
+      }
+      const reg = await navigator.serviceWorker.ready;
+      if (!current()) return;
+      const token = await FB.msg.getToken({ serviceWorkerRegistration: reg });
+      if (!current()) return;
+      if (!token) throw new Error('push-token');
+      const ref = FB.db.collection('users').doc(uid);
+      const write = ref.set({ fcm: firebase.firestore.FieldValue.arrayUnion(token), isOwner: owner() }, { merge: true });
+      putLocal('uigo_fcm', token);
+      await write;
+      return 'ready';
+    };
+    const phase = await pushWait(register(), 25000);
+    if (!current()) return;
+    showPushState(state, phase);
+    if (manual && phase === 'ready') toast('Уведомления включены');
+  } catch (e) {
+    if (!current()) return;
+    const phase = state.phase === 'asking' && N.permission !== 'granted' ? 'dismissed' : 'failed';
+    showPushState(state, phase);
+    pushState = { phase };
+    console.warn('push', e?.code || e?.name || 'unavailable');
+  }
+}
+async function pushOff(){pushState={phase:'idle'};try{const t=localStorage.getItem('uigo_fcm');if(t&&me())await FB.db.collection('users').doc(me().uid).update({fcm:firebase.firestore.FieldValue.arrayRemove(t)});localStorage.removeItem('uigo_fcm')}catch(e){}}
 /* установка на телефон */
 let instEv=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
 const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
@@ -1455,6 +1549,7 @@ async function cloudInit(){
  let unsubO=null,unsubS=null;
  FB.auth.languageCode='ru';
  FB.auth.onAuthStateChanged(onUser=async user=>{if(holdAuth)return;
+  pushState={phase:'idle'};
   const version=++authVersion,alive=()=>version===authVersion;
   synced=null;st.oid='';st.loadingOrders=false;st.safe='';st.ck={addr:null,ship:'std',pay:'cash',promo:''};
   if(S.session){S.addrs={};S.recent={};S.favs={};closeS();st.edit=null;st.q='';st.toCk=false}
