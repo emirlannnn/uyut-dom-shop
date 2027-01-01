@@ -7,7 +7,7 @@ import { useShop } from '../store';
 import { Btn, card, Empty, Field, Grad, Icon, Lbl, Pill, ProductImage, Screen, Bar, Sheet, T } from '../components/ui';
 import { ColorSheet } from '../components/Colors';
 
-const GOLD = '#E59A00', GREY = '#E3D3B4';
+const GOLD = '#C98200', GREY = '#E3D3B4';
 const RSTX = ['Нажмите на звезду', 'Очень плохо', 'Плохо', 'Нормально', 'Хорошо', 'Отлично!'];
 
 export function Stars({ v, size = 16 }: { v: number; size?: number }) {

@@ -14,6 +14,7 @@ import { Grid, Offer, ProductCard } from '../components/ProductCard';
 import { ReelButton, ReelsRow } from './Reels';
 import {
   Bar, Btn, Chip, Chips, Count, Empty, Foot, Grad, Head, Icon, IconBtn, Lbl, OptCard, OptLine, Price, Qty, Screen, Sec, Sheet, T, Field, type ScrollRef,
+  ProductImage,
 } from '../components/ui';
 import { Gallery } from '../components/Gallery';
 import { ColorChips } from '../components/Colors';
@@ -157,15 +158,16 @@ export function FilterSheet({ visible, onClose, value, onChange, q = '' }: { q?:
   const [f, setF] = useState<Filters>(value);
   useEffect(() => { if (visible) setF(value); }, [visible]);
   const s = useShop(), n = visible ? s.filtered(q, f).length : 0; // на кнопке сразу видно, сколько товаров подойдёт
+  const rs = visible ? s.products.map(s.retail).filter(x => x > 0) : [];
   const tog = (k: (typeof FLAGS)[number][0]) => setF({ ...f, [k]: !f[k] });
   return (
     <Sheet visible={visible} onClose={onClose} title="Фильтры" close>
       <T h size={20}>Категории</T>
-      <Chips wrap>{s.sections().map(c => <Chip key={c.id} title={c.n} on={f.cats.includes(c.id)} onPress={() => setF({ ...f, cats: f.cats.includes(c.id) ? f.cats.filter(x => x !== c.id) : [...f.cats, c.id] })} />)}</Chips>
+      <Chips wrap>{CATS.filter(c => f.cats.includes(c.id) || s.sections().includes(c)).map(c => <Chip key={c.id} title={c.n} on={f.cats.includes(c.id)} onPress={() => setF({ ...f, cats: f.cats.includes(c.id) ? f.cats.filter(x => x !== c.id) : [...f.cats, c.id] })} />)}</Chips>
       <T h size={20}>Цена</T>
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Field label="от" value={f.min} onChangeText={v => setF({ ...f, min: v.replace(/\D/g, '') })} keyboardType="number-pad" style={{ flex: 1 }} />
-        <Field label="до" value={f.max} onChangeText={v => setF({ ...f, max: v.replace(/\D/g, '') })} keyboardType="number-pad" style={{ flex: 1 }} />
+        <Field label="от" placeholder={rs.length ? String(Math.min(...rs)) : ''} value={f.min} onChangeText={v => setF({ ...f, min: v.replace(/\D/g, '') })} keyboardType="number-pad" style={{ flex: 1 }} />
+        <Field label="до" placeholder={rs.length ? String(Math.max(...rs)) : ''} value={f.max} onChangeText={v => setF({ ...f, max: v.replace(/\D/g, '') })} keyboardType="number-pad" style={{ flex: 1 }} />
       </View>
       <T h size={20}>Сортировка</T>
       <Chips wrap>{SORTS.map(([k, l]) => <Chip key={k} title={l} on={f.sort === k} onPress={() => setF({ ...f, sort: k })} />)}</Chips>
@@ -218,7 +220,7 @@ export function Search({ navigation }: any) {
   useEffect(() => () => clearTimeout(tm.current), []);
   const res = q.trim() ? s.filtered(q, f) : null, fc = countF(f);
   // подсказки — названия популярных товаров, которые есть в наличии
-  const pop = [...new Set(s.popular().filter(p => p.stock > 0).map(p => String(p.name || '').trim().replace(/[.]$/, '')).filter(x => x && x.length <= 38))].slice(0, 5);
+  const pop = s.popular().filter(p => p.stock > 0).slice(0, 6);
   return (
     <Screen>
       <Head style={{ gap: 4, paddingLeft: 6 }}>
@@ -243,7 +245,13 @@ export function Search({ navigation }: any) {
             <IconBtn n="x" label="Удалить" color={t.mute} onPress={() => s.delRecent(i)} />
           </View>
         ))}
-        {pop.length > 0 && <><Sec title="Быстрый поиск" /><Chips wrap>{pop.map(w => <Chip key={w} title={w} onPress={() => { setQ(w); s.addRecent(w); }} />)}</Chips></>}
+        {pop.length > 0 && <><Sec title="Быстрый поиск" /><Chips>{pop.map(p => (
+          <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={p.name} onPress={() => navigation.navigate('Product', { id: p.id })}
+            style={{ width: 228, flexDirection: 'row', alignItems: 'center', gap: 11, padding: 8, paddingRight: 12, borderWidth: 1, borderColor: t.line, borderRadius: 16, backgroundColor: '#fff' }}>
+            <ProductImage p={p} radius={10} style={{ width: 60 }} />
+            <View style={{ flex: 1 }}><T b size={14} numberOfLines={2} style={{ lineHeight: 18 }}>{p.name}</T><T mute size={14} style={{ marginTop: 3 }}>{s.money(s.retail(p))}</T></View>
+          </Pressable>
+        ))}</Chips></>}
         <Sec title="Разделы" />
         <CatTiles onPick={id => { s.setF(filterBy(id)); navigation.navigate('List'); }} />
       </>}
@@ -316,7 +324,7 @@ export function ProductScreen({ route, navigation }: any) {
       </ScrollView>
       <Foot>
         <View><T mute size={12}>Итого</T><T xb size={22}>{s.money(u * q)}</T></View>
-        {!s.owner && <Btn style={{ flex: 1 }} disabled={p.stock <= 0} title={p.stock <= 0 ? 'Нет в наличии' : !ready ? 'Выберите цвет' : !inC ? 'В корзину' : inC === q ? 'Открыть корзину' : `Изменить на ${q} шт`}
+        {!s.owner && <Btn kind={inC && inC === q ? 'done' : 'buy'} style={{ flex: 1 }} disabled={p.stock <= 0} title={p.stock <= 0 ? 'Нет в наличии' : !ready ? 'Выберите цвет' : !inC ? 'В корзину' : inC === q ? 'Открыть корзину' : `Изменить на ${q} шт`}
           onPress={() => { if (!ck) { s.toast('Выберите цвет'); return; } if (inC && inC === q) { navigation.popToTop(); navigation.navigate('Tabs', { screen: 'Cart' }); } else if (s.setCart(ck, q)) s.toast(inC ? 'Количество изменено' : 'Добавлено в корзину'); }} />}
       </Foot>
     </View>
@@ -330,7 +338,7 @@ export function Favs() {
     <Screen>
       <Bar title="Избранное" />
       {a.length ? <Grid items={a} /> : <Empty icon="heart" title="Пока пусто" text="Нажмите на сердечко у товара, чтобы сохранить его." />}
-      {!a.length && <Offer />}
+      {a.length < 5 && <Offer skip={a} />}
     </Screen>
   );
 }

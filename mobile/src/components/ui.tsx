@@ -140,20 +140,22 @@ export function Price({ v, size, color }: { v: number; size: number; color?: str
 
 // ---- кнопки
 export function Btn({ title, onPress, icon, kind = 'main', disabled, style, loading, left }: {
-  title: string; onPress?: () => void; icon?: string; kind?: 'main' | 'ghost' | 'red' | 'outline'; disabled?: boolean; style?: StyleProp<ViewStyle>; loading?: boolean; left?: React.ReactNode;
+  title: string; onPress?: () => void; icon?: string; kind?: 'main' | 'buy' | 'done' | 'ghost' | 'red' | 'outline'; disabled?: boolean; style?: StyleProp<ViewStyle>; loading?: boolean; left?: React.ReactNode;
 }) {
   const t = useTheme();
   // red — удаление: только контур, чтобы не спорить с главной кнопкой
-  const bg = kind === 'main' ? t.btn : kind === 'red' ? 'transparent' : t.card;
-  const fg = kind === 'main' ? t.btnInk : kind === 'red' ? RED : t.ink;
+  // buy — путь к покупке, done — уже в корзине
+  const fill = kind === 'main' || kind === 'buy' || kind === 'done';
+  const bg = disabled ? t.tile : kind === 'main' ? t.btn : kind === 'buy' ? RED : kind === 'done' ? INK : kind === 'red' ? 'transparent' : t.card;
+  const fg = disabled ? t.mute : kind === 'main' ? t.btnInk : fill ? '#fff' : kind === 'red' ? RED : t.ink;
   return (
     <Pressable onPress={onPress} disabled={disabled || loading} accessibilityRole="button"
       style={({ pressed }) => [{
         backgroundColor: bg, borderRadius: 16, minHeight: 54, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
-        opacity: disabled ? 0.4 : 1, transform: [{ scale: pressed ? 0.98 : 1 }],
-        ...(kind !== 'main' ? { borderWidth: 1, borderColor: kind === 'red' ? RED : t.rim } : {}),
+        transform: [{ scale: pressed ? 0.98 : 1 }],
+        ...(!fill && !disabled ? { borderWidth: 1, borderColor: kind === 'red' ? RED : t.rim } : {}),
       }, style]}>
-      {loading ? <ActivityIndicator color={fg} /> : <>{left}{icon && <Icon n={icon} color={icon === 'wa' && kind !== 'main' ? WA_GREEN : fg} />}<Text style={{ fontFamily: F.head, fontSize: 16, color: fg, textAlign: 'center', flexShrink: 1 }}>{title}</Text></>}
+      {loading ? <ActivityIndicator color={fg} /> : <>{left}{icon && <Icon n={icon} color={icon === 'wa' && !fill ? WA_GREEN : fg} />}<Text style={{ fontFamily: F.head, fontSize: 16, color: fg, textAlign: 'center', flexShrink: 1 }}>{title}</Text></>}
     </Pressable>
   );
 }

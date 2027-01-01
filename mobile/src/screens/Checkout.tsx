@@ -55,8 +55,8 @@ export function Cart({ navigation }: any) {
           <T mute size={14}>{s.money(u)} за шт{opt ? <T b size={14} color={OK}>  оптовая цена</T> : null}</T>
           {!opt && s.availableWholesale(p) && left > 0 && <View style={{ borderLeftWidth: 3, borderColor: ACC, paddingLeft: 10, marginTop: 8 }}><T size={14}>Добавьте ещё {left} шт, и каждая будет по {s.money(s.wholeOf(p))}</T></View>}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, flexWrap: 'wrap', gap: 8 }}>
-            <T xb size={19}>{s.money(u * q)}</T>
-            <Qty small value={q} onChange={n => (n <= 0 ? s.removeFromCart(k) : s.setCart(k, n))} />
+            <T xb size={18}>{s.money(u * q)}</T>
+            <View style={{ marginLeft: 'auto' }}><Qty small value={q} onChange={n => (n <= 0 ? s.removeFromCart(k) : s.setCart(k, n))} /></View>
           </View>
         </View>
       </View>
@@ -66,7 +66,7 @@ export function Cart({ navigation }: any) {
   return (
     <Screen foot={<>
       <View><T mute size={13}>{cnt} {plural(cnt, 'товар', 'товара', 'товаров')}</T><T xb size={22}>{s.money(tot)}</T></View>
-      <Btn style={{ flex: 1 }} title="Оформить заказ" disabled={tot <= 0 && !s.lines.some(l => l.pick && l.p.stock > 0)} onPress={() => {
+      <Btn kind="buy" style={{ flex: 1 }} title="Оформить заказ" disabled={tot <= 0 && !s.lines.some(l => l.pick && l.p.stock > 0)} onPress={() => {
         if (s.needColor()) return;
         if (!s.session) { s.toCart.current = true; s.toast('Войдите, чтобы оформить заказ'); navigation.navigate('Me'); return; }
         if (s.owner) { s.toast('Владелец не оформляет заказы. Войдите как покупатель.'); return; }
@@ -95,8 +95,8 @@ export function CheckoutScreen({ navigation }: any) {
   return (
     <Screen foot={done ? undefined : <>
       <View><T mute size={12}>К оплате</T><T xb size={22}>{s.money(k.total)}</T></View>
-      {pick || ad ? <Btn style={{ flex: 1 }} title="Заказать" loading={busy} disabled={!k.items.length} onPress={order} />
-        : <Btn style={{ flex: 1 }} title="Указать адрес" onPress={() => navigation.navigate('Addr', { ck: true })} />}
+      {pick || ad ? <Btn kind="buy" style={{ flex: 1 }} title="Заказать" loading={busy} disabled={!k.items.length} onPress={order} />
+        : <Btn kind="buy" style={{ flex: 1 }} title="Указать адрес" onPress={() => navigation.navigate('Addr', { ck: true })} />}
     </>}>
       <Bar title="Оформление" />
       {!done && <>

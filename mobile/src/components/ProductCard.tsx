@@ -65,8 +65,8 @@ function Tag({ text, bg }: { text: string; bg: string }) {
 }
 
 // Популярные товары под пустой корзиной и пустым избранным
-export function Offer() {
-  const a = useShop().popular().filter(p => p.stock > 0).slice(0, 4);
+export function Offer({ skip = [] }: { skip?: Product[] }) {
+  const a = useShop().popular().filter(p => p.stock > 0 && !skip.includes(p)).slice(0, 4);
   return a.length ? <><Sec title="Популярное" /><Grid items={a} /></> : null;
 }
 
