@@ -19,18 +19,17 @@ export function Gallery({ p, color }: { p: Product; color: string }) {
   const byColor = color ? Math.max(0, a.findIndex(x => x.c === color)) : 0;
   useEffect(() => { if (w) go(byColor); }, [color, n, w]);
   useEffect(() => { small.current?.scrollTo({ x: Math.max(0, i * 72 - w / 2 + 52), animated: true }); }, [i, w]);
-  if (n < 2) return <View style={{ marginHorizontal: GUT, borderRadius: 24, overflow: 'hidden' }}><ProductImage p={p} style={{ width: '100%', aspectRatio: 1.12, maxHeight: 440, backgroundColor: '#fff' }} /></View>;
+  if (n < 2) return <View style={{ marginHorizontal: GUT, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: t.line }}><ProductImage p={p} plain style={{ width: '100%', aspectRatio: 1.12, maxHeight: 440, backgroundColor: '#fff' }} /></View>;
   const h = Math.min(w / 1.12, 440);
   return (
     <View>
-      <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ marginHorizontal: GUT, borderRadius: 24, overflow: 'hidden' }}>
+      <View onLayout={e => setW(e.nativeEvent.layout.width - 2)} style={{ marginHorizontal: GUT, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: t.line }}>
       <ScrollView ref={big} onContentSizeChange={() => big.current?.scrollTo({ x: i * w, animated: false })} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={32} style={{ height: h }}
         onScroll={e => { if (w) setSel(Math.max(0, Math.min(n - 1, Math.round(e.nativeEvent.contentOffset.x / w)))); }}>
         {a.map((x, k) => (
           <View key={k} style={{ width: w, height: h, padding: 12 }} accessible accessibilityRole="image" accessibilityLabel={`${p.name}, фото ${k + 1}${x.c ? ', ' + x.c : ''}`}><Photo uri={x.img} /></View>
         ))}
       </ScrollView>
-      <Shade />
       </View>
       {!!a[i].c && <View pointerEvents="none" style={{ position: 'absolute', right: GUT + 12, top: h - 40, backgroundColor: t.bg, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4 }}><T m size={13}>{a[i].c}</T></View>}
       <ScrollView ref={small} horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }} contentContainerStyle={{ paddingHorizontal: GUT, gap: 8 }}>
